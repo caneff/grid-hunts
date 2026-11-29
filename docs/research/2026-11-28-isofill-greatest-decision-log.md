@@ -564,3 +564,31 @@ that target, whatever lines are added. 500 targets, 59 s: 276 have one
 (first trades mostly 0/1, 125; then 1/3, 0/3, 1/4); 224 have none. So the
 base does not rule out every target by this test alone. Not tested: trades
 of three or more cells, and trades mixing a base-line cell with a free cell.
+
+### The opener's connectivity, reasoned (2026-11-29)
+
+Chris's opener: a short line L1 surrounded by L2, so L1's digits must repeat
+on L2; L2 surrounded by L3, so L2's high repeats on L3; hence L1 is 0s and a
+1. "Surrounded" is an enclosure, not adjacency: a region (10 orthogonally
+connected cells) with a cell in a pocket of fewer than 10 cells must leave
+it, so its digit is on the enclosing line, whatever free cells lie between.
+
+On the three-line base (L1 3 cells, L2 8, L3 13, no free cell between them):
+L2 cuts off 3 cells, so digits(L1) within digits(L2). L3 cuts off 11, one
+over a region, but no region fills 10 of them: L1 holds two digits at least
+(a > b + c), so the spare cell is on L1 and all of L2 one digit, which no
+line allows. So digits(L2) within digits(L3). All three proven by the SAT
+engine. Then with L1 sorted a > b + c: L2's greatest g > a + b, L3's greatest
+t > g + a, t <= 9, so a <= 3 before the finer cases; the engine closes it at
+L1 = 1, 0, 0.
+
+The lines are packed (24 cells, no gap), so the 0 and 1 regions leaving L1
+run along L2's and L3's own cells, where they can swap with every line still
+holding and no added line reaching them: the 0/1 trades of the last entry.
+The repeats need only the pocket sizes, not touching lines: one-cell-thick
+enclosing lines (diagonal steps still block orthogonal paths) with free gap
+cells between keep the forcing and let the low regions leave through cells
+an added line can see.
+
+Chris (2026-11-29): stop adding only three-cell lines; they are the hardest
+to reason about.
