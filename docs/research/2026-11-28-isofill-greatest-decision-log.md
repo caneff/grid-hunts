@@ -552,3 +552,15 @@ shifts without a line. The exact condition is on two-cell trades that leave
 a valid grid, which the draw cannot state cheaply (connectivity of the
 traded grid); per drawn target, Python can list them all and add each as a
 cut before the check.
+
+### Trades no added line can see, on the three-line base (2026-11-29)
+
+Decision 24 (Chris suspects the base can never be unique). Scratch
+`counter/base_trades.py`: per target (random phases, each forbidden after),
+every pair of base-line cells, neither an end a new line may share (17
+such cells), holding different digits, swapped; kept when `rules.py` reads
+the swapped grid as valid. Such a swap is a second grid of every board on
+that target, whatever lines are added. 500 targets, 59 s: 276 have one
+(first trades mostly 0/1, 125; then 1/3, 0/3, 1/4); 224 have none. So the
+base does not rule out every target by this test alone. Not tested: trades
+of three or more cells, and trades mixing a base-line cell with a free cell.
