@@ -521,3 +521,10 @@ any line set that holds on its target (9-20 lines on the 10x10) and prefers
 neither low-p lines nor coverage, which fits every 10x10 round still
 finding 10 second grids. An estimate (extrapolated count, independent
 lines, biased sample), not a proof.
+
+**Withdrawn the same day.** The same count says no 6x6 hit exists: the
+6x6 hits put lines on about 27 of 36 cells, 0.66 bits a cell gives about
+18 bits, and a 6x6 board's grids carry about 27; yet the empty-6x6 runs
+found 228 hits. Lines chosen to hold on a target carry far more than the
+median line, so the median count cannot say whether the 10x10 is at the
+edge. Nothing above about the 10x10 stands.
