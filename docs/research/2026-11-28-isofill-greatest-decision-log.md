@@ -497,3 +497,27 @@ the cuts by moving a region border a cell, which held up `joint.py` for 180
 rounds on the 10x10; on an empty 6x6 both routes hit in seconds, so the
 board is too small to show it. The comparison needs a board where
 `joint.py` already struggles.
+
+### How much a line can say: the 10x10 is at the edge (2026-11-29)
+
+A line that holds on a fraction p of the board's grids rules out the rest:
+-log2 p bits. A unique board needs its lines' bits to reach log2 of the
+grid count. Measured on the 5,255 grids of `joint10/library.jsonl` (second
+grids near drawn targets, so a biased sample), every pool line on the
+three-line base:
+
+| line | pool | median p | median bits | bits a cell |
+|-|-|-|-|-|
+| 3 cells (with 3-cell diagonals) | 1,088 | 0.254 | 1.98 | 0.66 |
+| 4 cells | 990 | 0.142 | 2.82 | 0.71 |
+| 5 cells | 2,863 | 0.081 | 3.62 | 0.72 |
+
+The grids themselves carry 0.72 bits a cell at 4x4 (2,808 grids) and 0.75
+at 5x5 (480,720), rising with size; at 0.75 the 76 free cells of the base
+hold about 57 bits. Median 3-cell lines covering every free cell give about
+50. So a hit needs lines from the low-p tail packed onto nearly every free
+cell; the 6x6 hits covered 72-76% of their cells. `joint.py`'s draw takes
+any line set that holds on its target (9-20 lines on the 10x10) and prefers
+neither low-p lines nor coverage, which fits every 10x10 round still
+finding 10 second grids. An estimate (extrapolated count, independent
+lines, biased sample), not a proof.
