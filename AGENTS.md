@@ -48,9 +48,10 @@ issue number in a commit message from before the cut is that repo's.
 
 ## Finder rules
 
-`finders/AGENTS.md` holds the rules and the guide to each finder: the
-hunt protocol to start a new finder from, and the U-Bahn finder's engines and
-flags. Read it before touching `finders/`.
+`finders/AGENTS.md` holds the rules every finder shares: search the repo
+before building, start from the hunt protocol, answer the preflight, and an
+index of the shared pieces. Each finder's guide is `finders/<name>/AGENTS.md`.
+Read it before touching `finders/`.
 
 Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving one is a ticket that moves it back and makes its suites pass.
 
@@ -90,7 +91,8 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
 
 ## Pointers
 
-- Finder rules and the guide to each finder → `finders/AGENTS.md`
+- Finder rules and the shared-pieces index → `finders/AGENTS.md`; each
+  finder's guide → `finders/<name>/AGENTS.md`
 - Coding + testing standards → `CODING_STANDARDS.md`
 - Before writing the next finder → `docs/agents/grid-finder-lessons.md`
 - Before adding a finder folder or a test that starts a script → `docs/pants.md`
