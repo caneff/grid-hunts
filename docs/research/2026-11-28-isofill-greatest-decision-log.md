@@ -611,3 +611,22 @@ is at least twice on the next line, and the geometry must force it: every
 way out of the pocket crosses the enclosing line through two of its cells
 (the base's two-cell-thick staircases), where a one-cell ring lets a region
 cross through one.
+
+### Chris's three-corner opener (2026-11-29)
+
+`fixtures/three_corners_10x10.json`, Chris's drawing: bottom right the full
+opener (G r10c9 r10c10 r9c10; F, 7 cells, r10c7 to r7c10; E, 11 cells, r10c5
+to r5c10); bottom left and top right a short line in the corner inside one
+seven-cell staircase (D in C, B in A). 41 line cells, 14 of them ends.
+Feasible (1.4 s). Cell domains by the SAT engine (11 s): G forced 0s and a 1
+with r10c10 = 0, r9c9 = 1, F's greatest 2 or 4; the right column and bottom
+row are line cells of 0 or 1 only, so the 0 and 1 regions run along those
+edges into every corner; B and D hold 0 or 1 at their corner cells and 2-4
+at the third; A, C and E split into 0/1 cells and 2-4 cells, their
+greatest anywhere 2-9.
+
+Hidden trades (two line cells, not ends, swapping digits into a valid grid
+by `rules.py`), 100 targets: 84 clean, against about 45 on the three-line
+base. Counting the ends too, 37. The trades left are high pairs, (3, 7)
+most; the 0/1 trades of the three-line base are gone. A necessary check
+only, not a uniqueness argument.
