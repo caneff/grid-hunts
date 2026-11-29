@@ -528,3 +528,12 @@ lines, biased sample), not a proof.
 found 228 hits. Lines chosen to hold on a target carry far more than the
 median line, so the median count cannot say whether the 10x10 is at the
 edge. Nothing above about the 10x10 stands.
+
+### The 10x10 second grids do not repeat (2026-11-29)
+
+`joint10/library.jsonl`, every second grid the 10x10 joint runs found:
+6,035 grids, all distinct, in 5,999 region layouts (digits ignored); 36
+layouts came twice, none more. With the propagator a round takes seconds,
+and its second grids differ from the target in about 90 of 100 cells. Each
+cut rules out one grid of a space far too large to empty that way: the
+lesson's failure case, a cut that kills a point and not a family.
