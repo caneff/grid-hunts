@@ -537,3 +537,18 @@ layouts came twice, none more. With the propagator a round takes seconds,
 and its second grids differ from the target in about 90 of 100 cells. Each
 cut rules out one grid of a space far too large to empty that way: the
 lesson's failure case, a cut that kills a point and not a family.
+
+### Pinning every border cell asks too much (2026-11-29)
+
+Decision 21 (Chris, "y"): require in the draw that every free cell beside
+a digit e has a chosen three-cell line through it failing once the cell
+reads e (`joint.py --pin-borders`). The draw came back unsatisfiable on an
+empty 5x5, where unique boards exist. Read on the unique boards found
+earlier, the rule fails every one: the two 5x5 boards leave 15 and 19 of
+their 40 one-cell border shifts unseen by any line, the nine 6x6 boards 15
+to 29 of 56-60. A one-cell shift alone is no grid: a region keeps n cells,
+so a cell moves back, and both regions stay connected; regions stop many
+shifts without a line. The exact condition is on two-cell trades that leave
+a valid grid, which the draw cannot state cheaply (connectivity of the
+traded grid); per drawn target, Python can list them all and add each as a
+cut before the check.
