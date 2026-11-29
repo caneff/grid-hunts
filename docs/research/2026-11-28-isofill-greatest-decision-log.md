@@ -471,3 +471,8 @@ observe every cell variable took 9.7 s, over 1.86 million `on_assignment`
 crossings (about 0.4 µs each). Scaled to the C flood's run, crossings plus
 callback work are about 10 s of 59.5 s, so a C++ propagator inside CaDiCaL
 would buy about 1.2x. Deferred (Chris, decision 15a).
+
+### numpy kept (2026-11-29)
+
+`labels.py`, `joint.py` and `synth.py` import numpy; it lands with the
+finder as a dependency (Chris, decision 16a).
