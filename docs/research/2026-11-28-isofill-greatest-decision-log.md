@@ -1,0 +1,473 @@
+# Isofill + greatest lines: decision log
+
+Chris's question (2026-11-28): a 10x10 isofill (digits 0-9, ten connected
+regions of ten cells, one digit each) with greatest lines (on each line
+exactly one cell is greater than the sum of any two other cells on it). His
+drawn board, `finders/isofill_greatest/fixtures/drawn_10x10.json`, has four
+staircase lines in the lower left. Which further greatest lines make the
+board unique?
+
+Rule sources: isofill is Marty Sears' *Homogeneous*
+(sudokumaker-custom-constraints `examples/isofill/README.md`); the greatest
+line is Dorlir's (`docs/research/2026-11-23-greatest-line-lmd-puzzles.md`
+there).
+
+## Rulings
+
+- A T drawn off a line is more cells of that line: the rule reads the set of
+  cells only. New lines go on cells no line uses; any connected shape of
+  three or more cells. (Chris, 2026-11-28.)
+- L1's greatest cell is r10c7; its value (8 or 9) is not forced. L2's is
+  r10c6. (Chris, 2026-11-28.) L1 to L4 are the 16-, 13-, 8- and 3-cell
+  lines.
+- New lines may share an end with another line (Chris, 2026-11-28, "i would
+  be ok if some new lines shared an end with one of the others"). Read as:
+  a new line may end on an end cell of a drawn line (`board.ends`, from drawn
+  order, T spurs included). New lines may also share an end with each other
+  (Chris, 2026-11-29, "y"): `Cover`'s `--overlap ends`, a cell that is an
+  end of both, at most two lines on it. On the drawn board only r3c1, r5c4, r9c8 and r10c7 touch a free cell.
+- New lines may cross another line, only diagonally, and through no more
+  than one other line (Chris, 2026-11-29: "b only diagonal crossing though
+  and not through more than one other line"). Read as: a new line may take
+  diagonal steps; two lines cross only where they hold the two diagonals of
+  one 2x2, sharing no cell; each line is crossed at most once
+  (`synth.diagonal_paths`, `Cover(diag=...)`; crossing the same line twice
+  also counts as two, which is stricter than the ruling). The drawn base
+  lines' diagonal steps are not crossable by any new line: their crossing
+  cells are line cells.
+- No CP-SAT comparison needed for the SAT engine's speed (Chris,
+  2026-11-28); correctness checks compare SAT variants to each other.
+
+## Proven facts (query driver, `forced`, held, complete)
+
+- r10c1 is 0; r9c1, r10c1, r10c2 are each 0 or 1 (L4 is {1, 0, 0}).
+- L3's largest digit is 3 or 4.
+
+## What the rules force
+
+- On a line with values v1 > v2 >= v3, v1 > v2 + v3, so v2 + v3 <= 8: at
+  most one non-greatest cell is 5 or more. The drawn lines' 40 cells hold at
+  least 32 of the 50 cells of 0-4, so at most 18 low cells lie off the lines,
+  and a new line of k cells needs k - 2 of them.
+- A 6, 7 or 8 that is not its line's greatest sits only beside cells of at
+  most 2, 1 or 0 under a 9; two of {6, 7, 8} share a line only as 8+6 with
+  at most a 1, 8+7 or 7+6 with a 0.
+- Regions touching no line can swap digits. In every sampled grid four
+  regions touch no line ({5,6,7,8} or {5,6,7,9}), so each region shape
+  carries 95 to 143 digit relabelings the drawn lines allow
+  (`labels.relabelings`). In the ten sampled shapes no new line of 3 to 5
+  free cells breaks every 6/7/8 swap: those shapes pack 6, 7 and 8 into the
+  top right beside only 4s and 5s. A target must put free cells of 0-2 next
+  to the high regions (`synth.py`'s contact condition).
+
+## Engines, measured on the drawn board (uniqueness answer, one core)
+
+| Engine | Result | Time |
+|-|-|-|
+| CP-SAT flow (`model.py`) | no grid | 300 s cap |
+| CP-SAT flow + line facts | no grid | 300 s cap |
+| CP-SAT counts + lazy cuts, solver rebuilt each round | no grid, 401 rounds, 8,609 cuts | 300 s cap |
+| PySAT CaDiCaL, lazy cuts, neighbour and 2x2 clauses | not unique, 14,952 cuts | 104.4 s |
+| + span clauses (cells 10+ steps apart differ) | not unique, 13,269 cuts | 41.1 s, 46.9 s |
+| + counter encoding of the line | not unique, 15,860 cuts | 58.9 s |
+| + distance-from-root connectivity | not unique, 0 cuts | **5.2 s** |
+| + distance + counter | not unique, 0 cuts | 7.9 s |
+
+Kept: distance-from-root, span, neighbour and 2x2 clauses. Dropped: the
+counter encoding (slower both times). The SAT engine and CP-SAT found the
+same grid sets on two 4x4 boards (640 and 89 grids); each SAT variant
+matched the plain SAT engine on the 89-grid board.
+
+Abandoned along the way, each for a measured reason: enumerating every grid
+(12-163 s a grid, the grids spread over the whole board), a full digit map
+on CP-SAT (one cell settled in 8 minutes), and a line search with a free
+target (the solver moved the target each round; 38 rounds, no hit, on a
+5x5).
+
+## The search (`synth.py`)
+
+Per target, fixed: the pool is the connected free-cell sets of 3-5 cells
+that hold on it; the cover picks the fewest pairwise-disjoint pool lines
+breaking every known second grid, each grid entering with its relabeling
+class; one SAT solve with the target forbidden checks it.
+
+## Runs
+
+Hunt 1 (6 processes, 19 targets, contact-condition draws, pool 3-5 free
+cells): no hit. All 19 targets ended "no cover", a proof for that pool and
+target: 15 at round 1 (some swap of T's own digits no pool line breaks), one
+after 45 rounds, one after 139 (5 lines a round; each round's second grid a
+new region shape in the top right).
+
+Screen of those 19 targets, counting the targets whose own digit swaps the
+pool can all break: 3 with 3-5 free cells, 4 with shared ends added, 3 with
+3-7 cells, 4 with 3-7 and shared ends. Longer lines buy nothing; the target
+decides it.
+
+Chris's redraw (`fixtures/drawn_10x10_v2.json`: L1 one row higher, 18 cells,
+r5c5 spur; L2 without the r7c4 spur): 2 of 24 contact-condition targets
+separable, against 4 of 19 on the drawn board. Its own lines pin more digits
+(11-95 relabelings a target, against 47-719) but its pools are smaller. The
+swaps left unbreakable are high pairs: (7,8) 9 times, (5,6) 7, (6,8) 7, (6,7)
+6, (5,8) 6 in twelve targets.
+
+Kept solver: one SAT solver per target, chosen lines added once behind a
+switch literal. On 25 logged rounds of hunt 1 it answered as a fresh solver
+did every round, 62.9 s against 313.6 s.
+
+Witness draws (`--witness 5,6,7,8,9`): the draw requires, for each pair of
+high digits, a free three-cell set that holds on T and fails once the pair
+swaps. Two draws on the drawn board, 14 and 34 s: both separable (pools 143
+and 161). Hunt 2 runs on it: below.
+
+Hunt 2 (6 processes, witness draws, shared ends, kept solver, pool 3-5):
+no hit in 120 targets. 65 were unseparable at the draw; the other 55 all
+ended "no cover" after 1 to 422 rounds (checks 4-5 s mean on the drawn
+board, 12-31 s on the redraw).
+
+Why: blind spots. If another grid G agrees with T on every cell some
+holding pool line touches, no pool line can tell G from T. `blind_second`
+asks for such a G in one SAT solve. It found one for every one of hunt 2's
+43 no-cover targets on the drawn board, in 0.4-1.1 s each, against the
+6-422 rounds the cover took. The screen now runs before the cover.
+
+Coverage (every free cell in a holding three-cell set): no grid of the
+drawn board has it, proven by the SAT engine in 45 s. Not a proof against
+new lines: a cell out of sight can still be pinned by the regions.
+
+Sighted draws (`SightedDraw`): draw T, screen it, and require the next T to
+differ from each blind G at a cell in sight of a switched-on 3- or 4-cell
+set (`add_line` behind a switch). It ends in a target the screen passes, or
+proves none exists for sight by those sets.
+
+Sighted draws on the drawn board: 5,400-6,700 draws a process, no pass, no
+proof. Targets kept 9-32 of 60 free cells in sight; blind grids differed
+over 8-67 cells.
+
+## The three-line base (Chris, 2026-11-29)
+
+Ruling: the starting board is open. What Chris wants kept is the 3-cell
+corner line and two longer lines wrapping it, forcing the 3-cell line to
+0,0,1, the middle line's largest to 3 or 4, the outer line's largest to 7, 8
+or 9; L1 can go. `fixtures/three_lines_10x10.json` is the drawn board
+without L1. On it the SAT engine proves all three facts, each in under 2 s.
+
+Screen of 24 targets: pools 167-632 lines, 33-56 of 76 free cells in sight,
+blind grids differing in 2-31 cells, every target still blind. The blind
+spots: high-region boundaries in rows 1-2, and values trading places on L2
+or L3's own cells (no new line can see those).
+
+Sighted mode in synth (`--sighted 3,4`): one draw solver per process; a
+grid no pool line tells from a target (blind, or an unbreakable relabeling)
+becomes a block, a 3- or 4-cell set that fails on it must be switched on.
+Hunt 3 runs it, 4 processes: below.
+
+Staircase bases (32: middle line at band 2 or 3, outer at band 4-6, hooks
+on or off; band k is the cells k or k+1 steps from r10c1): every valid one
+keeps all three forced facts. None passed the blind-spot screen in 6
+targets. Sight is highest with the outer line at band 4 against the middle
+(42-61 of 77-79 free cells); a gap costs sight (band 6: 9-36). The
+line-cell trades are two cells of one line swapping values: a greatest
+line reads only the values on it, so only region connectivity stops a
+swap, whatever the base.
+
+Hunt 3 (three-line base, 4 processes) and two band-base hunts: one target
+each passed both screens after 49-1,339 draws; 41-142 rounds, no hit, no
+"no cover", before a one-hour wrapper limit killed them. Rounds took about
+50 s, nearly all in the cover: each counterexample brings about 2,000
+relabelings. Fix: clauses entered once per set of killing lines (128k
+counterexamples gave 25k clauses), and 10 second grids per round from the
+kept check solver, each forbidden as found (sound: the cover makes every
+later choice kill it). About 25 s a round for 10 counterexamples. Hunt 6
+runs it: 4 processes on the three-line base, 2 on band bases.
+
+Near counterexamples (`--near`: the check solver prefers T's digits) end a
+dead target in 1-4 rounds instead of up to 422; the cover moved to one
+CaDiCaL solver with an incremental totalizer (matches brute force, 380
+instances). Each unkillable counterexample becomes a draw block.
+
+Why targets die (hunt 10, 29 dead targets, 3-5 lines, shared ends): 12 a
+high-only zone (5-9 regions trade cells where no low reaches), 10 a swap
+between a free cell and a base-line cell that the base line still allows,
+5 killing lines that would overlap, 4 mixed lows. 23 of 42 unkillable
+counterexamples change 2 cells: a region border moving one cell where
+nothing sees it. Lines of 6-7 cells cleared the unkillable counterexample
+in 1 of the first 7 dead targets, and that one then needed lines to cross.
+
+Border condition (`--borders high`): in a sighted draw, every border
+between two regions of 5-9 has a free cell in sight of a switched-on 3- or
+4-cell set. Drawable on the three-line base (first draw 446 s). Hunt 11
+runs it.
+
+`--borders all` (every border between two different digits beside a free
+cell, base-line cells included) is drawable too: first draw 379 s on the
+three-line base. It targets the free/base-line swaps as well. Hunt 12 runs
+it (2 processes) beside hunt 11; the band-base hunts stopped.
+
+Spaced base (`fixtures/band_spaced_3_6_10x10.json`: middle line at band 3
+with its end hook, outer at band 6 with both hooks; all three facts forced):
+no grid meets `--borders all` with 3- and 4-cell sight sets, proven by the
+draw solver on its first draw in seconds. The gap's borders cannot all be
+seen. Hunt 13 runs it under `--borders high`.
+
+Diagonal lines (`--diagonal 3,4`, the crossing ruling) on hunt 10's 21
+dumped targets, each target's known counterexamples only: 3-5-cell
+orthogonal lines with shared ends covered 1; adding 3- and 4-cell diagonal
+paths covered 12. Pools grew 2.6 times; covers took 4-8 lines, most of them
+diagonal; no chosen set broke the crossing rule (each cover checked). The
+other 9 kept 1-5 counterexamples no line breaks. Hunt 14 runs it on the
+three-line base (`--borders high`, 2 processes with 3- and 4-cell sight
+sets, 2 with 3-cell); hunt 11 stopped.
+
+Memory: hunts 12-14 were stopped by the machine running low on memory;
+long-lived targets held up to 950k counterexamples each as nested tuples.
+`Cover.seen` now keeps 100-byte strings.
+
+Relabelings, faster: in `Cover.add_class` the pool lines carrying one digit
+multiset on a counterexample hold or fail together under every relabeling,
+so each multiset is tested once. Same clauses as before on 4 dumped targets
+(1,200 grids each); 3 to 10 times faster (0.9 to 0.3 s, 4.0 to 0.4 s), the
+time nearly flat in pool size. That makes 5-cell diagonal paths affordable:
+pools of 1,560-2,727 lines once filtered to lines holding on the target, not
+the 19,411 unfiltered. Hunt 16 runs `--diagonal 3,4,5` (hunt 15 stopped).
+
+numpy (Chris, 2026-11-29: "add a numpy dependency to this repo for sure";
+now a direct dependency). `labels.relabelings_array` checks every
+assignment of the on-line digits at once: the same relabelings in the same
+order as the loop it replaced on 169 grids of three bases, 6 times faster
+(6.1 to 1.0 s). `Cover.add_class` takes the array and tests each digit
+multiset for all relabelings at once: same clauses, 10-20 times faster
+than the original (4.1 to 0.2 s with 5-cell diagonals). What is left is
+SAT time, in CaDiCaL already: hunt 16's draws with 3- and 4-cell diagonal
+sight sets drew nothing in 15 minutes against 18-159 s with 3-cell sight,
+so hunt 17 runs all four processes on 3-cell sight.
+
+Near-miss boards (base + the last chosen lines of the 10 targets that ran 5
+or more rounds in hunts 12 and 14), solutions counted up to 5,000: 9 reached
+the cap; the 70-round, 11-line board has exactly 548. Those 548 differ on
+nearly every cell (538 region shapes), and no line on the cells left free
+holds on any of them: the 11 lines used the low cells, so nothing is left to
+add. Rounds survived are not closeness to uniqueness; finishing near-misses
+is dropped.
+
+Hunt 17 (numpy, 5-cell diagonals, 3-cell sight): rounds 0.8 s adding, 12.3
+s choosing, 6.1 s checking (hunt 14: 8.6, 6.2, 20.0); targets ended "no
+cover" after 2-3 rounds, 8 of 9.
+
+Library (`--library`): second grids shared by every process on one board in
+a JSONL file, read at each new target, appended with each batch; library
+grids enter the cover without their relabelings. Seeded with the 1,495
+grids of every dump (1,223 valid on the three-line base). Hunt 18 runs it.
+
+## Precomputation and the joint search (2026-11-29)
+
+Cell domains (`domains.py`): on the three-line base, 192 of the 1,000
+(cell, digit) pairs are impossible, all proven, 87 s on one core. As unit
+clauses (`SatIsofill(domains=...)`) they cut 10 grids per board from a
+median 22.7 s to 17.8 s (12 boards of hunts 14 and 18, total 338 to 286 s).
+
+The joint search (`joint.py`): target and lines on one SAT model; each
+second grid adds "some chosen line fails on G", which holds for every
+target, so no work is thrown away. On empty boards: 5x5 unique after 17
+rounds (6 lines), 6x6 after 23 rounds (11 three-cell lines), 6x6 with 3- and
+4-cell lines after 135 rounds; each hit re-checked unique on a fresh solver.
+Every relabeling of each second grid as its own clause took 11 GB by round
+78 on the 6x6 with 2,087 lines (515k clauses of up to ~2,000 literals); added
+only as the check finds them, the 135-round run held ~1,300 clauses. The
+10x10 run (four processes, 5 GB address-space cap each, library of 1,825
+grids, domains) replaces hunt 18.
+
+## Connectivity: what it costs, and existing propagators (2026-11-29)
+
+Bound (`bound_conn.py` in the session scratchpad): 10 grids per board on
+boards from hunts 14 and 18, domains on, with the distance encoding 5-34 s,
+with no connectivity at all (regions may split) 0.3-1.5 s in the first 7
+boards. Connectivity is most of the solver's work; a native propagator
+could save up to that gap.
+
+The repo's own Python propagator (U-Bahn, `pysat.engines.Propagator`) lost
+to lazy cuts 2-3 times over: CaDiCaL called back into Python ~250k times a
+run (`docs/research/2026-10-10-u-bahn-optimization-queue.md`). Native ones
+found (web search, 2026-11-29):
+
+- cspuz_core (semiexp, Rust, PyO3 Python binding built with `pip install .`
+  from https://github.com/semiexp/cspuz_core): a CSP solver for pencil
+  puzzles with native connectivity constraints (`active_vertices_connected`,
+  `division_connected`, via the cspuz wrapper,
+  https://github.com/semiexp/cspuz). Built for puzzles like this one;
+  incremental use with assumptions not checked yet. Cargo 1.97 is on the box.
+- csugar (same author, C++): Sugar reimplementation with graph connectivity
+  as a native constraint.
+- MonoSAT (https://github.com/sambayless/monosat): SAT modulo graph
+  reachability with a Python library; built with CMake, zlib and GMP, tested
+  on Ubuntu 14.04/16.04; CMake is not on the box.
+- CaDiCaL's IPASIR-UP (`ExternalPropagator` in `src/cadical.hpp`): the hook
+  a custom C++ propagator would use; published examples (Hcup for
+  Hamiltonian cycles, ZykovColor) are other constraints, not region
+  connectivity.
+
+### cspuz_core, measured (2026-11-29)
+
+Same boards as the bound above (the base plus a round's chosen lines, 10
+grids each, the earlier ones forbidden, precomputed domains), cspuz_core
+built from source (commit as cloned 2026-11-29), `division_connected`,
+greatest lines as `g[i] -> x[p] > x[a] + x[b]` with one `g` true per line,
+a fresh solve per grid (the Python binding is one-shot).
+
+| board | ours, distance encoding | cspuz_core, Glucose |
+|-|-|-|
+| 0 | 9.6 s | 65.6 s |
+| 1 | 14.2 s | 166.8 s |
+| 2 | 14.2 s | 71.2 s |
+| 3 | 9.2 s | 165.5 s |
+| 4 | 5.0 s | 79.4 s |
+
+5 to 18 times slower; the 600 s cap stopped it after 5 boards. One fresh
+grid on board 0 took 7.9 s, near our 9.6 s for all 10, so the incremental
+Rust API (`IntegratedSolver::add_constraint`/`solve`, `answer_iter`; no
+assumptions) cannot close the gap. The CaDiCaL backend cannot run this
+model: in `cspuz_core/src/sat.rs` `add_graph_division` and
+`add_order_encoding_linear` are `todo!()` for `SAT::CaDiCaL`, so the native
+connectivity propagator exists only on Glucose. Dropped.
+
+### Connectivity already in this repo (2026-11-29)
+
+The survey above missed the repo's own: `finders/ubahn/hybrid_sat.py`
+has a connectivity propagator on IPASIR-UP, in Python, through PySAT's
+`Cadical195.connect_propagator` (`_Watcher`: flood fill over the edges not
+turned off, a refusal clause naming the edges leaving the reached cells),
+and lazy cuts on full grids (`sat_model.cut_clauses`). On the U-Bahn
+hybrid, 8x8 and 10x10, the lazy cuts beat CP-SAT by 8.4 and 11.2 times at
+the median and the propagator by 3.9 and 5.7 times
+(`docs/research/2026-10-10-u-bahn-optimization-queue.md`, #786). On
+connected counting shaded, lazy cuts lost to a flow encoding (2073 cuts in
+120 s, no shape, against 77 s; `docs/agents/grid-finder-lessons.md`).
+Neither has been tried on isofill, whose ten regions are ten colour
+classes of cells, not one network of edges.
+
+Which finders could use one general propagator ("for each colour, the
+cells of that colour are connected", on any graph): isofill (ten colours),
+U-Bahn (one colour, edges as vertices), counting shaded (one colour, but
+on CP-SAT, which takes no IPASIR-UP propagator, so only after a port to
+PySAT). No other finder encodes connectivity.
+
+### Repo search, late (2026-11-29)
+
+The isofill tools were built without first searching the repo. What it
+already held:
+
+- `finders/hunt/` (`driver.run`, `protocol.py`, `hunt_files.py`): the
+  shared hunt driver `finders/AGENTS.md` says a new finder starts from:
+  output directory, dedupe, resume after a kill, inline verification,
+  the load gate, locked torn-line-safe JSONL logs (what `synth.Library`
+  re-does). Halver, doppelganger_rank, ubahn and qqrr's `tie_finder` are on
+  it; isofill is not.
+- `finders/hunt/target_loop.py` (#130): the target-grid loop (sample a
+  target, add one step that holds on it and fails on the second solution,
+  until unique), the greedy form of `synth.py`'s fixed-target search.
+- `finders/counting_shaded/joint.py`: the grid and the shape solved
+  together in one model, the idea of `joint.py`, on CP-SAT.
+- `finders/ubahn/hybrid_sat.py`: connectivity by lazy cuts and by an
+  IPASIR-UP propagator on PySAT CaDiCaL (section above).
+
+## Preflight, answered late (2026-11-29)
+
+`docs/agents/grid-finder-lessons.md` asks for this before the first long
+run. It was not answered until eighteen hunts in.
+
+1. Known bounds of the base puzzle: none borrowed. The facts used were
+   proven on this board by the solver (§ What the rules force, the
+   three-line base forcing, the cell domains).
+2. Corpus and its flags: the second-grid library (`library_three.jsonl`,
+   `joint10/library.jsonl`) came from check solves under `--near` and
+   random phases, so it leans to grids close to the targets drawn; the
+   "12 of 21 dead targets rescued by diagonals" figure is about hunt 10's
+   targets under its own flags, not about targets in general.
+3. Sampler coverage: targets are SAT models under random phases, one per
+   round. The base lines are fixed, so no board symmetry applies;
+   relabelings are the one symmetry, handled by `labels.py`.
+4. Lessons this plan contradicts:
+   - "Cuts only pay when the master solve is cheap and each cut kills a
+     family; in counting shaded the master could always move the grid to
+     dodge the cut; the counter plus local search won." `synth.py` and
+     `joint.py` are cut loops with the grid free, and the logs show the
+     dodge: most second grids differ from the target by 2 cells, a region
+     border moved one cell (§ The three-line base). Not yet shown to
+     differ from counting shaded; the counter route is untried here.
+   - "Connectivity: prefer an encoding to lazy cuts." Followed (distance
+     encoding). U-Bahn is the repo's counter-example (lazy cuts won there).
+   - "Verify the whole catalogue with code that shares nothing with the
+     finder." Not followed: the small-board hits were re-checked on a fresh
+     `SatIsofill`, the same encoding. They need a re-check on `model.py`
+     (CP-SAT) or a brute count.
+   - "A hot loop in ctypes C is worth ~90x": the hot loop here is the SAT
+     solve, already C++; the Python share was measured small.
+5. What would make a result an artefact: a hit that holds only because of
+   an encoding bug in `SatIsofill` (same model draws and checks). Control:
+   the independent re-check in 4.
+6. Asked the solver directly: the forcing facts and the cell domains, yes.
+7. Cheap necessary conditions: the relabeling argument (every off-line
+   region pair must be separated by some line), the high-zone count (at
+   most 2 cells of 5-9 per line), the domains.
+
+### Small-board hits, re-checked independently (2026-11-29)
+
+The joint search's three hits (5x5 6 lines, 6x6 11 lines, 6x6 9 lines with
+3- and 4-cell lines) re-read by `rules.py` (no violations) and re-proved
+`unique` by `model.py`'s CP-SAT model (flow connectivity, no code shared
+with `sat_model.py`), its one grid equal to the hit's grid each time.
+
+### A connectivity propagator on PySAT, measured (2026-11-29)
+
+U-Bahn's `_Watcher` (`finders/ubahn/hybrid_sat.py`) adapted to ten digits,
+in place of the distance encoding (scratch: `pre/conn_prop.py`,
+`conn_bits.py`, `conn_c.py`): on each `propagate`, per digit whose
+literals changed, flood the cells not ruled out from each cell set to the
+digit; a component short of n cells, or two components holding set cells,
+is refused by a clause naming the ruled-out cells around it. Parity: every
+4x4 and 5x5 grid counted, 2,808 and 480,720, the same as the distance
+encoding, complete, set and bitmask versions both; no lazy cut fired.
+
+Same 12 boards as the bound above, 10 grids each, one core:
+
+| encoding | median | total |
+|-|-|-|
+| distance | 18.87 s | 304.6 s |
+| propagator, flood on Python sets | slower on 6 of the first 9 boards; 77-85% of its time in `propagate` | |
+| propagator, flood on 100-bit integers | 4.38 s | 112.0 s |
+| no connectivity (floor) | 1.01 s | 10.6 s |
+
+The set version cut conflicts 4 to 17 times against the distance encoding
+on every board, and lost on time only to its Python flood. Crossings are
+cheap: on board 0, 357k callbacks spent 0.13 s outside `propagate`. With
+the bitmask flood, `propagate` is 15-20% of the run.
+
+### The flood in C, forcing, and the interface cost (2026-11-29)
+
+The bitmask flood moved to C (`unsigned __int128`, ctypes, system gcc;
+scratch `pre/conn_flood.c`, `conn_c.py`). A second C version
+(`pre/conn_force.c`, `conn_forcing.py`) also forces literals with their
+reasons: cells it cannot reach are set false, cut cells and an exact fill
+are set true. Both count every 4x4 and 5x5 grid, 2,808 and 480,720,
+complete.
+
+Same 12 boards, 10 grids each, one core:
+
+| version | median | total | callback share |
+|-|-|-|-|
+| C flood, conflicts only | 3.95 s | 59.5 s | about 10% |
+| C flood with forcing | 4.01 s | 155.8 s | about 10-17% |
+
+Forcing won 4 of the 12 boards (board 0: 0.83 s against 3.19 s; board 5:
+2.24 s against 8.11 s) and lost badly on three: board 7 46.4 s against
+4.6 s, board 8 59.3 s against 12.7 s, board 11 23.4 s against 8.8 s, with
+1.4x to 5x the conflicts. One run per board, so the tail may
+be solver luck, but the total decides: the conflicts-only C flood is the
+one to land.
+
+Interface cost, measured directly: the no-connectivity floor took 9.0 s
+over the 12 boards; the same floor with a propagator that does nothing but
+observe every cell variable took 9.7 s, over 1.86 million `on_assignment`
+crossings (about 0.4 µs each). Scaled to the C flood's run, crossings plus
+callback work are about 10 s of 59.5 s, so a C++ propagator inside CaDiCaL
+would buy about 1.2x. Deferred (Chris, decision 15a).

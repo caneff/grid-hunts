@@ -1,0 +1,293 @@
+"""The joint search: the target grid and its new lines drawn together, on one
+SAT model, so every second grid found constrains every later target.
+
+    uv run finders/isofill_greatest/joint.py BOARD OUT.jsonl [--size N]
+        [--sizes 3] [--diagonal 3] [--share-ends] [--overlap ends]
+        [--library FILE] [--domains FILE] [--batch 10] [--rounds K]
+        [--time-limit S]
+
+The draw model is the board (`SatIsofill`) plus one switch per candidate
+line: a switched-on line holds on the drawn grid T, and the switched-on lines
+are legal together (`synth.legality_clauses`). Each second grid G a check
+finds, and each relabeling of G the base lines allow, adds one clause: some
+switched-on line fails on G. Since a switched-on line holds on T, that clause
+also rules out T = G, so G is never drawn as a target; with G unbreakable by
+every candidate line, the target is forced to G instead (any other target
+would have G as a second grid). The clauses do not depend on T, so nothing
+is thrown away between targets, and grids from earlier hunts (`--library`)
+enter before the first draw.
+
+Each round draws (T, lines), then asks the check solver (one for the whole
+run, the lines behind switches) for up to `--batch` grids other than T under
+those lines. None: a hit, then shrunk by dropping each line the board stays
+unique without. The draw model unsatisfiable: no target and lines from this
+pool make the board unique, a proof for the pool (the forced-target units
+included).
+
+The draw does not minimise the number of lines: more lines break more
+grids, and the hit is shrunk afterwards.
+"""
+
+import argparse
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+# isort: split
+from board import cell_name, ends, read_board
+from domains import read_domains
+from rules import violations
+from sat_model import SatIsofill
+from synth import (
+    Library,
+    class_killers,
+    connected_sets,
+    diagonal_paths,
+    legality_clauses,
+)
+
+
+class Joint:
+    def __init__(self, n, lines, pool, diag, overlap="ends", domains=None):
+        self.n, self.lines, self.pool = n, lines, pool
+        self.draw = d = SatIsofill(n, lines, domains)
+        self.on = [d.pool.id(("on", i)) for i in range(len(pool))]
+        for i, line in enumerate(pool):
+            d.add_line(line, self.on[i])
+        for cl in legality_clauses(pool, diag, overlap, lambda i: self.on[i], d.pool):
+            d.solver.add_clause(cl)
+        # Lines on by default: more lines break more grids.
+        d.solver.set_phases(self.on)
+        self.check = SatIsofill(n, lines, domains)
+        self.check_on = {}
+        self.seen = set()
+        self.keys = set()
+        self.forced = None
+        self.clauses = 0
+
+    def add(self, grid, relabel=True):
+        """`grid`, and with `relabel` its relabelings, as draw clauses.
+        False when an unbreakable grid forces a target that contradicts one
+        forced before (the draw is then unsatisfiable)."""
+        grids, fails = class_killers(self.pool, grid, self.lines, relabel)
+        for r in range(len(grids)):
+            packed = grids[r].tobytes()
+            if packed in self.seen:
+                continue
+            self.seen.add(packed)
+            killers = np.flatnonzero(fails[r])
+            if len(killers) == 0:
+                g = tuple(map(tuple, grids[r].reshape(self.n, self.n).tolist()))
+                if self.forced is not None and self.forced != g:
+                    self.draw.solver.add_clause([])
+                    return False
+                self.forced = g
+                for p, v in zip(self.draw.cells, grids[r].tolist(), strict=True):
+                    self.draw.solver.add_clause([self.draw.x[p, v]])
+                continue
+            key = np.packbits(fails[r]).tobytes()
+            if key in self.keys:
+                continue
+            self.keys.add(key)
+            self.clauses += 1
+            self.draw.solver.add_clause([self.on[i] for i in killers.tolist()])
+        return True
+
+    def draw_pair(self, deadline):
+        """`(T, chosen line indices)`, False when no pair exists, or None at
+        the deadline."""
+        grid = self.draw.solve(deadline)
+        if not grid:
+            return grid
+        model = self.draw.solver.get_model()
+        chosen = [i for i, v in enumerate(self.on) if model[v - 1] > 0]
+        return grid, chosen
+
+    def seconds(self, target, chosen, deadline, batch):
+        """Up to `batch` grids other than `target` with the `chosen` lines on;
+        [] when there is none (unique), None at the deadline."""
+        c = self.check
+        for i in chosen:
+            if i not in self.check_on:
+                self.check_on[i] = c.pool.id(("on", i))
+                c.add_line(self.pool[i], self.check_on[i])
+        act = c.pool.id(("round", time.monotonic_ns()))
+        not_t = [
+            -c.x[(r, col), v]
+            for r, row in enumerate(target)
+            for col, v in enumerate(row)
+        ]
+        c.solver.add_clause([-act, *not_t])
+        assume = [act, *(self.check_on[i] for i in chosen)]
+        found = []
+        while len(found) < batch:
+            g = c.solve(deadline, assume)
+            if g is None:
+                if not found:
+                    c.solver.add_clause([-act])
+                    return None
+                break
+            if g is False:
+                break
+            found.append(g)
+            c.solver.add_clause(
+                [
+                    -act,
+                    *(
+                        -c.x[(r, col), v]
+                        for r, row in enumerate(g)
+                        for col, v in enumerate(row)
+                    ),
+                ]
+            )
+        c.solver.add_clause([-act])
+        return found
+
+
+def build_pool(n, lines, sizes, diag_sizes, shared):
+    taken = {c for line in lines for c in line}
+    diag = diagonal_paths(n, taken, diag_sizes, shared) if diag_sizes else {}
+    pool = connected_sets(n, taken, sizes, shared) + list(diag)
+    return pool, diag
+
+
+def main(argv):
+    p = argparse.ArgumentParser()
+    p.add_argument("board", type=Path, nargs="?")
+    p.add_argument("out", type=Path)
+    p.add_argument("--size", type=int, help="an empty board of this size, no BOARD")
+    p.add_argument("--sizes", default="3")
+    p.add_argument("--diagonal", default="3")
+    p.add_argument("--share-ends", action="store_true")
+    p.add_argument("--overlap", choices=["none", "ends", "any"], default="ends")
+    p.add_argument("--library", type=Path)
+    p.add_argument("--domains", type=Path)
+    p.add_argument("--batch", type=int, default=10)
+    p.add_argument("--rounds", type=int, default=100000)
+    p.add_argument("--time-limit", type=float, default=600.0)
+    p.add_argument(
+        "--relabel",
+        action="store_true",
+        help="add each second grid's relabelings too (memory: on a 6x6 with"
+        " 2,087 lines, 515k clauses and 11 GB by round 78); without, a"
+        " relabeling that matters comes back from the check",
+    )
+    p.add_argument("--seed", type=int, default=0, help="random first phases")
+    a = p.parse_args(argv)
+    if a.size:
+        n, lines = a.size, []
+    else:
+        n, lines = read_board(a.board)
+    sizes = {int(v) for v in a.sizes.split(",")} if a.sizes else set()
+    diag_sizes = {int(v) for v in a.diagonal.split(",")} if a.diagonal else set()
+    shared = sorted({e for line in lines for e in ends(line)}) if a.share_ends else ()
+    pool, diag = build_pool(n, lines, sizes, diag_sizes, shared)
+    domains = read_domains(a.domains) if a.domains else None
+    out = a.out.open("a")
+
+    def log(rec):
+        out.write(json.dumps(rec) + "\n")
+        out.flush()
+        print(json.dumps(rec)[:300], flush=True)
+
+    t0 = time.monotonic()
+    joint = Joint(n, lines, pool, diag, a.overlap, domains)
+    if a.seed:
+        rng = random.Random(a.seed)
+        joint.draw.solver.set_phases(
+            [
+                *joint.on,
+                *(v if rng.random() < 0.1 else -v for v in joint.draw.x.values()),
+            ]
+        )
+    library = Library(a.library, n, lines) if a.library else None
+    preload = library.pull() if library else []
+    for g in preload:
+        joint.add(g, relabel=False)
+    log(
+        {
+            "start": True,
+            "n": n,
+            "pool": len(pool),
+            "library": len(preload),
+            "clauses": joint.clauses,
+            "build_s": round(time.monotonic() - t0, 1),
+        }
+    )
+    names = lambda chosen: [[cell_name(c) for c in pool[i]] for i in chosen]
+    for rnd in range(1, a.rounds + 1):
+        t0 = time.monotonic()
+        pair = joint.draw_pair(time.monotonic() + a.time_limit)
+        draw_s = round(time.monotonic() - t0, 1)
+        if pair is False:
+            log(
+                {
+                    "round": rnd,
+                    "proof": "no target and lines from this pool are unique",
+                    "draw_s": draw_s,
+                    "forced": joint.forced is not None,
+                }
+            )
+            break
+        if pair is None:
+            log({"round": rnd, "timeout": "the draw", "draw_s": draw_s})
+            break
+        target, chosen = pair
+        t0 = time.monotonic()
+        found = joint.seconds(target, chosen, time.monotonic() + a.time_limit, a.batch)
+        check_s = round(time.monotonic() - t0, 1)
+        if found is None:
+            log({"round": rnd, "timeout": "the check", "lines": len(chosen)})
+            break
+        if found:
+            t0 = time.monotonic()
+            for g in found:
+                joint.add(g, a.relabel)
+            if library is not None:
+                library.push(found)
+            log(
+                {
+                    "round": rnd,
+                    "lines": len(chosen),
+                    "seconds": len(found),
+                    "diffs": [
+                        sum(g[r][c] != target[r][c] for r in range(n) for c in range(n))
+                        for g in found
+                    ],
+                    "draw_s": draw_s,
+                    "check_s": check_s,
+                    "add_s": round(time.monotonic() - t0, 1),
+                    "clauses": joint.clauses,
+                    "forced": joint.forced is not None,
+                }
+            )
+            continue
+        # A hit: shrink it, dropping each line the board stays unique without.
+        kept = list(chosen)
+        for i in sorted(chosen, key=lambda i: -len(pool[i])):
+            trial = [j for j in kept if j != i]
+            if joint.seconds(target, trial, time.monotonic() + a.time_limit, 1) == []:
+                kept = trial
+        assert not violations(target, lines + [pool[i] for i in kept])
+        log(
+            {
+                "hit": True,
+                "round": rnd,
+                "lines": names(kept),
+                "drawn_lines": len(chosen),
+                "grid": ["".join(map(str, r)) for r in target],
+            }
+        )
+        break
+    out.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
