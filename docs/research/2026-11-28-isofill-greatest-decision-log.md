@@ -476,3 +476,24 @@ would buy about 1.2x. Deferred (Chris, decision 15a).
 
 `labels.py`, `joint.py` and `synth.py` import numpy; it lands with the
 finder as a dependency (Chris, decision 16a).
+
+### Counter route against the cut loop, empty 6x6: too easy to decide (2026-11-29)
+
+Scratch counter climb (`counter/climb.py` in the session scratchpad): the
+state is a set of pool lines and no target; the score, the number of grids
+under them counted up to 30 on one `SatIsofill` holding every pool line
+behind a switch with `legality_clauses`; a count of 1 is a hit. Its first
+version let a drop through at an equal score, and at the cap every move
+scores 30, so the set drifted at 4 lines; refusing a drop at an equal score
+fixed it. Same pool as `joint.py`'s defaults (420 lines).
+
+Empty 6x6, one core, 25 minutes each: the climb 51 hits (2.0 a CPU-minute);
+`joint.py`, one process per seed, 152 hits in 152 seeds over 1,129 s wall
+(8.1 a minute, most in 2-11 s, seed 1 after 168 rounds). Nine test hits of
+the climb re-checked unique on `model.py` with the same grid.
+
+This does not answer decision 11. The question is whether the target dodges
+the cuts by moving a region border a cell, which held up `joint.py` for 180
+rounds on the 10x10; on an empty 6x6 both routes hit in seconds, so the
+board is too small to show it. The comparison needs a board where
+`joint.py` already struggles.
