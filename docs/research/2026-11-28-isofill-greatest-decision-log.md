@@ -592,3 +592,22 @@ an added line can see.
 
 Chris (2026-11-29): stop adding only three-cell lines; they are the hardest
 to reason about.
+
+**Corrected the same day.** Thin gap openers (scratch `counter/gap_openers.py`:
+L1 any three-cell line, a pocket of L1 and gap cells up to 9, L2 its
+one-cell ring, a second pocket up to 12, L3 its ring; 805 openers after
+symmetry): all 805 fail to force L1. The repeats hold in the small pockets,
+but L1's largest can be 9: (9, 4, 4) on L1, a 9 as L2's greatest and as
+L3's. The step "L2's greatest g > a + b" above assumed L1's high is not L2's
+greatest; it can be.
+
+What the base does instead (Chris: "both digits of L1 must be forced to
+repeat on L2 by geometry"): in 200 sampled grids of the three-line base, L1's
+0 and 1 each sit on 2 to 5 cells of L2, never one. A digit on two cells of
+a line is not its greatest, so it is at most 4 (two copies sum below the
+greatest, at most 9). L2's greatest sits twice on L3, so it is at most 4; L1's
+digits sit twice on L2 below its greatest, so 2d < 4 and d <= 1. "Repeat"
+is at least twice on the next line, and the geometry must force it: every
+way out of the pocket crosses the enclosing line through two of its cells
+(the base's two-cell-thick staircases), where a one-cell ring lets a region
+cross through one.
