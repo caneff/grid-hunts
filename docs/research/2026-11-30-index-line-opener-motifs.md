@@ -55,3 +55,28 @@ Each of these has 0 local fills, so none of them can be drawn:
   be 2, and the four ends then hold 1, 3, 1 and 3.
 - Two 4-lines inside box 1 that share a diamond.
 - A 3-line whose tail is another 3-line's diamond, all inside box 1.
+
+## Global themes
+
+**Lines as digit counters.** A line of length k holds each of 1 to k exactly
+once and nothing higher. So for disjoint lines, each line of length at least d
+holds exactly one d. If n_d is the number of such lines, the cells on no line
+hold the digit d exactly 9 − n_d times. Two consequences:
+
+- Lines that cover every cell without overlapping must be nine 9-lines.
+- Nine disjoint 8-lines leave 9 cells, and those cells are the grid's 9s. The
+  leftover cells must therefore be one per row, column and box. A ring of 8
+  around each box centre fails that, because the centres share rows.
+
+Overlapping lines cap a cell at the length of its shortest line.
+
+**Whole rows as lines.** Checked on full 9x9 grids with a scratch CP-SAT model
+(one worker, no repo model exists since #91 was dropped):
+
+- All nine rows as index lines, diamonds on the left: solvable, and every cell
+  keeps all 9 candidates. It is a base layer, not an opener.
+- All nine rows plus column c1: solvable.
+- All nine rows plus all nine columns: infeasible. Row lines make the grid
+  symmetric under swapping column and digit, and column lines under swapping
+  row and digit. Together they make the grid equal its transpose, and no
+  sudoku does: a diagonal box would hold r,c and c,r with the same digit.
