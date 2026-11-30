@@ -630,3 +630,102 @@ by `rules.py`), 100 targets: 84 clean, against about 45 on the three-line
 base. Counting the ends too, 37. The trades left are high pairs, (3, 7)
 most; the 0/1 trades of the three-line base are gone. A necessary check
 only, not a uniqueness argument.
+
+## The three-corner opener places regions 0 and 1 whole (2026-11-29)
+
+On `fixtures/three_corners_10x10.json` alone, a SAT probe of every cell for
+0, 1 and 2 (scratch `lows.py`, 8.9 s on SatIsofill) gives: the right column
+and the bottom row are 0 or 1 (r10c10 is 0), r9c9 is 1, and no other cell
+holds a 0 or a 1. So the regions 0 and 1 are those 20 cells. Every other
+cell is 2 or more, and the upper-left triangle (r1c1-r1c6 down to r6c1) is
+3 or more. An added line then has its two smaller digits at 2 or more, so
+its greatest is 5 or more. A line that must tell 6, 7 and 8 apart cannot
+use a 0 or a 1, which the tight combos in the base analysis needed.
+
+Smoke 2 (`--sizes 3,4 --diagonal 3 --trades --max-short 5`, 600 s): 654
+rounds, 0 to 8 lines drawn, 641 rounds with a live trade, 13 checks, the
+fewest second grids 10. Smoke 3 (the same with `--min-lines 12`): the first
+draw did not finish in 600 s.
+
+Ruling (Chris, 2026-11-29): "how about just stick with length 3. There is a
+lot forced about this opener". The pool is now 3-cell lines (and 3-cell
+diagonals); this replaces "the majority is probably 4+" for this opener.
+
+### Every holding 3-cell line still leaves second grids (2026-11-29)
+
+Test (scratch `maxfill.py --all`): for an opener grid T (random phases, the
+domain map of `domains.py` on the opener, 11 s, nothing unknown), turn on
+every pool line that holds on T, the overlap rule ignored, and count the
+opener's grids under them. Lines only remove grids, so a count of 2 or more
+means no legal subset of the pool makes T unique.
+
+3-cell lines and 3-cell diagonals (pool 851): 20 of 20 grids T reached the
+cap of 20 grids, each in at most 3 s (32 to 108 lines held per T). The
+cells that change in the other grids are mostly highs trading (5, 6, 7 and
+8, at times 9: `6>5`, `7>8`, `5>8`); 2, 3 and 4 trade in 5 of the 20; in 2
+of the 20 the 0 and 1 regions trade cells along the right column and bottom
+row (the opener places the pair of regions, not which is 0). Draw probe on
+this pool: at least 12 lines drew in 12.4 s, at least 16 did not finish in
+100 s.
+
+### The northwest triangle (Chris, 2026-11-29)
+
+Chris: "ANY line that is more northwest than the r1c7 to r7c1 diagonal only
+can have 3 as a low". The domain map agrees: the 21 cells with r+c at most 7
+(1-based) hold only 3, 5, 6, 7, 8 or 9 (the six nearest r1c1 not 9). So a
+line wholly in the triangle:
+- holds a 3: its two smaller digits sum to less than its greatest, at most
+  9, and without a 3 the two smallest are 5 or more (sum 10);
+- says only X >= 7 (3+3) or X = 9 (3+5); it cannot set 8 apart from 7
+  (needs 3+4 or 2+5) nor 6 from 5 (needs 2+3).
+So the 3 region must reach the triangle for any line to sit there, and a
+5, 6, 7 or 8 region in the triangle is settled only by a line crossing the
+diagonal to a 2 or 4, or by elimination once the other highs are placed.
+
+The every-holding-line test above sampled 20 random targets; it shows a
+random target fails, not that the opener does (withdrawn as a verdict on
+the opener). The target search is `joint.py --overlap any` (lines all
+allowed together), then a legal packing on any target it finds.
+
+### First legal 10x10 hit on the three-corner opener (2026-11-29)
+
+`joint.py` on the opener with `--sizes 3 --diagonal 3 --share-ends
+--overlap ends --trades --triangle 3 --domains` (the domain map; `--triangle
+K` is new: at least K drawn lines wholly at row + column <= 7): a hit in
+round 393, about a minute. The opener plus 6 three-cell lines (8 drawn, the
+minimiser dropping 2): r3c2-r4c1-r4c2, r3c4-r4c3-r5c2 (both in the
+triangle), r3c6-r4c6-r4c7, r4c5-r4c4-r5c3, r4c7-r5c8-r5c9,
+r5c9-r6c8-r7c7. Region 3 runs along row 4 and down column 1. Short link:
+https://sudokumaker.app/p/WGmjKMPbnr
+
+Before it, `--overlap any` (no triangle) hit in round 1144 with 7 lines
+through the board's middle, two sharing a middle cell (r4c7, r6c7); Chris
+called it "realllly ugly" and asked for the triangle to drag 3s high.
+
+Checks: rules.py passes the grid on all 13 lines. model.py (CP-SAT, one
+worker) timed out on both hits: 600 s unhinted on the first, 1800 s hinted
+with the target on this one. Uniqueness rests on SatIsofill alone so far.
+
+## Lessons for the next hunt (2026-11-30)
+
+Chris closed the hunt with his own puzzle built from the three-corner
+opener. What the run taught:
+
+1. Map the opener before hunting. `domains.py` took 11 s and showed what
+   hours of search had not: the opener uses up regions 0 and 1 whole, no
+   cell outside them holds a 0 or 1, and the northwest triangle holds no
+   2 or 4. Chris read the same facts off the board by hand first.
+2. The target is the hard part, not the lines. Twenty random targets each
+   failed even with every holding line on (overlap ignored), while the
+   joint draw, which picks the target, found a unique one in 2 minutes.
+   A verdict from random targets says nothing about the opener.
+3. Split the question: first "can any target be unique?" with legality
+   relaxed (`--overlap any`), then a legal and good-looking set.
+4. Steer the target with the solve logic the setter wants. One cardinality
+   constraint (`--triangle 3`: lines where only 3 can be a low) pulled
+   region 3 high and gave a legal hit in a minute.
+5. Line length follows the opener: with lows used up, 4-cell lines stalled
+   the draw past 10 lines; 3-cell lines drew 12 in 12 s.
+6. Plan the independent check before the hunt: model.py on one CP-SAT
+   worker could not prove a 10x10 in 30 minutes, hinted or not.
+7. Answer the size asked: tests on 6x6 to 8x8 settled nothing about 10x10.

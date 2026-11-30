@@ -24,6 +24,18 @@ unique without. The draw model unsatisfiable: no target and lines from this
 pool make the board unique, a proof for the pool (the forced-target units
 included).
 
+`--trades` lists, after each draw, every valid two-cell trade of T (two
+cells of different digits swapped, each next to the other's region, the
+result a valid grid by `rules.py`) and adds each as a cut. A trade is a
+grid every chosen line must tell from T, so this rules out a target's local
+shifts all at once instead of one check at a time. A trade still passed by
+every chosen line sends the round back to the draw without a check.
+`--min-lines K` asks the draw for at least K lines: left alone it takes 0-8
+on the three-corner opener, too few to see a target's trades, and the
+target moves every round. `--max-short K` allows at most K chosen lines of
+three cells (Chris: some
+three-cell lines, most of them four or more).
+
 The draw does not minimise the number of lines: more lines break more
 grids, and the hit is shrunk afterwards.
 """
@@ -36,6 +48,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from pysat.card import CardEnc, EncType
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -47,6 +60,7 @@ from rules import violations
 from sat_model import SatIsofill
 from synth import (
     Library,
+    _holds,
     class_killers,
     connected_sets,
     diagonal_paths,
@@ -151,6 +165,40 @@ class Joint:
         return found
 
 
+def trades(grid, lines):
+    """Every valid two-cell trade of `grid`: two cells of different digits
+    swapped, each next to a cell of the other's digit, the result a grid
+    `rules.violations` passes (regions connected, `lines` holding)."""
+    n = len(grid)
+
+    def beside(p, digit):
+        r, c = p
+        return any(
+            0 <= r + dr < n and 0 <= c + dc < n and grid[r + dr][c + dc] == digit
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1))
+        )
+
+    cells = [(r, c) for r in range(n) for c in range(n)]
+    edge = {}
+    for p in cells:
+        d = grid[p[0]][p[1]]
+        for e in range(n):
+            if e != d and beside(p, e):
+                edge.setdefault((d, e), []).append(p)
+    out = []
+    g = [list(r) for r in grid]
+    for (d, e), ps in edge.items():
+        if d > e:
+            continue
+        for p in ps:
+            for q in edge.get((e, d), ()):
+                g[p[0]][p[1]], g[q[0]][q[1]] = e, d
+                if not violations(g, lines):
+                    out.append(tuple(map(tuple, g)))
+                g[p[0]][p[1]], g[q[0]][q[1]] = d, e
+    return out
+
+
 def build_pool(n, lines, sizes, diag_sizes, shared):
     taken = {c for line in lines for c in line}
     diag = diagonal_paths(n, taken, diag_sizes, shared) if diag_sizes else {}
@@ -180,6 +228,27 @@ def main(argv):
         " relabeling that matters comes back from the check",
     )
     p.add_argument("--seed", type=int, default=0, help="random first phases")
+    p.add_argument(
+        "--trades",
+        action="store_true",
+        help="add each drawn target's valid two-cell trades as cuts",
+    )
+    p.add_argument(
+        "--min-lines",
+        type=int,
+        help="at least this many chosen lines (the draw alone takes few)",
+    )
+    p.add_argument(
+        "--max-short",
+        type=int,
+        help="at most this many chosen lines of three cells",
+    )
+    p.add_argument(
+        "--triangle",
+        type=int,
+        help="at least this many chosen lines wholly northwest of the"
+        " r1c7-r7c1 diagonal (row + column at most 7), each holding a 3",
+    )
     a = p.parse_args(argv)
     if a.size:
         n, lines = a.size, []
@@ -199,6 +268,30 @@ def main(argv):
 
     t0 = time.monotonic()
     joint = Joint(n, lines, pool, diag, a.overlap, domains)
+    if a.min_lines:
+        for cl in CardEnc.atleast(
+            joint.on,
+            bound=a.min_lines,
+            vpool=joint.draw.pool,
+            encoding=EncType.seqcounter,
+        ).clauses:
+            joint.draw.solver.add_clause(cl)
+    if a.triangle:
+        tri = [
+            joint.on[i]
+            for i, line in enumerate(pool)
+            if all(r + c <= 5 for r, c in line)
+        ]
+        for cl in CardEnc.atleast(
+            tri, bound=a.triangle, vpool=joint.draw.pool, encoding=EncType.seqcounter
+        ).clauses:
+            joint.draw.solver.add_clause(cl)
+    if a.max_short is not None:
+        short = [joint.on[i] for i, line in enumerate(pool) if len(line) == 3]
+        for cl in CardEnc.atmost(
+            short, bound=a.max_short, vpool=joint.draw.pool, encoding=EncType.seqcounter
+        ).clauses:
+            joint.draw.solver.add_clause(cl)
     if a.seed:
         rng = random.Random(a.seed)
         joint.draw.solver.set_phases(
@@ -240,6 +333,30 @@ def main(argv):
             log({"round": rnd, "timeout": "the draw", "draw_s": draw_s})
             break
         target, chosen = pair
+        if a.trades:
+            t0 = time.monotonic()
+            local = trades(target, lines)
+            live = [
+                g
+                for g in local
+                if all(_holds([g[r][c] for r, c in pool[i]]) for i in chosen)
+            ]
+            for g in local:
+                joint.add(g, relabel=False)
+            if live:
+                log(
+                    {
+                        "round": rnd,
+                        "lines": len(chosen),
+                        "trades": len(local),
+                        "trades_live": len(live),
+                        "draw_s": draw_s,
+                        "trades_s": round(time.monotonic() - t0, 1),
+                        "clauses": joint.clauses,
+                        "forced": joint.forced is not None,
+                    }
+                )
+                continue
         t0 = time.monotonic()
         found = joint.seconds(target, chosen, time.monotonic() + a.time_limit, a.batch)
         check_s = round(time.monotonic() - t0, 1)
