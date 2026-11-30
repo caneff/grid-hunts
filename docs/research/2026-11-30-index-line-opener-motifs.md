@@ -80,3 +80,27 @@ Overlapping lines cap a cell at the length of its shortest line.
   symmetric under swapping column and digit, and column lines under swapping
   row and digit. Together they make the grid equal its transpose, and no
   sudoku does: a diagonal box would hold r,c and c,r with the same digit.
+
+## With non-consecutive
+
+Non-consecutive here means no two orthogonal neighbours differ by 1. Local
+counts use only the line cells; a scratch script enumerated every orthogonal
+path shape of each length.
+
+- **No orthogonal line of length 2, 3 or 4 has a fill,** in any shape: 0 of 4,
+  12 and 36 shapes. A short line needs at least one diagonal step. With king
+  steps allowed, 4 of 8 two-cell shapes, 28 of 56 three-cell and 188 of 368
+  four-cell shapes have a fill.
+- **Every orthogonal 5-line is 35142 or 42513.** These are the only two fills
+  even for a straight line, and a bend only removes fills. So the middle cell
+  is 1 or 5, the 1 and the 5 sit next to each other at indices 2-3 or 3-4,
+  and the 3 is on the diamond or the tail.
+- **Four 5-line shapes have exactly one fill** (diamond first, up to symmetry):
+  `r1c1 r1c2 r2c2 r2c1 r3c1` = 42513, `r1c1 r1c2 r2c2 r2c3 r1c3` = 35142,
+  `r1c1 r1c2 r1c3 r2c3 r2c2` = 35142, `r1c2 r1c1 r2c1 r2c2 r2c3` = 42513.
+- Straight lines keep 8 of 76 fills at length 6, 22 of 232 at 7, 74 of 764 at
+  8 and 256 of 2620 at 9.
+
+Full 9x9 grids with non-consecutive, on the scratch CP-SAT model (one worker):
+solvable with a straight 5-line at r1c1-r1c5, with the first one-fill shape at
+r1c1, and with a full 9-line on r1 or on r5.
