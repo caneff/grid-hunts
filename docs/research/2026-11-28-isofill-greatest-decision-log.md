@@ -729,3 +729,30 @@ opener. What the run taught:
 6. Plan the independent check before the hunt: model.py on one CP-SAT
    worker could not prove a 10x10 in 30 minutes, hinted or not.
 7. Answer the size asked: tests on 6x6 to 8x8 settled nothing about 10x10.
+
+### Code lessons (2026-11-30)
+
+What the tools lacked, in the order it cost time:
+1. The domain map came late. `domains.py` should run first on any opener
+   and its map go into every later solve as unit clauses (`--domains`), as
+   a default and not a flag found by hand.
+2. No two-stage tool. Target first (`joint.py --overlap any`), then a
+   legal packing on that fixed target (scratch `pack.py`, never run). The
+   second stage belongs in the finder.
+3. The saturation test (scratch `maxfill.py --all`: every holding line on,
+   count the grids) is the cheap "can this target be unique" check; it
+   belongs beside the finder, run on drawn targets, not random ones.
+4. Steering was one hard-coded region (`--triangle`). A general form,
+   at least K lines wholly inside a named cell set, serves any opener.
+5. Hit records held only the added lines; verify and the link builder each
+   had to add the opener's lines back by hand. A record should name its
+   board.
+6. A stalled draw logged nothing for 10 minutes (`--min-lines 12` with
+   4-cell lines). The draw needs a time limit and a heartbeat line.
+7. The independent check (model.py, one CP-SAT worker) does not scale to
+   10x10; a hunt needs a check that can finish at its size, chosen before
+   it starts.
+8. Scratch grew to a dozen scripts (`maxfill`, `pack`, `verify_hits`,
+   `sm_build`, the probes); `verify_hits` and `sm_build` are the finder's
+   `verify` and `links` in all but name, which the hunt protocol
+   (`finders/hunt/`) already provides.
