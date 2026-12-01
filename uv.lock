@@ -45,6 +45,8 @@ name = "grid-hunts"
 version = "0"
 source = { virtual = "." }
 dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "ortools" },
     { name = "pillow" },
     { name = "python-sat" },
@@ -58,6 +60,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2.4.6" },
     { name = "ortools" },
     { name = "pillow" },
     { name = "python-sat" },
