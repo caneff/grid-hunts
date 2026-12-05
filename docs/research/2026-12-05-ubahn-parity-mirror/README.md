@@ -76,6 +76,32 @@ holds and fails; so one of row 1 and column 1 is empty, and one of row 6 and
 column 6. All 10 blank-included hits show it (seed 3 empties rows 1 to 3 and
 columns 4 to 6).
 
+## Fewest givens, drop-one per grid
+
+Chris, 2026-12-05: minimal given outside numbers for the `both` reading, the
+rule printed and in force in every uniqueness check, blank numbers allowed as
+givens, the fewest over all grids the goal and this per-grid pass first.
+
+`minimal.py diag-opposite-nz-both-blank minimal-both-blank.jsonl`: from all
+60 numbers of each of the 10 grids, drop each in one seeded order (seed 0)
+when the network stays unique under the rule (CP-SAT, `model.py` flow plus
+`MirrorFinder.constrain`, one worker, 60 s limit); the final set re-proved on
+the tree encoding. Every full set was unique; no check timed out; every final
+set re-proved unique; 2 to 6 s a grid, 61 checks each.
+
+| Givens | Grids |
+|-|-|
+| 5 | 2, 3, 4, 9 |
+| 6 | 0, 5, 7 |
+| 7 | 1, 6 |
+| 9 | 8 |
+
+So the fewest over all grids is at most 5 (grid 2:
+`r4:straight=2 r5:blank=1 c2:blank=4 c3:turn=2 c6:straight=2`). Each count is
+one drop order's minimal set, not that grid's minimum. Proving 4 or fewer
+impossible is not done: a set-by-set sweep is about 420 candidate givens
+(60 numbers, values 0 to 6), so size 3 alone is about 12 million checks.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

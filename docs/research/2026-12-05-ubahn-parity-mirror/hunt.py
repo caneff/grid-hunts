@@ -90,9 +90,9 @@ class MirrorFinder(UbahnFinder):
                     return f"r{i + 1} {name} {rows[i][k]} vs c{j + 1} {cols[j][k]}"
         return ""
 
-    def sample(self, rng):
+    def constrain(self, built):
+        """Add the parity mirror to a built model of the board."""
         n = self.n
-        built = model.build(n, n, "flow")
         want = 0 if self.parity == "same" else 1
         for i in range(n):
             j = partner(i, n, self.pair)
@@ -104,6 +104,10 @@ class MirrorFinder(UbahnFinder):
                 rule = built.m.add(a - b == 2 * half + want)
                 if held is not None:
                     rule.only_enforce_if(held)
+
+    def sample(self, rng):
+        built = model.build(self.n, self.n, "flow")
+        self.constrain(built)
         status, found = model.sample(built, rng, time_limit=self.timeout)
         if status == "timeout":
             return Empty("timeout sampling a network")
