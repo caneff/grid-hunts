@@ -119,6 +119,33 @@ each unique with the same network, and each set with any one given dropped
 not unique, so it agrees with CP-SAT on every set. A check there takes 1 to
 5 ms against about 50 ms on CP-SAT.
 
+## Fewest givens over all grids: 2, proven
+
+`cegar.py` (counterexample cuts on `sat_check.SatMirror`, one worker): a
+master picks a network and at most K positions, a check looks for a second
+network under the rule and those givens, and each second network found adds
+a clause valid for every grid and every K. A master with no answer at K is a
+proof that no grid has a unique puzzle with K or fewer givens.
+
+| K | Rounds | Seconds | Verdict | Givens |
+|-|-|-|-|-|
+| 5 | 36 | 0.2 | found | `r3:turn=1 r4:blank=5 c2:blank=0 c4:straight=0 c4:blank=2` |
+| 4 | 448 | 5.0 | found | `r1:turn=4 r3:straight=3 r3:branch=0 r4:blank=4` |
+| 3 | 338 | 3.0 | found | `r4:turn=3 c3:straight=4 c4:branch=4` |
+| 2 | 237 | 1.5 | found | `r4:turn=1 c5:straight=5` |
+| 1 | 154 | 1.0 | none | |
+
+Each found puzzle was re-checked on CP-SAT (`minimal.check`, unique, same
+network) and by `network.py` and `MirrorFinder.why_not_mirror` (the rules
+and the mirror by counting). The K = 1 proof was cross-checked by
+`k1_brute.py`, which shares none of the cut logic: all 420 single givens
+(60 positions, values 0 to 6) on CP-SAT, 304 not unique, 116 infeasible, no
+unique, no timeout (62 s). The logs are `cegar-k1.jsonl` to `cegar-k4.jsonl`
+(K = 5 was a sanity run, not kept); `fewest-given-links.txt` holds the
+Penpa+ links of the 2-, 3- and 4-given puzzles, each read back by
+`links.read_back`, and a screenshot of the 2-given one on the live page shows
+its two givens in their strips.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

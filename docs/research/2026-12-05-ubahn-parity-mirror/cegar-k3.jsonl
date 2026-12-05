@@ -1,0 +1,1 @@
+{"k": 3, "rounds": 338, "seconds": 3.0, "master_cuts": 18, "verdict": "found", "givens": ["r4:turn=3", "c3:straight=4", "c4:branch=4"], "drawing": [" \u250c\u2500\u2510  ", " \u251c\u2500\u2518  ", " \u251c\u2500\u252c\u2510 ", " \u2514\u2510\u251c\u2518 ", "  \u2502\u251c\u2510 ", "  \u2514\u2534\u2518 "]}
