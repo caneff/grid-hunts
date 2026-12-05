@@ -102,6 +102,23 @@ one drop order's minimal set, not that grid's minimum. Proving 4 or fewer
 impossible is not done: a set-by-set sweep is about 420 candidate givens
 (60 numbers, values 0 to 6), so size 3 alone is about 12 million checks.
 
+### The 5-given puzzles, and a second engine
+
+`links.py` writes a Penpa+ link per 5-given set (`five-given-links.txt`,
+grids 2, 3, 4 and 9): only the givens shown, the blank strip drawn, the rule
+added to the rules text, the plain link's answer check. Each link is read back
+with `penpa_decode.py`: the numbers shown are exactly the givens and the
+answer is the grid. A screenshot of grid 2 on the live page shows the five
+givens in their strips. `penpa-browser-check.mjs` was not run: a Node module
+it imports is not installed here.
+
+`sat_check.py` is the check on PySAT/CaDiCaL: one incremental solver, a unary
+counter per line and kind, the rule as clauses, the givens as assumptions,
+lazy connectivity cuts. `sat_verify.py` re-checks all 10 drop-one sets on it:
+each unique with the same network, and each set with any one given dropped
+not unique, so it agrees with CP-SAT on every set. A check there takes 1 to
+5 ms against about 50 ms on CP-SAT.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
