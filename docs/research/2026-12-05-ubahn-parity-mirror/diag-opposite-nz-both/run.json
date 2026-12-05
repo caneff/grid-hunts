@@ -1,0 +1,1 @@
+{"argv": ["--out", "diag-opposite-nz-both", "--seeds", "0:10", "--workers", "1"], "config": {"rows": 6, "cols": 6, "exactly": null, "timeout": 60.0, "pair": "diag", "parity": "opposite", "with_blank": false, "nonzero": "both"}, "git_sha": "3439a3dc8d24bb7b5c05d6cf91481ba24336e673", "start_time": "2026-12-05T19:21:41.463215+00:00"}

@@ -1,0 +1,86 @@
+# U-Bahn parity mirror on the outside numbers (2026-12-05)
+
+**Question (Chris).** A 6x6 U-Bahn grid whose outside numbers obey a parity
+mirror. Rulings: pair row i with column i (the main diagonal); the blank
+number joins the four piece numbers; return valid grids, one per seed, no
+uniqueness asked. Then: **anti-parity**, paired numbers of opposite parity.
+
+**Answer: no 6x6 grid has anti-parity, nor does any board of any size.** The
+pair row 1 / column 1 alone already fails it, for two kinds:
+
+- **Cross.** A border cell has at most three arms, so neither row 1 nor
+  column 1 holds a cross: both numbers are 0, the same parity.
+- **Turn.** Along a border line, each stretch of line ends at a cell with one
+  arm along the border and none outward, so its other arm points inward: a
+  turn. A branch there has both arms along the border and sits inside a
+  stretch. Each stretch has two ends, so a border line's turn number is even:
+  row 1 and column 1 have the same parity.
+
+Both arguments hold for every pair of border lines, so the anti-diagonal
+pairing (row i with column n+1-i) fails the same way. With the blank number
+included there is a second, independent bar: four flipped piece parities make
+the piece totals of row i and column i differ by an even amount, so the blank
+numbers, n less those totals, share a parity.
+
+## Evidence
+
+Every run: `hunt.py` (this folder), on `finders/ubahn/model.py`'s flow model,
+one worker, 60 s limit, box load about 13.
+
+| Run | Seeds | Result |
+|-|-|-|
+| `diag-opposite-blank/` (Chris's ruling as stated) | 0:1 | infeasible, 2 s |
+| `diag-opposite/` (four piece kinds) | 0:20 | 20 infeasible, under 1 s |
+| `anti-opposite/` | 0:3 | 3 infeasible |
+| `diag-same/` (control: same code, same parity) | 0:3 | 3 grids, each verified |
+| `anti-same/` (control) | 0:3 | 3 grids, each verified |
+
+The controls show the parity constraint is not what empties the search on its
+own: flipping `--parity` to `same` finds grids at once, and `verify` re-reads
+each with `network.py` (rules and the mirror by counting, no solver).
+
+`per_kind.py`: opposite parity on one or two kinds at a time, main diagonal.
+On 6x6 (and 4x4), turn alone and cross alone are infeasible; straight alone,
+branch alone and straight+branch each have a grid. On 5x5 every kind is
+infeasible, for a reason of its own: the row-minus-column differences of a
+kind sum to 0 over all i, which an odd count of odd differences cannot.
+
+`single_index.py`: on 6x6, opposite turn parity (or cross parity) at index 1
+alone is infeasible, at index 3 alone it has a grid. That locates the bar on
+the border pair, which the proof above then explains.
+
+## Anti-parity only on non-zero numbers
+
+Chris, 2026-12-05: "what about anti parity only for non-zero clues". Two
+readings, `--nonzero both` (a pair is held only when both its numbers are
+non-zero) and `--nonzero either` (held unless both are zero), main diagonal,
+10 seeds each:
+
+| Run | Result |
+|-|-|
+| `diag-opposite-nz-both/` | 10 grids, each verified |
+| `diag-opposite-nz-both-blank/` (blank number included) | 10 grids, each verified; Penpa+ links in `links/` |
+| `diag-opposite-nz-either/` | 10 infeasible |
+| `diag-opposite-nz-either-blank/` | 10 infeasible |
+
+**Why `either` has none.** A border line that holds any line has an even turn
+number of at least 2 (the proof above). Under `either`, a pair of border
+lines then needs both empty (0 and an even non-zero number share a parity).
+With rows 1 and 6 and columns 1 and 6 empty, rows 2 and 5 and columns 2 and 5
+are the border of what is left and the argument repeats, down to the 2x2 in
+the middle: four turns, row 3 and column 3 each 2 turns, same parity.
+
+**Every `both` grid empties a border line at each corner pair.** Two
+non-empty border lines both have even, non-zero turn numbers, which `both`
+holds and fails; so one of row 1 and column 1 is empty, and one of row 6 and
+column 6. All 10 blank-included hits show it (seed 3 empties rows 1 to 3 and
+columns 4 to 6).
+
+## What still has grids
+
+- Anti-parity on **straight and branch only** (turn and cross left free):
+  `per_kind.py` found a 6x6 grid.
+- Anti-parity on the **inner pairs only** (indices 2 to 5): not run.
+- **Same parity** (the first reading): grids at once; a network symmetric in
+  the main diagonal meets it trivially, so a hunt for it should exclude
+  those (`self_mirror` in each record flags one).
