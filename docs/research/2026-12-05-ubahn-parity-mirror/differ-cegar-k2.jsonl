@@ -1,0 +1,6 @@
+{"k": 2, "rounds": 500, "seconds": 2.7, "master_cuts": 51, "verdict": "running"}
+{"k": 2, "rounds": 1000, "seconds": 20.5, "master_cuts": 102, "verdict": "running"}
+{"k": 2, "rounds": 1500, "seconds": 69.1, "master_cuts": 151, "verdict": "running"}
+{"k": 2, "rounds": 2000, "seconds": 182.6, "master_cuts": 197, "verdict": "running"}
+{"k": 2, "rounds": 2500, "seconds": 415.4, "master_cuts": 223, "verdict": "running"}
+{"k": 2, "rounds": 2650, "seconds": 497.6, "master_cuts": 227, "verdict": "found", "givens": ["r4:blank=6", "r5:turn=6"], "drawing": ["      ", "      ", "      ", "      ", "\u250c\u2510\u250c\u2510\u250c\u2510", "\u2514\u2534\u2518\u2514\u2534\u2518"]}

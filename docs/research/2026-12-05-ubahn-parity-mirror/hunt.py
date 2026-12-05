@@ -10,6 +10,8 @@ not asked (Chris, 2026-12-05: valid grids, one per seed).
     --pair anti    row i with column n+1-i (the anti-diagonal mirror)
     --parity same      paired numbers share a parity
     --parity opposite  paired numbers differ in parity
+    --parity differ    paired numbers differ (not a parity rule; with
+                       --nonzero either: unless both are 0)
     --with-blank   the blank number joins the four piece numbers
     --nonzero all      every pair is held (the default)
     --nonzero both     a pair is held only when both its numbers are non-zero
@@ -85,7 +87,8 @@ class MirrorFinder(UbahnFinder):
             for k in self.kinds:
                 a, b = rows[i][k], cols[j][k]
                 held = {"all": True, "both": a > 0 and b > 0, "either": a + b > 0}
-                if held[self.nonzero] and (a - b) % 2 != want:
+                bad = a == b if self.parity == "differ" else (a - b) % 2 != want
+                if held[self.nonzero] and bad:
                     name = network.KIND_NAMES[k]
                     return f"r{i + 1} {name} {rows[i][k]} vs c{j + 1} {cols[j][k]}"
         return ""
@@ -101,7 +104,9 @@ class MirrorFinder(UbahnFinder):
                 b = sum(built.kind[(r, j), k] for r in range(n))
                 half = built.m.new_int_var(-n, n, f"half{i}_{k}")
                 held = self.held(built.m, a, b, f"{i}_{k}")
-                rule = built.m.add(a - b == 2 * half + want)
+                rule = built.m.add(
+                    a != b if self.parity == "differ" else a - b == 2 * half + want
+                )
                 if held is not None:
                     rule.only_enforce_if(held)
 
@@ -168,7 +173,9 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="parity_mirror", add_help=False)
     parser.add_argument("--side", type=int, default=6)
     parser.add_argument("--pair", choices=("diag", "anti"), default="diag")
-    parser.add_argument("--parity", choices=("same", "opposite"), default="same")
+    parser.add_argument(
+        "--parity", choices=("same", "opposite", "differ"), default="same"
+    )
     parser.add_argument("--with-blank", action="store_true")
     parser.add_argument("--nonzero", choices=("all", "both", "either"), default="all")
     parser.add_argument("--timeout", type=float, default=60.0)

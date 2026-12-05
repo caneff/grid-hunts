@@ -28,7 +28,14 @@ RULE = (
 )
 
 
-def link(n, found, givens):
+DIFFER_RULE = (
+    "Mirror: each number in row N differs from the number of the same kind in "
+    "column N (row 1 with column 1, and so on), unless both are 0. Only some "
+    "numbers are given."
+)
+
+
+def link(n, found, givens, rule=RULE):
     t = penpa._table(n, n, True)
     g = t.grid_origin
     kinds = penpa.KINDS_WITH_BLANK
@@ -55,7 +62,7 @@ def link(n, found, givens):
         return layer(**filled)
 
     penpa._layer = only_givens
-    penpa._rules_text = lambda k: rules(k) + "\n" + RULE
+    penpa._rules_text = lambda k: rules(k) + "\n" + rule
     try:
         return penpa.link(n, n, found, blank_number=True)
     finally:
@@ -68,7 +75,7 @@ def parse(text):
     return (line[0], int(line[1:]) - 1, network.KIND_NAMES.index(name)), int(value)
 
 
-def read_back(url, n, found, givens):
+def read_back(url, n, found, givens, rule=RULE):
     d = penpa_decode.Decoded(url)
     by_row, by_col = penpa_decode.numbers_of(d, 5, n, n)
     order = [network.KIND_NAMES.index(k) for k in penpa.KINDS_WITH_BLANK]
@@ -80,7 +87,7 @@ def read_back(url, n, found, givens):
                     shown[axis, i, order[j]] = v
     assert shown == givens, (shown, givens)
     assert penpa_decode.edges_of(d, 5) == found
-    assert RULE in d.rules
+    assert rule in d.rules
 
 
 def main(argv):

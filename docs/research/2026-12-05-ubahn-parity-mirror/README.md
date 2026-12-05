@@ -146,6 +146,31 @@ Penpa+ links of the 2-, 3- and 4-given puzzles, each read back by
 `links.read_back`, and a screenshot of the 2-given one on the live page shows
 its two givens in their strips.
 
+## A second rule: differ, unless both are 0
+
+Chris, 2026-12-05: anti-parity is hard to use from a solver's seat. The
+replacement asked for: row N's number of each kind differs from column N's,
+unless both are 0 (`--parity differ --nonzero either`, blank number
+included). Without the exemption it has no grid: border lines hold no cross,
+so row 1's and column 1's cross numbers are both 0 (`diag-differ-all-blank/`,
+3 seeds infeasible).
+
+- `diag-differ-either-blank/`: 10 grids from 10 seeds, each verified.
+- `minimal-differ.jsonl` (drop-one on CP-SAT): 4 grids are not unique even
+  with all 60 numbers; the other 6 come down to 9, 11, 14, 14, 16 and 17
+  givens. PySAT (`sat_check.py`, its new `differ` clauses) agrees on all 6.
+- `differ-cegar-k1.jsonl`: no 1-given puzzle; cross-checked by
+  `k1_brute_differ.py` on CP-SAT (420 single givens: 344 not unique, 76
+  infeasible, none unique).
+- `differ-cegar-k2.jsonl`: a 2-given puzzle, `r4:blank=6 r5:turn=6`, found at
+  2,650 rounds in 498 s (rounds slowed from about 0.006 s to 0.5 s each);
+  unique on CP-SAT with the same network and passing the rule reader. **The
+  fewest givens under `differ` is 2, proven.** The puzzle is thin: the empty
+  row 4 splits the board, so the network sits in rows 5 and 6.
+- `differ-given-links.txt`: its Penpa+ link (`cegar_links.py --differ`),
+  read back with the differ rules text. These logs predate `cegar.py`
+  writing its rule into each line, so the flag names it.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

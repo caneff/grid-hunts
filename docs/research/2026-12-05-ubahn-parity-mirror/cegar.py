@@ -30,9 +30,12 @@ import network
 import sat_check
 from pysat.card import CardEnc, EncType
 
+RULE = {"parity": "opposite", "nonzero": "both"}
+
 
 def finder():
-    return hunt.MirrorFinder(6, "diag", "opposite", True, 60, "both")
+    """The puzzle's rule; `main` sets RULE from its flags."""
+    return hunt.MirrorFinder(6, "diag", RULE["parity"], True, 60, RULE["nonzero"])
 
 
 class Master(sat_check.SatMirror):
@@ -108,7 +111,10 @@ def main(argv):
     p.add_argument("--k", type=int, required=True)
     p.add_argument("--minutes", type=float, default=30)
     p.add_argument("--log", required=True)
+    p.add_argument("--parity", default="opposite")
+    p.add_argument("--nonzero", default="both")
     a = p.parse_args(argv)
+    RULE.update(parity=a.parity, nonzero=a.nonzero)
     t0 = time.monotonic()
     deadline = t0 + 60 * a.minutes
     master, check = Master(a.k), sat_check.SatMirror(finder())
@@ -117,6 +123,7 @@ def main(argv):
     def log(**line):
         line = {
             "k": a.k,
+            **RULE,
             "rounds": rounds,
             "seconds": round(time.monotonic() - t0, 1),
             "master_cuts": master.cuts,

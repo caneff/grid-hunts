@@ -113,7 +113,18 @@ class SatMirror:
                     g = [-h]
                 else:
                     g = guard[f.nonzero]
-                if f.parity == "opposite":
+                if f.parity == "differ":
+                    sa, sb = self.at["r", i, k], self.at["c", j, k]
+                    for v in range(len(sa)):
+                        # not (a == v and b == v)
+                        clause = list(g)
+                        for s in (sa, sb):
+                            if v > 0:
+                                clause.append(-s[v])
+                            if v + 1 < len(s):
+                                clause.append(s[v + 1])
+                        add(clause)
+                elif f.parity == "opposite":
                     add([*g, pa, pb])
                     add([*g, -pa, -pb])
                 else:

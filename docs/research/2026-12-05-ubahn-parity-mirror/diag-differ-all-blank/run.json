@@ -1,0 +1,1 @@
+{"argv": ["--out", "diag-differ-all-blank", "--seeds", "0:3", "--workers", "1"], "config": {"rows": 6, "cols": 6, "exactly": null, "timeout": 60.0, "pair": "diag", "parity": "differ", "with_blank": true, "nonzero": "all"}, "git_sha": "cb391328460741707f0492735111eaea9fe3e637", "start_time": "2026-12-05T19:49:45.044783+00:00"}
