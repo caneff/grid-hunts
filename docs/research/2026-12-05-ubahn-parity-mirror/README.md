@@ -255,6 +255,12 @@ bans hold.
   tree, same network) and read back. `links.py` draws no blank strip for
   them (`blank=False`).
 
+Chris, 2026-12-06: "I want puzzles that only have at most one 4+ given".
+Of the 281, exactly one: `c1:straight=3 c3:straight=5 c6:straight=3
+r4:cross=3`, unique on CP-SAT too; its link is in
+`differ-noblank-onebig-links.txt`. The 4-given sweep was exhaustive, so it is
+the only 4-given puzzle under that limit.
+
 Two speedups along the way:
 
 - `pair_brute.py` slowed from 0.19 to 2.2 s a class over a long run: each
