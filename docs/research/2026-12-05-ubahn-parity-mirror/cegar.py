@@ -39,7 +39,7 @@ def finder():
 
 
 class Master(sat_check.SatMirror):
-    def __init__(self, k, no_empty_line=False):
+    def __init__(self, k, no_empty_line=False, no_full_line=False):
         super().__init__(finder())
         self.positions = list(self.at)
         self.pick = {p: self._var() for p in self.positions}
@@ -49,6 +49,11 @@ class Master(sat_check.SatMirror):
             for p in self.positions:
                 if p[2] == network.BLANK:
                     self.solver.add_clause([-self.pick[p], -self.at[p][self.n]])
+        if no_full_line:
+            # No given is 6, of any kind (Chris, 2026-12-06: "6 anything too
+            # lame as a given digit").
+            for p in self.positions:
+                self.solver.add_clause([-self.pick[p], -self.at[p][self.n]])
         card = CardEnc.atmost(
             list(self.pick.values()),
             bound=k,
@@ -120,11 +125,15 @@ def main(argv):
     p.add_argument("--parity", default="opposite")
     p.add_argument("--nonzero", default="both")
     p.add_argument("--no-empty-line", action="store_true")
+    p.add_argument("--no-full-line", action="store_true")
     a = p.parse_args(argv)
     RULE.update(parity=a.parity, nonzero=a.nonzero)
     t0 = time.monotonic()
     deadline = t0 + 60 * a.minutes
-    master, check = Master(a.k, a.no_empty_line), sat_check.SatMirror(finder())
+    master, check = (
+        Master(a.k, a.no_empty_line, a.no_full_line),
+        sat_check.SatMirror(finder()),
+    )
     n, rounds = master.n, 0
 
     def log(**line):
@@ -132,6 +141,7 @@ def main(argv):
             "k": a.k,
             **RULE,
             "no_empty_line": a.no_empty_line,
+            "no_full_line": a.no_full_line,
             "rounds": rounds,
             "seconds": round(time.monotonic() - t0, 1),
             "master_cuts": master.cuts,

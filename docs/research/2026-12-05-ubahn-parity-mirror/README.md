@@ -199,6 +199,33 @@ Chris, 2026-12-05: "6 blanks given is too lame to be fun". A blank number of
 - `differ-noempty-links.txt`: its Penpa+ link, read back with the differ
   rules text.
 
+### No 6 given at all: 3, proven (2026-12-06)
+
+Chris, 2026-12-06: "6 anything too lame as a given digit. if it winds up
+being that way in the final answer fine but I dont want it given". No given
+is 6, of any kind (`--no-full-line` on `cegar.py` and `pair_brute.py`); the
+answer may still hold a 6.
+
+- `differ-pairs-nofull.jsonl`: every 2-given puzzle, none unique (11,422 not
+  unique, 542 infeasible, no timeouts). With no unique single given, the
+  fewest is at least 3.
+- `differ-nofull-k3.jsonl`: `cegar.py` at k=3 timed out at 30 minutes (4,932
+  rounds).
+- `differ-triples-nofull.jsonl`: `pair_brute.py --k 3`, every 3-given puzzle
+  over 8,555 position classes, a value set checked only when each pair in it
+  is feasible. It hit its 2-hour cap after at least 2,000 classes (the last
+  progress line; about 1.5 s a class, slower than the k=2 rate implied) and
+  found 3 puzzles, no timeouts. **The fewest givens under the ban is 3,
+  proven**; the list of 3-given puzzles is not complete.
+  - `c1:turn=0 c3:straight=5 r6:turn=0`
+  - `c1:turn=0 r4:straight=5 r5:turn=4`
+  - `c1:straight=3 c2:blank=4 c4:straight=5`
+
+  Each is unique on CP-SAT too (`minimal.check`, flow and tree, same
+  network).
+- `differ-nofull-links.txt`: their Penpa+ links, read back with the differ
+  rules text.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

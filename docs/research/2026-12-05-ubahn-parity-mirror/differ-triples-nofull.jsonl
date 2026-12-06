@@ -1,0 +1,7 @@
+{"progress": 500, "of": 8555, "checks": {"pair not_unique": 13071, "not_unique": 27571, "pair infeasible": 425, "pruned": 10135, "infeasible": 211}, "seconds": 125.4}
+{"status": "unique", "givens": ["c1:turn=0", "c3:straight=5", "r6:turn=0"], "drawing": [" \u250c\u2500\u252c\u2500\u2510", " \u251c\u2500\u2524 \u2502", " \u2514\u2500\u2524 \u2502", " \u250c\u2500\u2518 \u2502", " \u2514\u2500\u2500\u2500\u2518", "      "]}
+{"progress": 1000, "of": 8555, "checks": {"pair not_unique": 27189, "not_unique": 67731, "pair infeasible": 1009, "pruned": 13829, "infeasible": 462, "unique": 1}, "seconds": 1001.4}
+{"progress": 1500, "of": 8555, "checks": {"pair not_unique": 39063, "not_unique": 100027, "pair infeasible": 1521, "pruned": 18457, "infeasible": 696, "unique": 1}, "seconds": 2117.7}
+{"status": "unique", "givens": ["c1:turn=0", "r4:straight=5", "r5:turn=4"], "drawing": [" \u250c\u2500\u2500\u2500\u2510", " \u2502   \u2502", " \u2502\u250c\u252c\u252c\u2524", " \u2502\u2502\u2502\u2502\u2502", " \u2514\u2518\u2514\u2534\u2518", "      "]}
+{"status": "unique", "givens": ["c1:straight=3", "c2:blank=4", "c4:straight=5"], "drawing": ["      ", "\u250c\u2500\u2500\u2500\u2510 ", "\u2502 \u250c\u2500\u2518 ", "\u2502 \u251c\u2500\u2510 ", "\u2502 \u251c\u2500\u2524 ", "\u2514\u2500\u2534\u2500\u2518 "]}
+{"progress": 2000, "of": 8555, "checks": {"pair not_unique": 42155, "not_unique": 145421, "pair infeasible": 1887, "pruned": 30738, "infeasible": 1150, "unique": 3}, "seconds": 4560.3}
