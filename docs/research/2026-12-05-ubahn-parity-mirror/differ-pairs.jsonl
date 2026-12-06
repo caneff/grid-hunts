@@ -1,0 +1,3 @@
+{"status": "unique", "givens": ["c2:turn=6", "c3:blank=6"], "drawing": ["\u250c\u2510    ", "\u251c\u2518    ", "\u2514\u2510    ", "\u250c\u2518    ", "\u251c\u2510    ", "\u2514\u2518    "]}
+{"status": "unique", "givens": ["c2:straight=6", "c3:turn=6"], "drawing": ["\u250c\u2500\u2510   ", "\u251c\u2500\u2518   ", "\u2514\u2500\u2510   ", "\u250c\u2500\u2518   ", "\u251c\u2500\u2510   ", "\u2514\u2500\u2518   "]}
+{"summary": true, "no_empty_line": false, "pair_classes": 465, "checks": {"not_unique": 14057, "infeasible": 1265, "unique": 2}, "seconds": 22.0}

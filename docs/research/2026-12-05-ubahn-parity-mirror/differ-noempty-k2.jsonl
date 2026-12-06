@@ -1,0 +1,9 @@
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 500, "seconds": 4.4, "master_cuts": 50, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 1000, "seconds": 31.7, "master_cuts": 93, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 1500, "seconds": 134.3, "master_cuts": 114, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 2000, "seconds": 326.9, "master_cuts": 142, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 2500, "seconds": 622.7, "master_cuts": 183, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 3000, "seconds": 933.3, "master_cuts": 217, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 3500, "seconds": 1349.7, "master_cuts": 258, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 4000, "seconds": 1705.3, "master_cuts": 288, "verdict": "running"}
+{"k": 2, "parity": "differ", "nonzero": "either", "no_empty_line": true, "rounds": 4101, "seconds": 1800.2, "master_cuts": 290, "verdict": "timeout"}

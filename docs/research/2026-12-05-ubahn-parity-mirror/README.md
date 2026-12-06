@@ -171,6 +171,34 @@ so row 1's and column 1's cross numbers are both 0 (`diag-differ-all-blank/`,
   read back with the differ rules text. These logs predate `cegar.py`
   writing its rule into each line, so the flag names it.
 
+### No empty line given: still 2, proven (2026-12-06)
+
+Chris, 2026-12-05: "6 blanks given is too lame to be fun". A blank number of
+6 is no longer a given (`cegar.py --no-empty-line`; `pair_brute.py
+--no-empty-line`).
+
+- `differ-noempty-k2.jsonl`: `cegar.py` at k=2 timed out at 30 minutes
+  (4,101 rounds, each slowing to about 0.7 s), no verdict.
+- A try at more cuts per round (up to 8 second networks a round, each cut in
+  its 4 symmetric images) was slower, not faster: 302 rounds in 480 s on the
+  unbanned k=2, against 2,650 rounds and a find at 498 s before, because 9,618
+  cuts swamped the master. Not kept.
+- `pair_brute.py` checks every 2-given puzzle instead: 465 position pairs (one
+  per class under identity, half turn, transpose, anti-transpose) times every
+  value pair feasible on its own, on `sat_check.SatMirror`. 18 to 22 s a run, no
+  timeouts.
+  - `differ-pairs.jsonl` (no ban), the control: 15,324 checks, 2 unique
+    classes. One is the anti-transpose of `r4:blank=6 r5:turn=6`; the other
+    is new, `c2:straight=6 c3:turn=6`.
+  - `differ-pairs-noempty.jsonl` (ban): only `c2:straight=6 c3:turn=6`.
+    Unique on CP-SAT too (`minimal.check`, flow and tree, same network).
+    With no unique single given (above), **the fewest givens under the ban
+    is 2, proven**, and that pair, up to symmetry, is the only puzzle of that
+    size. It is still thin: a full column of straights beside a full column
+    of turns.
+- `differ-noempty-links.txt`: its Penpa+ link, read back with the differ
+  rules text.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
