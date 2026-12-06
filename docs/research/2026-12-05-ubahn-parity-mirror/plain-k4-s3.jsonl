@@ -1,0 +1,35 @@
+{"pool": 200002, "seconds": 28.2}
+{"progress": 33000, "of": 48852, "pool": 229098, "checks": {"pool not_unique": 172721, "not_unique": 3637, "infeasible": 1242, "pair infeasible": 210, "pruned": 11812}, "seconds": 40.9}
+{"progress": 33500, "of": 48852, "pool": 236026, "checks": {"pool not_unique": 313024, "not_unique": 4503, "infeasible": 2483, "pair infeasible": 210, "pruned": 30959}, "seconds": 47.0}
+{"progress": 34000, "of": 48852, "pool": 245506, "checks": {"pool not_unique": 549126, "not_unique": 5688, "infeasible": 5670, "pair infeasible": 210, "pruned": 66981}, "seconds": 54.3}
+{"progress": 34500, "of": 48852, "pool": 246122, "checks": {"pool not_unique": 610308, "not_unique": 5765, "infeasible": 6044, "pair infeasible": 433, "pruned": 72898}, "seconds": 58.9}
+{"progress": 35000, "of": 48852, "pool": 246594, "checks": {"pool not_unique": 670977, "not_unique": 5824, "infeasible": 6102, "pair infeasible": 434, "pruned": 77126}, "seconds": 62.8}
+{"progress": 35500, "of": 48852, "pool": 246738, "checks": {"pool not_unique": 733937, "not_unique": 5842, "infeasible": 6141, "pair infeasible": 434, "pruned": 79279}, "seconds": 66.7}
+{"progress": 36000, "of": 48852, "pool": 246826, "checks": {"pool not_unique": 791641, "not_unique": 5853, "infeasible": 6240, "pair infeasible": 434, "pruned": 81680}, "seconds": 70.5}
+{"progress": 36500, "of": 48852, "pool": 246922, "checks": {"pool not_unique": 850743, "not_unique": 5865, "infeasible": 6408, "pair infeasible": 434, "pruned": 87616}, "seconds": 74.4}
+{"progress": 37000, "of": 48852, "pool": 246930, "checks": {"pool not_unique": 913703, "not_unique": 5866, "infeasible": 6478, "pair infeasible": 434, "pruned": 90731}, "seconds": 78.1}
+{"progress": 37500, "of": 48852, "pool": 246930, "checks": {"pool not_unique": 971425, "not_unique": 5866, "infeasible": 6564, "pair infeasible": 434, "pruned": 93112}, "seconds": 81.8}
+{"progress": 38000, "of": 48852, "pool": 246930, "checks": {"pool not_unique": 1033114, "not_unique": 5866, "infeasible": 6748, "pair infeasible": 434, "pruned": 99495}, "seconds": 85.7}
+{"progress": 38500, "of": 48852, "pool": 246930, "checks": {"pool not_unique": 1097245, "not_unique": 5866, "infeasible": 6844, "pair infeasible": 434, "pruned": 102671}, "seconds": 89.8}
+{"progress": 39000, "of": 48852, "pool": 246930, "checks": {"pool not_unique": 1161248, "not_unique": 5866, "infeasible": 6996, "pair infeasible": 434, "pruned": 109406}, "seconds": 93.8}
+{"progress": 39500, "of": 48852, "pool": 246930, "checks": {"pool not_unique": 1219874, "not_unique": 5866, "infeasible": 7108, "pair infeasible": 434, "pruned": 115890}, "seconds": 97.4}
+{"progress": 40000, "of": 48852, "pool": 253242, "checks": {"pool not_unique": 1367338, "not_unique": 6655, "infeasible": 10967, "pair infeasible": 434, "pruned": 171106}, "seconds": 103.7}
+{"progress": 40500, "of": 48852, "pool": 261306, "checks": {"pool not_unique": 1625801, "not_unique": 7663, "infeasible": 15580, "pair infeasible": 434, "pruned": 272910}, "seconds": 111.4}
+{"progress": 41000, "of": 48852, "pool": 268738, "checks": {"pool not_unique": 1890402, "not_unique": 8592, "infeasible": 17701, "pair infeasible": 434, "pruned": 349323}, "seconds": 119.4}
+{"progress": 41500, "of": 48852, "pool": 283826, "checks": {"pool not_unique": 2230511, "not_unique": 10478, "infeasible": 18960, "pair infeasible": 434, "pruned": 373109}, "seconds": 130.4}
+{"progress": 42000, "of": 48852, "pool": 291562, "checks": {"pool not_unique": 2579731, "not_unique": 11445, "infeasible": 19709, "pair infeasible": 434, "pruned": 383133}, "seconds": 139.4}
+{"progress": 42500, "of": 48852, "pool": 299682, "checks": {"pool not_unique": 2904270, "not_unique": 12460, "infeasible": 21555, "pair infeasible": 434, "pruned": 409973}, "seconds": 149.3}
+{"progress": 43000, "of": 48852, "pool": 304898, "checks": {"pool not_unique": 3238044, "not_unique": 13112, "infeasible": 22741, "pair infeasible": 434, "pruned": 429369}, "seconds": 157.9}
+{"progress": 43500, "of": 48852, "pool": 309154, "checks": {"pool not_unique": 3568942, "not_unique": 13644, "infeasible": 23587, "pair infeasible": 434, "pruned": 452165}, "seconds": 166.2}
+{"progress": 44000, "of": 48852, "pool": 312866, "checks": {"pool not_unique": 3859305, "not_unique": 14108, "infeasible": 25830, "pair infeasible": 434, "pruned": 520823}, "seconds": 175.1}
+{"status": "unique", "givens": ["c2:straight=4", "c3:turn=0", "c3:straight=0", "c3:branch=0"], "drawing": ["\u250c\u2510    ", "\u2502\u2502    ", "\u2502\u2502    ", "\u2502\u2502    ", "\u2502\u2502    ", "\u2514\u2518    "]}
+{"progress": 44500, "of": 48852, "pool": 317678, "checks": {"pool not_unique": 4118212, "not_unique": 14709, "infeasible": 27245, "pair infeasible": 434, "pruned": 607099, "unique": 1}, "seconds": 183.3}
+{"progress": 45000, "of": 48852, "pool": 326294, "checks": {"pool not_unique": 4461030, "not_unique": 15786, "infeasible": 28266, "pair infeasible": 434, "pruned": 626023, "unique": 1}, "seconds": 192.2}
+{"progress": 45500, "of": 48852, "pool": 332502, "checks": {"pool not_unique": 4781745, "not_unique": 16562, "infeasible": 30415, "pair infeasible": 434, "pruned": 653167, "unique": 1}, "seconds": 201.5}
+{"progress": 46000, "of": 48852, "pool": 335742, "checks": {"pool not_unique": 5109028, "not_unique": 16967, "infeasible": 32439, "pair infeasible": 434, "pruned": 672639, "unique": 1}, "seconds": 209.2}
+{"progress": 46500, "of": 48852, "pool": 337262, "checks": {"pool not_unique": 5405672, "not_unique": 17157, "infeasible": 34459, "pair infeasible": 434, "pruned": 718873, "unique": 1}, "seconds": 216.6}
+{"progress": 47000, "of": 48852, "pool": 339614, "checks": {"pool not_unique": 5744026, "not_unique": 17451, "infeasible": 35363, "pair infeasible": 434, "pruned": 736185, "unique": 1}, "seconds": 224.0}
+{"progress": 47500, "of": 48852, "pool": 341262, "checks": {"pool not_unique": 6057372, "not_unique": 17657, "infeasible": 36815, "pair infeasible": 434, "pruned": 766077, "unique": 1}, "seconds": 231.1}
+{"progress": 48000, "of": 48852, "pool": 343046, "checks": {"pool not_unique": 6344530, "not_unique": 17880, "infeasible": 39716, "pair infeasible": 434, "pruned": 805971, "unique": 1}, "seconds": 238.0}
+{"progress": 48500, "of": 48852, "pool": 345198, "checks": {"pool not_unique": 6596767, "not_unique": 18149, "infeasible": 46176, "pair infeasible": 434, "pruned": 874941, "unique": 1}, "seconds": 245.5}
+{"summary": true, "k": 4, "no_empty_line": false, "no_full_line": false, "no_lame": true, "no_blank": true, "parity": "none", "max_big": 1, "start": 32600, "stop": null, "classes": 48852, "pool": 346310, "checks": {"pool not_unique": 6791328, "not_unique": 18288, "infeasible": 48144, "pair infeasible": 434, "pruned": 922881, "unique": 1}, "seconds": 250.4}

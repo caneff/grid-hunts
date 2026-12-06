@@ -81,6 +81,8 @@ class MirrorFinder(UbahnFinder):
 
     def why_not_mirror(self, found):
         rows, cols = network.outside_numbers(found, self.n, self.n)
+        if self.parity == "none":
+            return ""
         want = 0 if self.parity == "same" else 1
         for i in range(self.n):
             j = partner(i, self.n, self.pair)
@@ -94,7 +96,10 @@ class MirrorFinder(UbahnFinder):
         return ""
 
     def constrain(self, built):
-        """Add the parity mirror to a built model of the board."""
+        """Add the parity mirror to a built model of the board ("none": no
+        rule, plain U-Bahn)."""
+        if self.parity == "none":
+            return
         n = self.n
         want = 0 if self.parity == "same" else 1
         for i in range(n):

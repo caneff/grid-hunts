@@ -1,0 +1,2 @@
+{"pool": 100000, "seconds": 14.6}
+{"summary": true, "k": 1, "no_empty_line": false, "no_full_line": false, "no_lame": true, "no_blank": true, "parity": "none", "max_big": 1, "start": 0, "stop": null, "classes": 12, "pool": 100000, "checks": {"pool not_unique": 59}, "seconds": 14.7}

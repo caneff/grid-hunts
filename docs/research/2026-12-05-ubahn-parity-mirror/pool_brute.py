@@ -13,7 +13,9 @@ position class, a group-by on the pool's numbers there counts the networks
 per value set.
 
     uv run pool_brute.py OUT.jsonl --k K [--no-lame] [--no-blank]
-        [--no-empty-line | --no-full-line] [--sample N] [--start I] [--stop J]
+        [--no-empty-line | --no-full-line] [--parity none] [--max-big M]
+        [--max-zeros Z]
+        [--sample N] [--start I] [--stop J]
 """
 
 import argparse
@@ -107,6 +109,11 @@ def main(argv):
     ap.add_argument("--no-full-line", action="store_true")
     ap.add_argument("--no-lame", action="store_true")
     ap.add_argument("--no-blank", action="store_true")
+    ap.add_argument(
+        "--parity", default="differ", help='"none" for plain U-Bahn, no mirror'
+    )
+    ap.add_argument("--max-big", type=int, help="at most this many givens of 4 or more")
+    ap.add_argument("--max-zeros", type=int, help="at most this many 0 givens a line")
     ap.add_argument("--sample", type=int, default=20000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--start", type=int, default=0)
@@ -114,7 +121,7 @@ def main(argv):
     ap.add_argument("--rebuild", type=int, default=5000)
     ap.add_argument("--time-limit", type=float, default=60)
     a = ap.parse_args(argv)
-    cegar.RULE.update(parity="differ", nonzero="either", with_blank=not a.no_blank)
+    cegar.RULE.update(parity=a.parity, nonzero="either", with_blank=not a.no_blank)
     finder = cegar.finder()
     rng = random.Random(a.seed)
     t0 = time.monotonic()
@@ -198,6 +205,12 @@ def main(argv):
         values, counts = np.unique(keys, return_counts=True)
         count = dict(zip(values.tolist(), counts.tolist(), strict=True))
         grid = np.array(list(itertools.product(*(feasible[p] for p in ps))))
+        if a.max_big is not None and len(grid):
+            grid = grid[(grid >= 4).sum(axis=1) <= a.max_big]
+        if a.max_zeros is not None and len(grid):
+            for line in {p[:2] for p in ps}:
+                on = [j for j, p in enumerate(ps) if p[:2] == line]
+                grid = grid[(grid[:, on] == 0).sum(axis=1) <= a.max_zeros]
         if len(grid) == 0:
             continue
         for row, key in zip(grid.tolist(), (grid @ weight).tolist(), strict=True):
@@ -243,6 +256,9 @@ def main(argv):
             "no_full_line": a.no_full_line,
             "no_lame": a.no_lame,
             "no_blank": a.no_blank,
+            "parity": a.parity,
+            "max_big": a.max_big,
+            "max_zeros": a.max_zeros,
             "start": a.start,
             "stop": a.stop,
             "classes": len(classes),

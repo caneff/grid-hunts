@@ -97,6 +97,8 @@ class SatMirror:
 
     def _mirror(self):
         f = self.finder
+        if f.parity == "none":
+            return  # plain U-Bahn
         add = self.solver.add_clause
         for i in range(self.n):
             j = hunt.partner(i, self.n, f.pair)

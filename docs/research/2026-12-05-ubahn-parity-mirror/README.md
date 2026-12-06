@@ -273,6 +273,28 @@ Two speedups along the way:
   blank version's k=2 ban run it matches `pair_brute.py` count for count
   (1 unique, 944 infeasible, 13,330 not unique) in 5.5 s against 20 s.
 
+## Plain U-Bahn under the same limits (2026-12-06)
+
+Chris, 2026-12-06: "smallest number of givens for standard u-bahn with these
+restrictions?" No mirror rule (`--parity none`, which `hunt.py` and
+`sat_check.py` read as no clause), the four standard numbers, and the limits:
+no 6, no border turn 0 (`--no-lame`), at most one given of 4 or more
+(`--max-big 1`). The same limit on the differ version reproduces its one
+4-given puzzle.
+
+- `plain-k1.jsonl` to `plain-k3.jsonl`: no puzzle with 1 to 3 givens, no
+  timeouts.
+- `plain-k4-s1` to `-s3`: all 48,852 classes, exactly 3 puzzles, no
+  timeouts. Each walls the network into columns 1 and 2 with three zero
+  givens on one column (two of them force an empty column):
+  `c1:straight=4 c3:turn=0 c3:straight=0 c3:branch=0`,
+  `c2:straight=4 c3:turn=0 c3:straight=0 c3:branch=0`,
+  `c1:branch=4 c2:straight=0 c2:branch=0 c2:cross=0`.
+  So the fewest is 4, but only by that trick.
+- Chris ruled the trick out ("y" to banning three or more 0 givens on one
+  line, `--max-zeros 2`); rerun on the shard that held two of them, none is
+  left. The 5-given sweep under every limit is running in 6 shards.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
