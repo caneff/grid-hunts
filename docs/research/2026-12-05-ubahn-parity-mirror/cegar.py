@@ -35,7 +35,9 @@ RULE = {"parity": "opposite", "nonzero": "both"}
 
 def finder():
     """The puzzle's rule; `main` sets RULE from its flags."""
-    return hunt.MirrorFinder(6, "diag", RULE["parity"], True, 60, RULE["nonzero"])
+    return hunt.MirrorFinder(
+        6, "diag", RULE["parity"], RULE.get("with_blank", True), 60, RULE["nonzero"]
+    )
 
 
 class Master(sat_check.SatMirror):

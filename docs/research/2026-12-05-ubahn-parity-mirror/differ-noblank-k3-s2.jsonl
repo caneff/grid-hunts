@@ -1,0 +1,3 @@
+{"progress": 2500, "of": 4324, "checks": {"pair not_unique": 2111, "not_unique": 8266, "infeasible": 30, "pair infeasible": 73, "pruned": 599}, "seconds": 9.9}
+{"progress": 3000, "of": 4324, "checks": {"pair not_unique": 16558, "not_unique": 25955, "infeasible": 68, "pair infeasible": 787, "pruned": 1970}, "seconds": 40.6}
+{"summary": true, "k": 3, "no_empty_line": false, "no_full_line": false, "no_lame": true, "no_blank": true, "start": 2441, "stop": 3382, "classes": 4324, "checks": {"pair not_unique": 16558, "not_unique": 78500, "infeasible": 263, "pair infeasible": 787, "pruned": 10964}, "seconds": 95.3}

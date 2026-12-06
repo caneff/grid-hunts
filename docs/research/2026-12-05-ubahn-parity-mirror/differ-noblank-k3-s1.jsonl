@@ -1,0 +1,2 @@
+{"progress": 2000, "of": 4324, "checks": {"pair not_unique": 13997, "not_unique": 58197, "pair infeasible": 593, "pruned": 5596, "infeasible": 257}, "seconds": 71.8}
+{"summary": true, "k": 3, "no_empty_line": false, "no_full_line": false, "no_lame": true, "no_blank": true, "start": 1500, "stop": 2441, "classes": 4324, "checks": {"pair not_unique": 21423, "not_unique": 114988, "pair infeasible": 875, "pruned": 9312, "infeasible": 455}, "seconds": 134.5}

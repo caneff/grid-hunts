@@ -226,6 +226,47 @@ answer may still hold a 6.
 - `differ-nofull-links.txt`: their Penpa+ links, read back with the differ
   rules text.
 
+### Border turn 0 is lame too (2026-12-06)
+
+Chris, 2026-12-06: "0 turns in r16 or c16 is lame". A non-empty border line
+holds at least 2 turns, so turn 0 there only says the line is empty.
+`--no-lame` bans it along with any 6. Of the three 3-given puzzles above,
+only `c1:straight=3 c2:blank=4 c4:straight=5` survives, so the fewest stays
+3. The sweep to list every 3-given puzzle under this ban was stopped for the
+no-blank question below.
+
+### No blank numbers at all: 4, proven (2026-12-06)
+
+Chris, 2026-12-06: "no given blanks just the normal 4 clue version". No blank
+numbers exist: none is given, and the rule compares turn, straight, branch
+and cross only (`--no-blank`, `cegar.RULE["with_blank"]`). The `--no-lame`
+bans hold.
+
+- `differ-noblank-k1.jsonl`, `differ-noblank-k2.jsonl` (`pair_brute.py`): no
+  puzzle with 1 or 2 givens (59 and 7,283 checks, no timeouts).
+- 3 givens, none, by two methods: `pair_brute.py` (`differ-noblank-k3.jsonl`,
+  classes 1 to 1,500, stopped; then `-s1` to `-s3`, the rest) and
+  `pool_brute.py` (`differ-noblank-k3-pool.jsonl`, all 4,324 classes in 51 s).
+- 4 givens: `pool_brute.py`, three shards (`differ-noblank-k4-s1` to `-s3`)
+  over all 48,852 classes, 6 to 14 minutes each: **281 puzzles**, no
+  timeouts. **The fewest givens is 4, proven.**
+- `differ-noblank-links.txt`: 8 of them, picked for using all four kinds,
+  both rows and columns, and fewest 5s; each unique on CP-SAT too (flow and
+  tree, same network) and read back. `links.py` draws no blank strip for
+  them (`blank=False`).
+
+Two speedups along the way:
+
+- `pair_brute.py` slowed from 0.19 to 2.2 s a class over a long run: each
+  check leaves a dead forbid clause in the one solver. A fresh process ran
+  the same classes at 0.27 s. `--rebuild N` starts a fresh solver every N
+  checks.
+- `pool_brute.py` screens with a pool of networks under the rule (random
+  edge assumptions, four images each, plus every network a check finds): a
+  value set two pool networks share is not unique, with no SAT call. On the
+  blank version's k=2 ban run it matches `pair_brute.py` count for count
+  (1 unique, 944 infeasible, 13,330 not unique) in 5.5 s against 20 s.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

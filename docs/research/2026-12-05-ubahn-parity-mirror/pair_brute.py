@@ -8,7 +8,12 @@ or both), with each pair of values that is feasible one at a time, goes to
 `sat_check.SatMirror.check`. With --no-empty-line a blank number of 6 is never
 a given (Chris, 2026-12-05: "6 blanks given is too lame to be fun"); with
 --no-full-line no 6 of any kind is (Chris, 2026-12-06: "6 anything too lame
-as a given digit").
+as a given digit"); with --no-lame also no turn number of 0 on a border line
+(Chris, 2026-12-06: "0 turns in r16 or c16 is lame": a non-empty border line
+holds at least 2 turns, so that given just says the line is empty). With
+--no-blank there are no blank numbers at all, the plain four-number U-Bahn:
+none is given and the rule compares turn, straight, branch and cross only
+(Chris, 2026-12-06: "no given blanks just the normal 4 clue version").
 
 One JSON line per unique or timed-out puzzle and one summary line to OUT.
 
@@ -52,17 +57,39 @@ def main(argv):
     ap.add_argument("--k", type=int, default=2)
     ap.add_argument("--no-empty-line", action="store_true")
     ap.add_argument("--no-full-line", action="store_true")
+    ap.add_argument("--no-lame", action="store_true")
+    ap.add_argument("--no-blank", action="store_true")
+    ap.add_argument("--start", type=int, default=0, help="first class index")
+    ap.add_argument("--stop", type=int, help="last class index")
+    ap.add_argument(
+        "--rebuild",
+        type=int,
+        default=0,
+        help="fresh solver every N checks (each check leaves a dead clause)",
+    )
     ap.add_argument("--time-limit", type=float, default=60)
     a = ap.parse_args(argv)
-    cegar.RULE.update(parity="differ", nonzero="either")
-    check = sat_check.SatMirror(cegar.finder())
+    cegar.RULE.update(parity="differ", nonzero="either", with_blank=not a.no_blank)
+    finder = cegar.finder()
+    check = sat_check.SatMirror(finder)
+    state = {"check": check, "checks": 0}
+
+    def run(ps, values):
+        if a.rebuild and state["checks"] >= a.rebuild:
+            state.update(check=sat_check.SatMirror(finder), checks=0)
+        state["checks"] += 1
+        return state["check"].check(ps, values, a.time_limit)
+
     n = check.n
     t0 = time.monotonic()
-    positions = list(check.at)
+    positions = [p for p in check.at if p[2] in finder.kinds]
     seen = collections.Counter()
     name = network.KIND_NAMES
 
     def allowed(p, v):
+        if a.no_lame:
+            border = p[1] in (0, n - 1)
+            return v < n and not (border and p[2] == network.TURN and v == 0)
         if a.no_full_line:
             return v < n
         return not (a.no_empty_line and p[2] == network.BLANK and v == n)
@@ -71,8 +98,7 @@ def main(argv):
         p: [
             v
             for v in range(n + 1)
-            if allowed(p, v)
-            and check.check([p], {p: v}, a.time_limit)[0] != "infeasible"
+            if allowed(p, v) and run([p], {p: v})[0] != "infeasible"
         ]
         for p in positions
     }
@@ -83,7 +109,7 @@ def main(argv):
         for (p, vp), (q, vq) in itertools.combinations(given, 2):
             key = (p, vp, q, vq)
             if key not in pair_ok:
-                status, _ = check.check([p, q], {p: vp, q: vq}, a.time_limit)
+                status, _ = run([p, q], {p: vp, q: vq})
                 seen["pair " + status] += 1
                 pair_ok[key] = status != "infeasible"
             if not pair_ok[key]:
@@ -100,12 +126,16 @@ def main(argv):
         print(json.dumps(line), flush=True)
 
     for done, ps in enumerate(classes, 1):
+        if done <= a.start:
+            continue
+        if a.stop is not None and done > a.stop:
+            break
         for vs in itertools.product(*(feasible[p] for p in ps)):
             given = list(zip(ps, vs, strict=True))
             if a.k > 2 and not pairs_feasible(given):
                 seen["pruned"] += 1
                 continue
-            status, found = check.check(list(ps), dict(given), a.time_limit)
+            status, found = run(list(ps), dict(given))
             seen[status] += 1
             if status in ("unique", "timeout"):
                 write(
@@ -132,6 +162,10 @@ def main(argv):
             "k": a.k,
             "no_empty_line": a.no_empty_line,
             "no_full_line": a.no_full_line,
+            "no_lame": a.no_lame,
+            "no_blank": a.no_blank,
+            "start": a.start,
+            "stop": a.stop,
             "classes": len(classes),
             "checks": dict(seen),
             "seconds": round(time.monotonic() - t0, 1),

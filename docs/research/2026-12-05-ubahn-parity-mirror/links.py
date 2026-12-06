@@ -35,10 +35,11 @@ DIFFER_RULE = (
 )
 
 
-def link(n, found, givens, rule=RULE):
-    t = penpa._table(n, n, True)
+def link(n, found, givens, rule=RULE, blank=True):
+    """`blank=False` draws no blank strip: the plain four-number puzzle."""
+    t = penpa._table(n, n, blank)
     g = t.grid_origin
-    kinds = penpa.KINDS_WITH_BLANK
+    kinds = penpa.KINDS_WITH_BLANK if blank else penpa.PIECE_ORDER
     keep = set()
     for axis, i, k in givens:
         j = kinds.index(network.KIND_NAMES[k])
@@ -48,8 +49,9 @@ def link(n, found, givens, rule=RULE):
             else t.cell(g + i, penpa.MARGIN + j)
         )
         keep.add(at)
-    numbered = {t.cell(penpa.MARGIN + j, g + i) for j in range(5) for i in range(n)}
-    numbered |= {t.cell(g + i, penpa.MARGIN + j) for j in range(5) for i in range(n)}
+    strips = range(len(kinds))
+    numbered = {t.cell(penpa.MARGIN + j, g + i) for j in strips for i in range(n)}
+    numbered |= {t.cell(g + i, penpa.MARGIN + j) for j in strips for i in range(n)}
     layer, rules = penpa._layer, penpa._rules_text
 
     def only_givens(**filled):
@@ -64,7 +66,7 @@ def link(n, found, givens, rule=RULE):
     penpa._layer = only_givens
     penpa._rules_text = lambda k: rules(k) + "\n" + rule
     try:
-        return penpa.link(n, n, found, blank_number=True)
+        return penpa.link(n, n, found, blank_number=blank)
     finally:
         penpa._layer, penpa._rules_text = layer, rules
 
@@ -75,10 +77,11 @@ def parse(text):
     return (line[0], int(line[1:]) - 1, network.KIND_NAMES.index(name)), int(value)
 
 
-def read_back(url, n, found, givens, rule=RULE):
+def read_back(url, n, found, givens, rule=RULE, blank=True):
+    kinds = penpa.KINDS_WITH_BLANK if blank else penpa.PIECE_ORDER
     d = penpa_decode.Decoded(url)
-    by_row, by_col = penpa_decode.numbers_of(d, 5, n, n)
-    order = [network.KIND_NAMES.index(k) for k in penpa.KINDS_WITH_BLANK]
+    by_row, by_col = penpa_decode.numbers_of(d, len(kinds), n, n)
+    order = [network.KIND_NAMES.index(k) for k in kinds]
     shown = {}
     for axis, table in (("r", by_row), ("c", by_col)):
         for i, strip in enumerate(table):
@@ -86,7 +89,7 @@ def read_back(url, n, found, givens, rule=RULE):
                 if v is not None:
                     shown[axis, i, order[j]] = v
     assert shown == givens, (shown, givens)
-    assert penpa_decode.edges_of(d, 5) == found
+    assert penpa_decode.edges_of(d, len(kinds)) == found
     assert rule in d.rules
 
 

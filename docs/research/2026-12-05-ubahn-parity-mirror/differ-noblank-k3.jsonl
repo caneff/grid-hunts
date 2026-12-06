@@ -1,0 +1,3 @@
+{"progress": 500, "of": 4324, "checks": {"pair not_unique": 13020, "not_unique": 23858, "pair infeasible": 417, "pruned": 2083, "infeasible": 37}, "seconds": 92.9}
+{"progress": 1000, "of": 4324, "checks": {"pair not_unique": 25272, "not_unique": 47666, "pair infeasible": 970, "pruned": 3876, "infeasible": 46}, "seconds": 508.4}
+{"progress": 1500, "of": 4324, "checks": {"pair not_unique": 25492, "not_unique": 106948, "pair infeasible": 1018, "pruned": 12115, "infeasible": 254}, "seconds": 1632.7}
