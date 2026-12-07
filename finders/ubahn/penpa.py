@@ -430,7 +430,8 @@ def payload(rows, cols, found, blank_number=False, hybrid=None):
         symbol[t.cell(g - 1, MARGIN + j)] = [beside_rows, "cross", 1]
         symbol[t.cell(MARGIN + j, g - 1)] = [beside_cols, "cross", 1]
 
-    # Dividers in the frame's style 2, ends flush with it (§ 1.4).
+    # Dividers in vertex indices (§ 1.4). Style 2 ends flush with the frame,
+    # where style 21 overshoots it (§ 5 step 6).
     divider = {}
     for y in range(MARGIN, t.ny + MARGIN):
         divider[f"{t.vertex(g - 1, y - 1)},{t.vertex(g - 1, y)}"] = 2
