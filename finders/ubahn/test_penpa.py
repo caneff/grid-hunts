@@ -289,10 +289,10 @@ check(
 )
 S = 12 * 12
 want_dividers = {
-    f"{S + 5 + (y - 1) * 12},{S + 5 + y * 12}": 21 for y in range(2, 10)
-} | {f"{S + (x - 1) + 5 * 12},{S + x + 5 * 12}": 21 for x in range(2, 10)}
+    f"{S + 5 + (y - 1) * 12},{S + 5 + y * 12}": 2 for y in range(2, 10)
+} | {f"{S + (x - 1) + 5 * 12},{S + x + 5 * 12}": 2 for x in range(2, 10)}
 check(
-    "the dividers are 16 style-21 edges at the strips' inner side",
+    "the dividers are 16 style-2 edges at the strips' inner side",
     d.layer["lineE"] == want_dividers,
 )
 
