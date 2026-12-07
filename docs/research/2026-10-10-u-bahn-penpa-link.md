@@ -263,6 +263,8 @@ carry no answer, so their order is read from the icon cells alone.
   `[1,1,0,0]` (Dandelo). Layer is `1` for KNT and `2` for Dandelo.
 - Niverio draws each icon as half-segments in `pu_q.line`, style `2`, each key
   a cell index paired with one of its edge-midpoint indices.
+  The corner's two, at (5, 5), end on the left and top edge midpoints: left
+  and up, as KNT's.
 
 **Which tool the solver opens in** `[ran]`: KNT and Dandelo have line 2 ending
 `~"surface"~["",1]`, so the link opens in the shading tool and the solver
