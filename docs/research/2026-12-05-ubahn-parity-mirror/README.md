@@ -301,7 +301,7 @@ Chris, 2026-12-07: "only 0 clues. what is the minimal amount, and dont give
 blanks as clues". Plain 6x6 U-Bahn (no mirror rule), the four standard
 numbers, every given a 0.
 
-**The fewest givens is 7, proven; 8 without border turn 0s.** Every minimum
+**The fewest givens is 7, proven; 8 without border turn 0s; 11 with that and at most one 0 a line.** Every minimum
 found is a small loop walled into two rows by the 0s.
 
 `zero_cegar.py`: a master picks a network and at most K positions where its
@@ -316,6 +316,7 @@ under a second.
 | no border turn 0 (`--no-lame`) | 8 (none at 7) | `r2:straight r4:straight c2:turn c2:straight c2:branch c3:turn c5:turn c5:branch`, a 2x3 loop | `zero-k-nolame.jsonl` |
 | at most 2 givens a line (`--max-zeros 2`) | 7 | `r2:straight r5:straight c1:turn c3:turn c3:branch c5:turn c6:turn`, a 2x3 loop | `zero-k-maxzeros2.jsonl` |
 | both | 8 | `r2:straight r4:branch r5:straight c2:turn c2:branch c3:turn c4:turn c5:turn`, a 2x6 loop | `zero-k-nolame-maxzeros2.jsonl` |
+| no border turn 0, at most 1 given a line (Chris, 2026-12-07) | 11 (none at 10) | `r1:straight r2:branch r3:turn r4:turn r5:turn r6:branch c1:branch c2:turn c3:turn c4:turn c5:turn`, a 5x6 loop round rows 2 to 6 | `zero-k-nolame-maxzeros1.jsonl` |
 
 Checks: `zero_links.py` re-checks each puzzle on CP-SAT (`minimal.check`,
 flow and tree: unique, same network), the network by `network.py`, and every

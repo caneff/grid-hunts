@@ -1,0 +1,11 @@
+{"no_lame": true, "max_zeros": 1, "cuts": 3, "seconds": 0.0, "k": 1, "rounds": 3, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 5, "seconds": 0.0, "k": 2, "rounds": 2, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 8, "seconds": 0.0, "k": 3, "rounds": 3, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 14, "seconds": 0.0, "k": 4, "rounds": 6, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 81, "seconds": 0.1, "k": 5, "rounds": 67, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 274, "seconds": 0.2, "k": 6, "rounds": 193, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 328, "seconds": 0.3, "k": 7, "rounds": 54, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 493, "seconds": 0.4, "k": 8, "rounds": 165, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 691, "seconds": 0.6, "k": 9, "rounds": 198, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 1059, "seconds": 0.9, "k": 10, "rounds": 368, "verdict": "none"}
+{"no_lame": true, "max_zeros": 1, "cuts": 1173, "seconds": 1.0, "k": 11, "rounds": 115, "verdict": "found", "givens": ["r1:straight=0", "r2:branch=0", "r3:turn=0", "r4:turn=0", "r5:turn=0", "r6:branch=0", "c1:branch=0", "c2:turn=0", "c3:turn=0", "c4:turn=0", "c5:turn=0"], "drawing": ["      ", "\u250c\u2500\u2500\u2500\u2500\u2510", "\u2502    \u2502", "\u2502    \u2502", "\u2502    \u2502", "\u2514\u2500\u2500\u2500\u2500\u2518"]}
