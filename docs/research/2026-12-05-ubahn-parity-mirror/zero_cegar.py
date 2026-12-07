@@ -15,11 +15,13 @@ K or fewer givens. The cuts are carried from one K to the next.
 Both sides are `sat_check.SatMirror` with parity "none" (CaDiCaL, lazy
 connectivity cuts).
 
-    uv run zero_cegar.py --log zero-k.jsonl [--from K] [--to K] [--no-lame] [--max-zeros Z]
+    uv run zero_cegar.py --log zero-k.jsonl [--from K] [--to K] [--no-lame] [--max-zeros Z] [--with-blank]
 
 `--no-lame` drops the border turn positions (turn 0 on row or column 1 or 6
 only says the line is empty; Chris, 2026-12-06). `--max-zeros Z` allows at
-most Z givens on one line (Chris's earlier wall ban, 2026-12-06).
+most Z givens on one line (Chris's earlier wall ban, 2026-12-06). `--with-blank`
+adds the blank number as a fifth kind, so blank=0 (a full line) may be given
+(Chris, 2026-12-07).
 """
 
 import argparse
@@ -73,9 +75,12 @@ def main(argv):
     ap.add_argument("--to", dest="hi", type=int, default=20)
     ap.add_argument("--no-lame", action="store_true")
     ap.add_argument("--max-zeros", type=int, help="at most this many givens a line")
+    ap.add_argument(
+        "--with-blank", action="store_true", help="a blank number of 0 may be given"
+    )
     ap.add_argument("--minutes", type=float, default=60)
     a = ap.parse_args(argv)
-    cegar.RULE.update(parity="none", nonzero="either", with_blank=False)
+    cegar.RULE.update(parity="none", nonzero="either", with_blank=a.with_blank)
     t0 = time.monotonic()
     deadline = t0 + 60 * a.minutes
     check = sat_check.SatMirror(cegar.finder())
@@ -85,6 +90,7 @@ def main(argv):
 
     def log(**line):
         line = {
+            "with_blank": a.with_blank,
             "no_lame": a.no_lame,
             "max_zeros": a.max_zeros,
             "cuts": len(cuts),

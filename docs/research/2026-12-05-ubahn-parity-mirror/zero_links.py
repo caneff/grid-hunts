@@ -5,7 +5,9 @@ same network), its network by `network.why_not_network`, and its givens by
 counting; then a Penpa+ link with only the givens shown, no blank strip, read
 back with `links.read_back`.
 
-    uv run zero_links.py OUT.txt zero-k.jsonl ...
+    uv run zero_links.py OUT.txt zero-k.jsonl ... [--with-blank]
+
+`--with-blank` draws the blank strip (puzzles from `zero_cegar.py --with-blank`).
 """
 
 import json
@@ -22,8 +24,10 @@ RULE = "Only some numbers are given."
 
 
 def main(argv):
+    blank = "--with-blank" in argv
+    argv = [x for x in argv if x != "--with-blank"]
     out, logs = argv[0], argv[1:]
-    cegar.RULE.update(parity="none", nonzero="either", with_blank=False)
+    cegar.RULE.update(parity="none", nonzero="either", with_blank=blank)
     finder = cegar.finder()
     n = finder.n
     lines = []
@@ -41,8 +45,8 @@ def main(argv):
             for conn in ("flow", "tree"):
                 status, found = minimal.check(finder, list(givens), givens, conn, 60)
                 assert status == "unique" and found == net, (log, conn, status)
-            url = links.link(n, net, list(givens), RULE, blank=False)
-            links.read_back(url, n, net, givens, RULE, blank=False)
+            url = links.link(n, net, list(givens), RULE, blank=blank)
+            links.read_back(url, n, net, givens, RULE, blank=blank)
             lines.append(f"# {log}: {' '.join(rec['givens'])}\n{url}\n")
             print(log, "ok")
     Path(out).write_text("".join(lines))
