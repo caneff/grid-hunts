@@ -301,7 +301,7 @@ Chris, 2026-12-07: "only 0 clues. what is the minimal amount, and dont give
 blanks as clues". Plain 6x6 U-Bahn (no mirror rule), the four standard
 numbers, every given a 0.
 
-**The fewest givens is 7, proven; 8 without border turn 0s; 11 with that and at most one 0 a line.** Every minimum
+**The fewest givens is 7, proven; 8 without border turn 0s; 10 with that and at most one 0 a line** (corrected 2026-12-07: the 11 first reported rested on an unsound cut; see below). Every minimum
 found is a small loop walled into two rows by the 0s.
 
 `zero_cegar.py`: a master picks a network and at most K positions where its
@@ -316,20 +316,56 @@ under a second.
 | no border turn 0 (`--no-lame`) | 8 (none at 7) | `r2:straight r4:straight c2:turn c2:straight c2:branch c3:turn c5:turn c5:branch`, a 2x3 loop | `zero-k-nolame.jsonl` |
 | at most 2 givens a line (`--max-zeros 2`) | 7 | `r2:straight r5:straight c1:turn c3:turn c3:branch c5:turn c6:turn`, a 2x3 loop | `zero-k-maxzeros2.jsonl` |
 | both | 8 | `r2:straight r4:branch r5:straight c2:turn c2:branch c3:turn c4:turn c5:turn`, a 2x6 loop | `zero-k-nolame-maxzeros2.jsonl` |
-| no border turn 0, at most 1 given a line (Chris, 2026-12-07) | 11 (none at 10) | `r1:straight r2:branch r3:turn r4:turn r5:turn r6:branch c1:branch c2:turn c3:turn c4:turn c5:turn`, a 5x6 loop round rows 2 to 6 | `zero-k-nolame-maxzeros1.jsonl` |
+| no border turn 0, at most 1 given a line (Chris, 2026-12-07) | 10 (none at 9, sound cut); the old run's 11 was too high | `r1:branch r2:turn r3:turn r4:turn r5:turn r6:straight c2:branch c3:turn c5:turn c6:branch`, a 6x2 loop in columns 1 and 2; link in `zero-sound-links.txt` | `zero-sound-6x6.jsonl` (old: `zero-k-nolame-maxzeros1.jsonl`) |
 
 ### Blank 0s allowed (2026-12-07)
 
 Chris, 2026-12-07: "same search but blanks allowed as 0s". The blank number
 joins as a fifth kind, so blank=0 (a full line) may be given; still no border
 turn 0 and at most one 0 a line (`zero_cegar.py --with-blank --no-lame
---max-zeros 1`, `zero-k-blank-nolame-maxzeros1.jsonl`). **The fewest is 10,
-proven** (none at 9; 458 s in all, K = 9 alone 270 s and 32,839 rounds):
+--max-zeros 1`, `zero-k-blank-nolame-maxzeros1.jsonl`). **The fewest is 8,
+9 or 10**: the 10-given puzzle below stands, and the sound cut proves none at
+7 but timed out at 8 after 31 minutes (`zero-sound-6x6.jsonl`). The first run's
+"none at 9" (458 s, K = 9 alone 270 s and 32,839 rounds) rested on the
+unsound cut. The puzzle:
 `r1:blank r2:branch r3:turn r5:turn r6:branch c1:blank c2:straight c3:turn
 c4:turn c5:turn`, all 0. Row 1 and column 1 are full lines. Its link, with
 the blank strip, is `zero-blank-links.txt`; it passed the same checks below.
 The log's `with_blank` field was added after the run (the flag was on; the
 script now writes it).
+
+### The cut was unsound; re-proved with a sound one (2026-12-07)
+
+The cut above, "S holds a position where N' is not 0", also bans every
+puzzle whose one answer is N' itself: such an S sits inside N''s zero set. So
+did the seed cuts from rectangle loops (`zero_hunt.py`), which ban every
+puzzle whose answer is a rectangle loop. A master with no answer at K then
+proved nothing. The sound cut is "S holds a position where N or N' is not 0":
+S must not fit both. `zero_hunt.py --sound` cuts that way (both networks
+mapped by the same symmetry), with no seeds and no cuts file. Puzzles found
+under the old cut are still puzzles (the checks below do not use the cuts);
+only the "none at K" claims fell.
+
+Re-run with `--sound` (`zero-sound-6x6.jsonl`, each case capped at 30 minutes):
+
+| Limits | Old | Sound |
+|-|-|-|
+| none | 7 | 7 (0.4 s) |
+| no border turn 0 | 8 | 8 (0.6 s) |
+| at most 2 a line | 7 | 7 (0.3 s) |
+| both | 8 | 8 (1.1 s) |
+| no border turn 0, at most 1 a line | 11 | **10** (1.9 s), a 6x2 loop, the kind the rectangle seeds banned |
+| that, plus blank 0 allowed | 10 | none at 7; timed out at 8 (31 min, 381,286 cuts) |
+
+The 10-given puzzle passed the checks below (`zero-sound-links.txt`). The
+7x7 interesting hunt (every line touched, a cross, 3 branches, at most 2 a
+line) ran under the old cut and was stopped at K = 7; its "none at 6" is
+void and its log was not kept.
+
+`zero_pernet.py` (fewest for one fixed network N) cuts only N's own 0s, so its
+cut is sound for N. Of 200 sampled interesting 7x7 networks under those
+limits, none can be a puzzle: in each, another network has 0 at all of N's
+0s.
 
 Checks: `zero_links.py` re-checks each puzzle on CP-SAT (`minimal.check`,
 flow and tree: unique, same network), the network by `network.py`, and every

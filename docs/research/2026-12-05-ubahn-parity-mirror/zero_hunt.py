@@ -1,0 +1,296 @@
+"""Fewest 0 givens of plain U-Bahn, any board size, faster (2026-12-07).
+
+The same question and proof as `zero_cegar.py`: a master picks at most K
+positions and a network N with 0 at each; a second network M with 0 at
+every chosen position adds the cut "the chosen set holds a position where M
+is not 0", valid for every N and every K. A master with no answer at K is a
+proof that no puzzle has K or fewer givens. Faster by:
+
+- Every cut in the 8 images of M under the board's symmetries (the four
+  piece numbers and the blank number are unchanged by rotation and
+  reflection, so each image is a network too).
+- Cuts seeded up front from every rectangle loop, the networks with the most
+  0s and so the second networks the search meets first.
+- The master holds only the choice of positions (a hitting set over the
+  cuts); a separate solve builds N under the conditions with 0 at the chosen
+  positions, and when there is none its failed assumptions name a core of
+  positions that no such N can all hold at 0, cut in its 8 images.
+- One master for all K: the count bound is an assumption on an incremental
+  totalizer, so learned clauses carry from one K to the next.
+- Cuts appended to `--cuts FILE` and read back on a restart.
+
+`--interesting` restricts N only (the uniqueness check still ranges over every
+network): N touches every row and column, holds at least one cross and at
+least `--branches` branches (3 unless given). Chris, 2026-12-07.
+
+    uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
+        [--max-zeros Z] [--interesting] [--branches B] [--from K] [--to K]
+"""
+
+import argparse
+import itertools
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hunt
+import network
+import sat_check
+import sat_model
+from pysat.card import CardEnc, EncType, ITotalizer
+from pysat.formula import IDPool
+from pysat.solvers import Cadical195
+
+
+def cell_maps(n):
+    m = n - 1
+    return [
+        lambda r, c: (r, c),
+        lambda r, c: (c, m - r),
+        lambda r, c: (m - r, m - c),
+        lambda r, c: (m - c, r),
+        lambda r, c: (r, m - c),
+        lambda r, c: (m - r, c),
+        lambda r, c: (c, r),
+        lambda r, c: (m - c, m - r),
+    ]
+
+
+def images(net, n):
+    return {
+        frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in net) for f in cell_maps(n)
+    }
+
+
+def rectangle_loops(n):
+    for r1, r2 in itertools.combinations(range(n), 2):
+        for c1, c2 in itertools.combinations(range(n), 2):
+            edges = set()
+            for c in range(c1, c2):
+                edges |= {((r1, c), (r1, c + 1)), ((r2, c), (r2, c + 1))}
+            for r in range(r1, r2):
+                edges |= {((r, c1), (r + 1, c1)), ((r, c2), (r + 1, c2))}
+            yield frozenset(edges)
+
+
+class Hunt:
+    def __init__(self, a):
+        self.a = a
+        self.finder = hunt.MirrorFinder(a.n, "diag", "none", a.with_blank, 60)
+        self.n = n = a.n
+        # `shape` builds N under the conditions; `check` looks for a second
+        # network under the plain rules. The master is a bare solver over the
+        # pick variables: no network in it.
+        self.shape = sat_check.SatMirror(self.finder)
+        self.check = sat_check.SatMirror(self.finder)
+        m = self.shape
+        self.pool = IDPool()
+        self.master = Cadical195()
+        self.positions = [
+            p
+            for p in m.at
+            if p[2] in self.finder.kinds
+            and not (a.no_lame and p[2] == network.TURN and p[1] in (0, n - 1))
+        ]
+        self.pick = {p: self.pool.id(p) for p in self.positions}
+        add = self.master.add_clause
+        if a.max_zeros is not None:
+            for line in {p[:2] for p in self.pick}:
+                on = [v for p, v in self.pick.items() if p[:2] == line]
+                for c in CardEnc.atmost(
+                    on, bound=a.max_zeros, vpool=self.pool, encoding=EncType.seqcounter
+                ).clauses:
+                    add(c)
+        add = m.solver.add_clause
+        if a.interesting:
+            for axis in "rc":
+                for i in range(n):
+                    add([-m.at[axis, i, network.BLANK][n]])  # line not empty
+            cells = [(r, c) for r in range(n) for c in range(n)]
+            add([m.kind[cell, network.CROSS] for cell in cells])
+            for c in CardEnc.atleast(
+                [m.kind[cell, network.BRANCH] for cell in cells],
+                bound=a.branches,
+                vpool=m.pool,
+                encoding=EncType.seqcounter,
+            ).clauses:
+                add(c)
+        top = self.pool.top
+        self.tot = ITotalizer(lits=list(self.pick.values()), ubound=a.to, top_id=top)
+        self.pool.occupy(top + 1, self.tot.top_id)
+        for c in self.tot.cnf.clauses:
+            self.master.add_clause(c)
+        self.seen = set()  # nonzero sets already cut
+
+    def nonzero(self, net):
+        rows, cols = network.outside_numbers(net, self.n, self.n)
+        return frozenset(
+            (x, i, k)
+            for x, nums in (("r", rows), ("c", cols))
+            for i in range(self.n)
+            for k in self.finder.kinds
+            if nums[i][k] != 0
+        )
+
+    def cut(self, net, store=True, found=None):
+        """Cut every image of `net`; return how many cuts were new. With
+        `found` (the first network N, for `--sound`), the cut is the union of
+        both nonzero sets, each pair mapped by the same symmetry: S must not
+        fit both N and M. Without it the cut also bans every puzzle whose
+        answer is M."""
+        new = 0
+        for f in cell_maps(self.n):
+            image = frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in net)
+            nz = self.nonzero(image)
+            if found is not None:
+                nz |= self.nonzero(
+                    frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in found)
+                )
+            if nz in self.seen:
+                continue
+            self.seen.add(nz)
+            self.master.add_clause([self.pick[p] for p in nz if p in self.pick])
+            new += 1
+            if store and self.a.cuts and found is None:
+                with Path(self.a.cuts).open("a") as f:
+                    f.write(json.dumps(sorted(map(list, image))) + "\n")
+        return new
+
+    def build(self, chosen, deadline):
+        """N under the conditions with 0 at every chosen position:
+        (True, N), (False, core positions) or (None, None) on the deadline."""
+        m = self.shape
+        lit = {-m.at[p][1]: p for p in chosen}
+        answer = m._solve(list(lit), deadline)
+        if answer is None:
+            return None, None
+        if answer:
+            return True, sat_model.edges_on(m.solver, m.edge)
+        core = [lit[x] for x in (m.solver.get_core() or []) if x in lit]
+        return False, core or list(chosen)
+
+    def cut_core(self, core):
+        """No conditioned network has 0 at all of `core`, nor at any image of
+        it (the conditions are symmetric): forbid choosing all of one."""
+        maps = cell_maps(self.n)
+        new = 0
+        for f in maps:
+            image = set()
+            for x, i, k in core:
+                # A line's image: map one of its cells and read the line off.
+                r, c = (i, 0) if x == "r" else (0, i)
+                r2, c2 = f(r, c)
+                r3, _ = f(*((i, 1) if x == "r" else (1, i)))
+                image.add(("r", r2, k) if r2 == r3 else ("c", c2, k))
+            key = ("core", frozenset(image))
+            if key in self.seen or not image <= set(self.pick):
+                continue
+            self.seen.add(key)
+            self.master.add_clause([-self.pick[p] for p in image])
+            new += 1
+        return new
+
+    def second(self, found, chosen, deadline):
+        c = self.check
+        assume = [lit for p in chosen for lit in c._exactly(c.at[p], 0)]
+        sel = c._var()
+        c.solver.add_clause(
+            [-sel] + [-v if e in found else v for e, v in c.edge.items()]
+        )
+        answer = c._solve([*assume, sel], deadline)
+        other = sat_model.edges_on(c.solver, c.edge) if answer else None
+        c.solver.add_clause([-sel])
+        return answer, other
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=6)
+    ap.add_argument("--log", required=True)
+    ap.add_argument("--cuts", help="append cuts here and read them back on start")
+    ap.add_argument("--from", dest="lo", type=int, default=1)
+    ap.add_argument("--to", type=int, default=30)
+    ap.add_argument("--no-lame", action="store_true")
+    ap.add_argument("--max-zeros", type=int)
+    ap.add_argument("--with-blank", action="store_true")
+    ap.add_argument("--interesting", action="store_true")
+    ap.add_argument("--branches", type=int, default=3)
+    ap.add_argument("--no-seed", action="store_true", help="skip the rectangle loops")
+    ap.add_argument(
+        "--sound",
+        action="store_true",
+        help="cut with N's and M's nonzero sets together; no seeds, no cuts file",
+    )
+    ap.add_argument("--minutes", type=float, default=60)
+    a = ap.parse_args(argv)
+    t0 = time.monotonic()
+    deadline = t0 + 60 * a.minutes
+    h = Hunt(a)
+    n, name = h.n, network.KIND_NAMES
+    config = {k: v for k, v in vars(a).items() if k not in ("log", "cuts", "minutes")}
+
+    def log(**line):
+        line = {
+            **config,
+            "cuts": len(h.seen),
+            "seconds": round(time.monotonic() - t0, 1),
+            **line,
+        }
+        with Path(a.log).open("a") as f:
+            f.write(json.dumps(line) + "\n")
+        print(json.dumps(line), flush=True)
+
+    if a.sound:
+        a.no_seed, a.cuts = True, None
+    if a.cuts and Path(a.cuts).exists():
+        for raw in Path(a.cuts).read_text().splitlines():
+            try:
+                net = frozenset(tuple(map(tuple, e)) for e in json.loads(raw))
+            except json.JSONDecodeError:
+                continue  # a torn last line
+            h.cut(net, store=False)
+        log(event="cuts read")
+    if not a.no_seed:
+        for net in rectangle_loops(n):
+            h.cut(net)
+        log(event="seeded")
+
+    for k in range(a.lo, a.to + 1):
+        rounds = 0
+        bound = [-h.tot.rhs[k]] if k < len(h.tot.rhs) else []
+        while True:
+            if time.monotonic() >= deadline:
+                return log(k=k, rounds=rounds, verdict="timeout")
+            if not h.master.solve(assumptions=bound):
+                log(k=k, rounds=rounds, verdict="none")
+                break
+            true = {lit for lit in h.master.get_model() if lit > 0}
+            chosen = [p for p, var in h.pick.items() if var in true]
+            built, found = h.build(chosen, deadline)
+            rounds += 1
+            if built is None:
+                return log(k=k, rounds=rounds, verdict="timeout")
+            if not built:
+                h.cut_core(found)
+                continue
+            answer, other = h.second(found, chosen, deadline)
+            if answer is None:
+                return log(k=k, rounds=rounds, verdict="timeout")
+            if not answer:
+                return log(
+                    k=k,
+                    rounds=rounds,
+                    verdict="found",
+                    givens=[f"{x}{i + 1}:{name[kd]}=0" for x, i, kd in chosen],
+                    drawing=network.drawing(found, n, n),
+                )
+            h.cut(other, found=found if a.sound else None)
+            if rounds % 2000 == 0:
+                log(k=k, rounds=rounds, verdict="running")
+    return None
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
