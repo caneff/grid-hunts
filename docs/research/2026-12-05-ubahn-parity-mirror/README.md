@@ -367,6 +367,33 @@ cut is sound for N. Of 200 sampled interesting 7x7 networks under those
 limits, none can be a puzzle: in each, another network has 0 at all of N's
 0s.
 
+### Interesting 7x7, at most two 0s a line: 15 givens found (2026-12-07)
+
+Chris, 2026-12-07, ruled the cap up to two 0s a line for the interesting 7x7
+(every row and column touched, at least one cross and 3 branches), keeping
+only 0 givens, blank 0 allowed and no border turn 0. A sound global search is
+out of reach (the 6x6 blank case above timed out at K = 8), so
+`zero_pernet.py` finds the fewest for each sampled network, sound for that
+network. Dense networks never work: their few 0s are shared by another
+network. `--max-cells` samples sparser ones (1,000 networks a cap, seed 2;
+full logs kept in the git-ignored `.scratch/`):
+
+| Networks | Puzzles | Fewest found | Time |
+|-|-|-|-|
+| any size, 5,200 sampled (40 to 45 cells used) | 0 | - | 70 s |
+| at most 32 cells | 0 | - | 30 s |
+| at most 26 cells | 1 | **15** (26 cells) | 54 s |
+| at most 20 cells | 1 | 16 (20 cells) | 46 s |
+
+The 15: `r1:branch r2:turn r2:branch r3:turn r4:turn r5:turn r6:straight
+r6:blank r7:straight c2:straight c3:branch c4:turn c6:branch c6:cross
+c7:branch`, all 0. The 16: `r1:straight r2:straight r3:blank r4:turn
+r4:branch r5:turn r6:straight r7:straight c1:branch c2:straight c3:turn
+c4:turn c4:branch c5:blank c6:branch c7:straight`. Both passed the checks
+below (`zero_links.py` now reads the board size from each record); records in
+`zero-7x7-found.jsonl`, links in `zero-7x7-links.txt`. Each is the fewest for
+its network only; no bound is proven over all 7x7 networks.
+
 Checks: `zero_links.py` re-checks each puzzle on CP-SAT (`minimal.check`,
 flow and tree: unique, same network), the network by `network.py`, and every
 given as 0 by counting, then writes its Penpa+ link with no blank strip, read
