@@ -395,7 +395,8 @@ grid with all `8n` clues:
    string `"0"`, as published.
 5. **`symbol`.** Seven `cross` icons: (5,2), (5,3), (5,4) for the rows, (2,5),
    (3,5), (4,5) for the columns, (5,5) for the corner, each
-   `[[r,d,l,u], "cross", 1]`.
+   `[[r,d,l,u], "cross", 1]`. The corner is `[0,0,1,1]`, left and up toward
+   both strips, as KNT and Niverio draw it (Chris, 2026-12-07, #208).
 6. **`lineE`** (optional decoration). Vertex pairs along the right of column 5
    and the bottom of row 5, style `2` (style `21`'s round ends overshoot the
    frame; Chris, 2026-12-07, #206). The outline needs nothing.

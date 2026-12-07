@@ -43,12 +43,12 @@ STRIP_KIND = (*reversed(STRIP_ORDER), network.BLANK)
 # The cross icon's four flags are [right, down, left, up] (docs/research/2026-10-10-u-bahn-penpa-link.md § 1.5).
 # Per kind, the icon beside a row of outside numbers and beside a column of
 # them. The turn's icon sits in the one cell the innermost row and column
-# share.
+# share, and reaches left and up, toward both strips (#208).
 ICONS = {
     "cross": ([1, 1, 1, 1], [1, 1, 1, 1]),
     "branch": ([1, 1, 1, 0], [1, 1, 0, 1]),
     "straight": ([1, 0, 1, 0], [0, 1, 0, 1]),
-    "turn": ([1, 1, 0, 0], [1, 1, 0, 0]),
+    "turn": ([0, 0, 1, 1], [0, 0, 1, 1]),
 }
 BLANK_ICON = "□"  # a number's text: a blank cell has no arm to draw
 

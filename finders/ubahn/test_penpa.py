@@ -193,7 +193,7 @@ check(
     and sym[(2, 5)] == [1, 1, 1, 1]
     and sym[(3, 5)] == [1, 1, 0, 1]
     and sym[(4, 5)] == [0, 1, 0, 1]
-    and sym[(5, 5)] == [1, 1, 0, 0],
+    and sym[(5, 5)] == [0, 0, 1, 1],
 )
 
 cells = set(d.centerlist)
