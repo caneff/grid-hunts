@@ -30,6 +30,11 @@ issue number in a commit message from before the cut is that repo's.
   record is the source of truth, and the full link is rebuilt from it when
   needed. (Chris, 2026-10-23.)
 
+- **A Penpa+ link is only ever minted on `https://swaroopg92.github.io/penpa-edit/`**,
+  never `chinstrap45.github.io`: the link file and the link handed to Chris both
+  carry the swaroopg92 host (`finders/ubahn/penpa.py`'s `PAGE`). Chris's own
+  browser forwards it to his fork. (Chris, 2026-12-07.)
+
 ## Solution paths (always on)
 
 - **Never publish a solution path.** This repo is public, so a solve path for
