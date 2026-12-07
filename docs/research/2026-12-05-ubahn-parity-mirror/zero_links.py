@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cegar
+import hunt
 import links
 import minimal
 import network
@@ -28,14 +29,14 @@ def main(argv):
     argv = [x for x in argv if x != "--with-blank"]
     out, logs = argv[0], argv[1:]
     cegar.RULE.update(parity="none", nonzero="either", with_blank=blank)
-    finder = cegar.finder()
-    n = finder.n
     lines = []
     for log in logs:
         for raw in Path(log).read_text().splitlines():
             rec = json.loads(raw)
             if rec.get("verdict") != "found":
                 continue
+            n = rec.get("n", 6)  # zero_cegar.py logs are 6x6 and carry no n
+            finder = hunt.MirrorFinder(n, "diag", "none", blank, 60, "either")
             givens = dict(links.parse(g) for g in rec["givens"])
             net = network.from_drawing(rec["drawing"])
             assert not network.why_not_network(net, n, n)

@@ -82,6 +82,11 @@ def main(argv):
     ap.add_argument("--branches", type=int, default=3)
     ap.add_argument("--edges", type=int, default=12, help="random edge assumptions")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument(
+        "--max-cells",
+        type=int,
+        help="sample only networks using at most this many cells",
+    )
     ap.add_argument("--per-net-seconds", type=float, default=120)
     ap.add_argument("--minutes", type=float, default=30)
     a = ap.parse_args(argv)
@@ -95,6 +100,15 @@ def main(argv):
     }
     rng = random.Random(a.seed)
     s = h.shape
+    if a.max_cells is not None:
+        cells = [(r, c) for r in range(n) for c in range(n)]
+        for c in CardEnc.atleast(
+            [s.kind[cell, network.BLANK] for cell in cells],
+            bound=n * n - a.max_cells,
+            vpool=s.pool,
+            encoding=EncType.seqcounter,
+        ).clauses:
+            s.solver.add_clause(c)
     edges = list(s.edge)
     seen, tried = set(), 0
     while tried < a.count and time.monotonic() < deadline:
