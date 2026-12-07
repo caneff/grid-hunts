@@ -1,0 +1,8 @@
+{"no_lame": true, "max_zeros": 2, "cuts": 3, "seconds": 0.0, "k": 1, "rounds": 3, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 6, "seconds": 0.0, "k": 2, "rounds": 3, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 28, "seconds": 0.0, "k": 3, "rounds": 22, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 57, "seconds": 0.1, "k": 4, "rounds": 29, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 146, "seconds": 0.1, "k": 5, "rounds": 89, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 316, "seconds": 0.3, "k": 6, "rounds": 170, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 456, "seconds": 0.4, "k": 7, "rounds": 140, "verdict": "none"}
+{"no_lame": true, "max_zeros": 2, "cuts": 540, "seconds": 0.5, "k": 8, "rounds": 85, "verdict": "found", "givens": ["r2:straight=0", "r4:branch=0", "r5:straight=0", "c2:turn=0", "c2:branch=0", "c3:turn=0", "c4:turn=0", "c5:turn=0"], "drawing": ["      ", "      ", "\u250c\u2500\u2500\u2500\u2500\u2510", "\u2514\u2500\u2500\u2500\u2500\u2518", "      ", "      "]}

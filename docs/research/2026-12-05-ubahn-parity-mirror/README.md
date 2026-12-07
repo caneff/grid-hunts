@@ -295,6 +295,35 @@ no 6, no border turn 0 (`--no-lame`), at most one given of 4 or more
   line, `--max-zeros 2`); rerun on the shard that held two of them, none is
   left. The 5-given sweep under every limit is running in 6 shards.
 
+## Plain U-Bahn, every given a 0 (2026-12-07)
+
+Chris, 2026-12-07: "only 0 clues. what is the minimal amount, and dont give
+blanks as clues". Plain 6x6 U-Bahn (no mirror rule), the four standard
+numbers, every given a 0.
+
+**The fewest givens is 7, proven; 8 without border turn 0s.** Every minimum
+found is a small loop walled into two rows by the 0s.
+
+`zero_cegar.py`: a master picks a network and at most K positions where its
+number is 0; a second network N' found under those 0s adds the cut "S holds a
+position where N' is not 0", which bans every subset of N''s zero set at once
+and holds for every K. A master with no answer at K is a proof. Every run took
+under a second.
+
+| Limits | Fewest | Puzzle found | Log |
+|-|-|-|-|
+| none | 7 (none at 6) | `r2:straight r5:straight c1:turn c2:turn c3:turn c5:turn c5:branch`, a 2x3 loop | `zero-k.jsonl` |
+| no border turn 0 (`--no-lame`) | 8 (none at 7) | `r2:straight r4:straight c2:turn c2:straight c2:branch c3:turn c5:turn c5:branch`, a 2x3 loop | `zero-k-nolame.jsonl` |
+| at most 2 givens a line (`--max-zeros 2`) | 7 | `r2:straight r5:straight c1:turn c3:turn c3:branch c5:turn c6:turn`, a 2x3 loop | `zero-k-maxzeros2.jsonl` |
+| both | 8 | `r2:straight r4:branch r5:straight c2:turn c2:branch c3:turn c4:turn c5:turn`, a 2x6 loop | `zero-k-nolame-maxzeros2.jsonl` |
+
+Checks: `zero_links.py` re-checks each puzzle on CP-SAT (`minimal.check`,
+flow and tree: unique, same network), the network by `network.py`, and every
+given as 0 by counting, then writes its Penpa+ link with no blank strip, read
+back (`zero-links.txt`). Independent of the cuts, CP-SAT on every set of 1 or
+2 zero givens (1,224 checks, 75 s): none unique. Each puzzle is one the master
+happened to find, not a list of all minimal ones.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

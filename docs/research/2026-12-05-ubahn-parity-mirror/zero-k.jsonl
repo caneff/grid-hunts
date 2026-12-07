@@ -1,0 +1,7 @@
+{"no_lame": false, "cuts": 4, "seconds": 0.0, "k": 1, "rounds": 4, "verdict": "none"}
+{"no_lame": false, "cuts": 6, "seconds": 0.0, "k": 2, "rounds": 2, "verdict": "none"}
+{"no_lame": false, "cuts": 19, "seconds": 0.0, "k": 3, "rounds": 13, "verdict": "none"}
+{"no_lame": false, "cuts": 38, "seconds": 0.1, "k": 4, "rounds": 19, "verdict": "none"}
+{"no_lame": false, "cuts": 105, "seconds": 0.1, "k": 5, "rounds": 67, "verdict": "none"}
+{"no_lame": false, "cuts": 258, "seconds": 0.2, "k": 6, "rounds": 153, "verdict": "none"}
+{"no_lame": false, "cuts": 325, "seconds": 0.3, "k": 7, "rounds": 68, "verdict": "found", "givens": ["r2:straight=0", "r5:straight=0", "c1:turn=0", "c2:turn=0", "c3:turn=0", "c5:turn=0", "c5:branch=0"], "drawing": ["      ", "      ", "   \u250c\u2500\u2510", "   \u2514\u2500\u2518", "      ", "      "]}
