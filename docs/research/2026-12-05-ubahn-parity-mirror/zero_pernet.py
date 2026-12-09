@@ -50,6 +50,8 @@ def fewest(h, net, deadline):
     pool.occupy(top + 1, tot.top_id)
     for c in tot.cnf.clauses:
         m.add_clause(c)
+    for p in h.forced:
+        m.add_clause([pick[p]])
     for k in range(1, len(pick) + 1):
         bound = [-tot.rhs[k]] if k < len(tot.rhs) else []
         while True:
@@ -80,6 +82,22 @@ def main(argv):
     ap.add_argument("--with-blank", action="store_true")
     ap.add_argument("--interesting", action="store_true")
     ap.add_argument("--branches", type=int, default=3)
+    ap.add_argument("--cross-branch", action="store_true")
+    ap.add_argument("--turn-free-rows", action="store_true")
+    ap.add_argument("--min-cols", type=int, help="N touches at least this many columns")
+    ap.add_argument(
+        "--asymmetric", action="store_true", help="skip N equal to any image of itself"
+    )
+    ap.add_argument(
+        "--rect-cuts",
+        action="store_true",
+        help="N must be 0 at a givable position of every rectangle loop's nonzero set",
+    )
+    ap.add_argument(
+        "--learn",
+        action="store_true",
+        help="cut the sampler with each network that beats N's fullest set",
+    )
     ap.add_argument("--edges", type=int, default=12, help="random edge assumptions")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument(
@@ -109,8 +127,26 @@ def main(argv):
             encoding=EncType.seqcounter,
         ).clauses:
             s.solver.add_clause(c)
+    if a.min_cols is not None:
+        touched = []
+        for c in range(n):
+            t = s._var()
+            s.solver.add_clause([-t] + [-s.kind[(r, c), network.BLANK] for r in range(n)])
+            touched.append(t)
+        for c in CardEnc.atleast(
+            touched, bound=a.min_cols, vpool=s.pool, encoding=EncType.seqcounter
+        ).clauses:
+            s.solver.add_clause(c)
+    if a.rect_cuts:
+        # Necessary for a puzzle: a rectangle loop R is a second network for
+        # every set of 0 givens inside N's zero set unless N is 0 at some
+        # givable position where R is not.
+        for rect in zero_hunt.rectangle_loops(n):
+            s.solver.add_clause(
+                [-s.at[p][1] for p in h.nonzero(rect) if p in h.pick]
+            )
     edges = list(s.edge)
-    seen, tried = set(), 0
+    seen, tried, learned = set(), 0, 0
     while tried < a.count and time.monotonic() < deadline:
         lits = [s.edge[e] * rng.choice((1, -1)) for e in rng.sample(edges, a.edges)]
         if not s._solve(lits, deadline):
@@ -120,12 +156,28 @@ def main(argv):
         if tuple(key) in seen:
             continue
         seen.add(tuple(key))
+        if a.asymmetric and len(zero_hunt.images(net, n)) < 8:
+            continue  # N is its own image under some symmetry
+        if a.learn:
+            # The fullest allowed set: if a second network M has 0 there too,
+            # N has no puzzle, and neither has any N' that is 0 at no givable
+            # position where M is not: cut that, in M's 8 images.
+            full = [p for p in h.positions if p not in h.nonzero(net)]
+            answer, other = h.second(net, full, deadline)
+            if answer:
+                learned += 1
+                for image in zero_hunt.images(other, n):
+                    s.solver.add_clause(
+                        [-s.at[p][1] for p in h.nonzero(image) if p in h.pick]
+                    )
+                continue
         tried += 1
         t = time.monotonic()
         k, chosen = fewest(h, net, min(deadline, t + a.per_net_seconds))
         line = {
             **config,
             "net": tried,
+            "learned": learned,
             "seconds": round(time.monotonic() - t, 1),
             "k": k,
             "verdict": "found" if k else chosen,

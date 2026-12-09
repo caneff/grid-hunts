@@ -394,6 +394,46 @@ below (`zero_links.py` now reads the board size from each record); records in
 `zero-7x7-found.jsonl`, links in `zero-7x7-links.txt`. Each is the fewest for
 its network only; no bound is proven over all 7x7 networks.
 
+### 7x7, only 0 givens, no blank givens, asymmetric: 12 found (2026-12-08)
+
+Chris, 2026-12-08: a 7x7 or 8x8 with at least one branch and one cross in
+the answer, every given a 0, no blank given; first with `turn=0` given on
+every row but the first and last, then "not so symmetric", then the row
+condition dropped "if we can keep it unique", then "3 0s in one row/col is
+also pretty lame" (at most 2 a line). No border turn 0 throughout.
+
+`zero_pernet.py` (fewest for each sampled network, sound for that network),
+with new flags: `--turn-free-rows` and `--cross-branch` (on `zero_hunt.Hunt`),
+`--min-cols W`, `--asymmetric` (N equals none of its 8 images; a symmetric
+shape off the board's centre still passes), `--rect-cuts` and `--learn`.
+
+- **Turn-free rows** (`turn=0` given on rows 2 to 6, counted): 155 puzzles in
+  about 2,400 networks capped at 30, 24 and 20 cells, fewest 13, every one
+  walled into 3 columns; with `--asymmetric --min-cols 4` one in 1,000, 17
+  givens. Why so few: a rectangle loop on rows 1 to 7 meets the forced
+  givens, so it beats any N whose nonzero numbers cover its own.
+- **Row condition dropped**, sampled blind: 0 puzzles in 3,000 networks
+  (caps 30, 26, 22). A 2x2 or larger rectangle loop inside N's nonzero
+  numbers is a second answer to every set of 0 givens.
+- **`--learn`**: when N's fullest set of 0s has a second network M, the
+  sampler gets the clause "N is 0 at some givable position where M is not",
+  in M's 8 images. It is necessary for any puzzle, so no puzzle is lost.
+  `--rect-cuts` seeds the same clause from every rectangle loop. Uncapped
+  (`--min-cols 4`): 400 of 400 networks are puzzles, fewest 12, 7,457 cuts
+  learned, 10 minutes.
+- **At most 2 a line** (`--max-zeros 2`, `zero-7x7-learn-cap2.jsonl`): 321 of
+  400 networks are puzzles (79 have none under the cap): 1 at 12 givens, 5
+  at 13, 22 at 14; 41 s of checks.
+
+The 12:
+`r2:straight r4:branch r5:straight r6:branch c2:turn c3:turn c3:branch
+c4:turn c5:turn c5:straight c6:turn c6:branch`, all 0, 30 cells in rows 3 to
+7. Three 13s are kept beside it, one from the uncapped run that also meets
+the cap. Records `zero-7x7-learn-cap2-found.jsonl`, links
+`zero-7x7-learn-cap2-links.txt`, each checked by `zero_links.py` (below).
+Each count is the fewest for its network; no bound over all 7x7 networks is
+proven. 8x8 not run yet.
+
 Checks: `zero_links.py` re-checks each puzzle on CP-SAT (`minimal.check`,
 flow and tree: unique, same network), the network by `network.py`, and every
 given as 0 by counting, then writes its Penpa+ link with no blank strip, read

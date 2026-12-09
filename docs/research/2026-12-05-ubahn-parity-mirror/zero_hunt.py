@@ -23,8 +23,14 @@ proof that no puzzle has K or fewer givens. Faster by:
 network): N touches every row and column, holds at least one cross and at
 least `--branches` branches (3 unless given). Chris, 2026-12-07.
 
+`--cross-branch` restricts N to at least one cross and one branch, and
+`--turn-free-rows` makes `turn=0` on every row but the first and last a given
+of every puzzle (counted in K), so N has no turn off those two rows. Chris,
+2026-12-08.
+
     uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
-        [--max-zeros Z] [--interesting] [--branches B] [--from K] [--to K]
+        [--max-zeros Z] [--interesting] [--branches B] [--cross-branch]
+        [--turn-free-rows] [--from K] [--to K]
 """
 
 import argparse
@@ -104,6 +110,15 @@ class Hunt:
                 ).clauses:
                     add(c)
         add = m.solver.add_clause
+        cells = [(r, c) for r in range(n) for c in range(n)]
+        self.forced = []
+        if getattr(a, "turn_free_rows", False):
+            self.forced = [("r", i, network.TURN) for i in range(1, n - 1)]
+            for p in self.forced:
+                add([-m.at[p][1]])
+        if getattr(a, "cross_branch", False):
+            add([m.kind[cell, network.CROSS] for cell in cells])
+            add([m.kind[cell, network.BRANCH] for cell in cells])
         if a.interesting:
             for axis in "rc":
                 for i in range(n):
@@ -122,6 +137,8 @@ class Hunt:
         self.pool.occupy(top + 1, self.tot.top_id)
         for c in self.tot.cnf.clauses:
             self.master.add_clause(c)
+        for p in self.forced:
+            self.master.add_clause([self.pick[p]])
         self.seen = set()  # nonzero sets already cut
 
     def nonzero(self, net):
@@ -217,6 +234,8 @@ def main(argv):
     ap.add_argument("--with-blank", action="store_true")
     ap.add_argument("--interesting", action="store_true")
     ap.add_argument("--branches", type=int, default=3)
+    ap.add_argument("--cross-branch", action="store_true")
+    ap.add_argument("--turn-free-rows", action="store_true")
     ap.add_argument("--no-seed", action="store_true", help="skip the rectangle loops")
     ap.add_argument(
         "--sound",
