@@ -475,6 +475,17 @@ Chris, 2026-12-08: at most one 0 given per row or column. Conditions as above
   - 9x9: none at any K up to 18, 76 s (`exact-9x9-cap1.jsonl`), though the
     `turn=0` cover takes 4 of its 18 lines against 3 of 14 on 7x7.
 
+### At most 2 a line, at most one line with two: 13, proven fewest (7x7)
+
+Chris, 2026-12-08: "7x7 with max 1 2-cap". `zero_hunt.py --max-zeros 2
+--max-doubles 1`, the same conditions and `--sound --answer-cuts`: none at
+any K up to 12, then a 13 in 11.5 s (`exact-7x7-cap2d1.jsonl`):
+`r1:straight r2:turn r3:branch r4:turn r5:turn r6:turn r6:straight
+c1:branch c2:straight c3:branch c4:turn c6:turn c7:branch`, all 0, r6 the one
+line with two. Checked by `zero_links.py` (CP-SAT flow and tree, network,
+givens by count, link read back); link in `zero-7x7-cap2d1-links.txt`. On
+6x6 `--max-doubles 0` gives the same 12 as the cap-1 run.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

@@ -37,6 +37,8 @@ puzzle's givens rule it out: its cut is M's nonzero set alone, as in the
 unsound run, and the rectangle loops (no cross) seed sound cuts again.
 Chris, 2026-12-08.
 
+`--max-doubles D` (with `--max-zeros 2`): at most D lines hold two givens.
+
     uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
         [--max-zeros Z] [--interesting] [--branches B] [--cross-branch]
         [--turn-free-rows] [--from K] [--to K]
@@ -118,6 +120,19 @@ class Hunt:
                     on, bound=a.max_zeros, vpool=self.pool, encoding=EncType.seqcounter
                 ).clauses:
                     add(c)
+        if getattr(a, "max_doubles", None) is not None:
+            # A line holding two givens sets its flag; at most D flags.
+            flags = []
+            for line in {p[:2] for p in self.pick}:
+                on = [v for p, v in self.pick.items() if p[:2] == line]
+                d = self.pool.id(("double", line))
+                flags.append(d)
+                for x, y in itertools.combinations(on, 2):
+                    add([-x, -y, d])
+            for c in CardEnc.atmost(
+                flags, bound=a.max_doubles, vpool=self.pool, encoding=EncType.seqcounter
+            ).clauses:
+                add(c)
         add = m.solver.add_clause
         cells = [(r, c) for r in range(n) for c in range(n)]
         self.forced = []
@@ -276,6 +291,7 @@ def main(argv):
         help="cut with N's and M's nonzero sets together; no seeds, no cuts file",
     )
     ap.add_argument("--answer-cuts", action="store_true")
+    ap.add_argument("--max-doubles", type=int, help="at most D lines hold two givens")
     ap.add_argument("--asymmetric", action="store_true")
     ap.add_argument("--min-cols", type=int)
     ap.add_argument("--minutes", type=float, default=60)
