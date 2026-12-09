@@ -363,10 +363,21 @@ class Hunt:
         core = [lit[x] for x in (m.solver.get_core() or []) if x in lit]
         return False, core or list(chosen)
 
-    def cut_core(self, core):
-        """No conditioned network has 0 at all of `core`, nor at any image of
-        it (the conditions are symmetric): forbid choosing all of one."""
+    def cut_core(self, core, found=False):
+        """Forbid choosing all of `core` or of an image of it.
+
+        A found set: every superset of an image is unique, so none is minimal.
+        A core where no conditioned network fits: an image is safe only under
+        a map that keeps the shape solver's conditions. Turn-free rows, and
+        the min-cols bars, are not kept by a transpose, so then only the four
+        maps that send rows to rows are used."""
         maps = cell_maps(self.n)
+        a = self.a
+        if not found and (
+            getattr(a, "turn_free_rows", False)
+            or (a.answer_cuts and getattr(a, "min_cols", None))
+        ):
+            maps = [maps[0], maps[2], maps[4], maps[5]]
         new = 0
         for f in maps:
             image = set()
@@ -510,7 +521,7 @@ def main(argv):
                     return log(**line)
                 # List every one: bar this set, its images and every superset.
                 log(**line)
-                h.cut_core(chosen)
+                h.cut_core(chosen, found=True)
                 continue
             h.cut(other, found=found if a.sound else None)
             if rounds % 2000 == 0:
