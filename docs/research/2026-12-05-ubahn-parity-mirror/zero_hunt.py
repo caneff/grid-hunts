@@ -54,6 +54,9 @@ the turn=0 givens at T among the rows and T among the columns, so lines are
 also ruled out as edges by a cell where straight and branch are both 0
 ("I was hoping to avoid the all 0 rows thing").
 
+`--double-style`: a column holding two givens has `turn=0` among them, and
+a row holding two has `branch=0` and not `turn=0`.
+
 `--max-doubles D` (with `--max-zeros 2`): at most D lines hold two givens.
 
     uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
@@ -150,6 +153,17 @@ class Hunt:
                 flags, bound=a.max_doubles, vpool=self.pool, encoding=EncType.seqcounter
             ).clauses:
                 add(c)
+        if getattr(a, "double_style", False):
+            # A column with two givens has turn among them; a row with two
+            # has branch and not turn (Chris, 2026-12-09).
+            for line in {p[:2] for p in self.pick}:
+                on = {p[2]: v for p, v in self.pick.items() if p[:2] == line}
+                for k1, k2 in itertools.combinations(sorted(on), 2):
+                    pair = {k1, k2}
+                    bad = (network.TURN not in pair) if line[0] == "c" else (
+                        network.BRANCH not in pair or network.TURN in pair)
+                    if bad:
+                        self.master.add_clause([-on[k1], -on[k2]])
         if getattr(a, "forced_box", False):
             self.forced_box()
         if getattr(a, "max_turn_zeros", None) is not None:
@@ -415,6 +429,8 @@ def main(argv):
                     help="with --forced-box: at most B rows and B columns can be an edge")
     ap.add_argument("--max-turn-zeros", type=int,
                     help="at most T turn=0 givens among the rows, and T among the columns")
+    ap.add_argument("--double-style", action="store_true",
+                    help="a column's two givens include turn; a row's include branch, not turn")
     ap.add_argument("--all", action="store_true", help="list every minimal puzzle")
     ap.add_argument("--max-doubles", type=int, help="at most D lines hold two givens")
     ap.add_argument("--asymmetric", action="store_true")

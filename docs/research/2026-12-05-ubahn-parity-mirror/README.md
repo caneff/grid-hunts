@@ -548,6 +548,15 @@ and which columns its left and right, without a case split, and without
   its box is rows 1 to 7 by columns 2 to 7. A big forced box seems to need
   turn-free lines in one direction.
 
+- **Back to turn-free rows** (Chris: "go back to all 5 turn 0s in a 7x7"):
+  `--turn-free-rows --max-zeros 2 --max-doubles 7 --forced-box --box-lines 0
+  --max-boxes 1 --all`, cross, branch, asymmetric, at least 4 columns
+  (`tfr-box1-7x7.jsonl`, 58 s): all 1,282, 6 at 13 givens, 334 at 14, 192
+  at 15, 517 at 16, 166 at 17, 36 at 18, 31 at 19. Answers span 4 to 7
+  columns (148, 497, 358, 279). Chris's other ask, a column's two givens
+  with turn and a row's with branch not turn (`--double-style`), found none
+  on 8x8 (one box at least 6x6, T = 4 or 5) or on 7x7 (up to 3 boxes, T = 3).
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
