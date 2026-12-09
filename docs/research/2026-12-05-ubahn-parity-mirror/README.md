@@ -472,6 +472,8 @@ Chris, 2026-12-08: at most one 0 given per row or column. Conditions as above
     in rows 1 to 4 (`exact-7x7-cap1-cb.jsonl`). The asymmetry condition is
     what rules out the cap.
   - 8x8: none at any K up to 16, 22 s (`exact-8x8-cap1.jsonl`).
+  - 9x9: none at any K up to 18, 76 s (`exact-9x9-cap1.jsonl`), though the
+    `turn=0` cover takes 4 of its 18 lines against 3 of 14 on 7x7.
 
 ## What still has grids
 
