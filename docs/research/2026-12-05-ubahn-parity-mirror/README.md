@@ -492,6 +492,40 @@ the most the caps allow). Each found set is barred with its 8 images and
 their supersets, so the list is complete up to symmetry. All 111 re-checked
 on CP-SAT (flow and tree) with links read back, for the sorter.
 
+### Forcing the network's edges (7x7, 2026-12-09)
+
+Chris wanted the clues to say which rows are the network's top and bottom
+and which columns its left and right, without a case split, and without
+`turn=0` on every interior row.
+
+- **Which lines can be an edge.** Every piece of the network's top row is a
+  turn, then straights or branches, then a turn (nothing above it); the
+  bottom row alike, with the same piece kinds. So a line can be an edge
+  only if one such piece survives the 0 givens: no `turn=0` on the line or
+  on the piece's two end lines, and no cell between where straight and
+  branch are both 0 (each from the line or the crossing one). A line can
+  hold several pieces; one is enough to stay a candidate.
+- **`--forced-box`** makes this a condition on the given set (clauses on the
+  master, checked against a scratch reader on 6,000 random sets): at most
+  `--box-lines B` rows and B columns can be an edge (B = 2 fixes the box).
+  `--max-turn-zeros T` caps `turn=0` at T among rows and T among columns.
+- **B = 2, no cap:** the first 7 found (13 givens) all rule out rows 2-6 by
+  `turn=0` and columns by blocked cells: the turn-free rows again.
+- **Why T >= 3:** two neighbouring turn columns admit a two-cell piece with
+  no cell between to block it, so a row without its own `turn=0` survives;
+  with no border `turn=0` that takes `turn=0` on at least c2, c4, c6, and
+  rows alike. T = 3 then needs at least 4 lines with two givens (instant
+  check on the master).
+- **B = 2, T = 3, at most 4 lines with two** (`forcedbox-t3d4-7x7.jsonl`):
+  none, proven (57 rounds, 0.3 s). Relaxed (more per line, or no shape
+  conditions) the only finds are 3-row networks in rows 3 to 5.
+- **B = 3, T = 3, at most 4 lines with two** (`box3-7x7.jsonl`): all 17,
+  one per symmetry class: 1 at 15 givens, 4 at 16, 12 at 17. The 15:
+  `r2:turn r2:straight r3:straight r3:branch r4:turn r4:straight r5:branch
+  r6:turn r6:straight r7:branch c2:turn c3:branch c4:turn c5:cross c6:turn`,
+  edge rows 1, 5, 7 and edge columns 1, 5, 7. In the sorter, re-checked on
+  CP-SAT with links read back.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

@@ -40,6 +40,15 @@ Chris, 2026-12-08.
 `--all` lists every puzzle up to `--to`, one per symmetry class: each found
 set is barred with its images and their supersets, so each is minimal.
 
+`--forced-box`: the givens leave exactly two rows and two columns that can
+be the network's edge (see `Hunt.forced_box`), so they fix its bounding
+box before any case split. Chris, 2026-12-09. `--box-lines B` loosens it to at most B
+rows and B columns (2 still forces the box: the network needs a top and a
+bottom). `--max-turn-zeros T` caps
+the turn=0 givens at T among the rows and T among the columns, so lines are
+also ruled out as edges by a cell where straight and branch are both 0
+("I was hoping to avoid the all 0 rows thing").
+
 `--max-doubles D` (with `--max-zeros 2`): at most D lines hold two givens.
 
     uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
@@ -136,6 +145,15 @@ class Hunt:
                 flags, bound=a.max_doubles, vpool=self.pool, encoding=EncType.seqcounter
             ).clauses:
                 add(c)
+        if getattr(a, "forced_box", False):
+            self.forced_box()
+        if getattr(a, "max_turn_zeros", None) is not None:
+            for x in "rc":
+                on = [v for p, v in self.pick.items() if p[0] == x and p[2] == network.TURN]
+                for c in CardEnc.atmost(
+                    on, bound=a.max_turn_zeros, vpool=self.pool, encoding=EncType.seqcounter
+                ).clauses:
+                    self.master.add_clause(c)
         add = m.solver.add_clause
         cells = [(r, c) for r in range(n) for c in range(n)]
         self.forced = []
@@ -167,6 +185,61 @@ class Hunt:
         for p in self.forced:
             self.master.add_clause([self.pick[p]])
         self.seen = set()  # nonzero sets already cut
+
+    def forced_box(self):
+        """Exactly two rows and two columns can be the network's edge.
+
+        Each piece of an edge row runs turn, then straights or branches,
+        then turn (nothing above or below it), so a row can be an edge only
+        if one such piece (a, b) survives the givens: no turn 0 on the row
+        or on columns a and b, and no column between where straight and
+        branch are both 0 (each 0 from the row or that column). Columns
+        alike. The row's edge flag is defined exactly from the picks."""
+        n, pool, add = self.n, self.pool, self.master.add_clause
+        false = pool.id(("false",))
+        add([-false])
+
+        def lit(x, i, k):
+            return self.pick.get((x, i, k), false)
+
+        def either(u, v):  # w <-> u or v
+            w = pool.id(("or", u, v))
+            add([-w, u, v])
+            add([w, -u])
+            add([w, -v])
+            return w
+
+        flags = {"r": [], "c": []}
+        for x, y in (("r", "c"), ("c", "r")):
+            for i in range(n):
+                runs = []
+                for a_, b_ in itertools.combinations(range(n), 2):
+                    dead = [lit(x, i, network.TURN), lit(y, a_, network.TURN),
+                            lit(y, b_, network.TURN)]
+                    for j in range(a_ + 1, b_):
+                        st = either(lit(x, i, network.STRAIGHT), lit(y, j, network.STRAIGHT))
+                        br = either(lit(x, i, network.BRANCH), lit(y, j, network.BRANCH))
+                        both = pool.id(("and", st, br))
+                        add([-both, st])
+                        add([-both, br])
+                        add([both, -st, -br])
+                        dead.append(both)
+                    run = pool.id(("run", x, i, a_, b_))
+                    for d in dead:
+                        add([-run, -d])
+                    add([run] + dead)
+                    runs.append(run)
+                e = pool.id(("edge", x, i))
+                add([-e] + runs)
+                for r_ in runs:
+                    add([e, -r_])
+                flags[x].append(e)
+        for x in "rc":
+            for c in CardEnc.atmost(
+                flags[x], bound=getattr(self.a, "box_lines", None) or 2, vpool=pool,
+                encoding=EncType.seqcounter,
+            ).clauses:
+                add(c)
 
     def nonzero(self, net):
         rows, cols = network.outside_numbers(net, self.n, self.n)
@@ -294,6 +367,12 @@ def main(argv):
         help="cut with N's and M's nonzero sets together; no seeds, no cuts file",
     )
     ap.add_argument("--answer-cuts", action="store_true")
+    ap.add_argument("--forced-box", action="store_true",
+                    help="exactly two rows and two columns can be the network's edge")
+    ap.add_argument("--box-lines", type=int, default=2,
+                    help="with --forced-box: at most B rows and B columns can be an edge")
+    ap.add_argument("--max-turn-zeros", type=int,
+                    help="at most T turn=0 givens among the rows, and T among the columns")
     ap.add_argument("--all", action="store_true", help="list every minimal puzzle")
     ap.add_argument("--max-doubles", type=int, help="at most D lines hold two givens")
     ap.add_argument("--asymmetric", action="store_true")
