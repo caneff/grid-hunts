@@ -44,7 +44,10 @@ set is barred with its images and their supersets, so each is minimal.
 be the network's edge (see `Hunt.forced_box`), so they fix its bounding
 box before any case split. Chris, 2026-12-09. `--box-lines B` loosens it to at most B
 rows and B columns (2 still forces the box: the network needs a top and a
-bottom). `--max-turn-zeros T` caps
+bottom); `--box-lines 0` with `--max-boxes K` drops the line count for
+the sharper test: at most K boxes (T, B, L, R), T above B and L left of R,
+where each of the four edge lines holds a piece inside the box (the top
+row's piece runs between L and R, and so on). `--max-turn-zeros T` caps
 the turn=0 givens at T among the rows and T among the columns, so lines are
 also ruled out as edges by a cell where straight and branch are both 0
 ("I was hoping to avoid the all 0 rows thing").
@@ -210,6 +213,7 @@ class Hunt:
             return w
 
         flags = {"r": [], "c": []}
+        runvar = {}
         for x, y in (("r", "c"), ("c", "r")):
             for i in range(n):
                 runs = []
@@ -229,17 +233,45 @@ class Hunt:
                         add([-run, -d])
                     add([run] + dead)
                     runs.append(run)
+                    runvar[x, i, a_, b_] = run
                 e = pool.id(("edge", x, i))
                 add([-e] + runs)
                 for r_ in runs:
                     add([e, -r_])
                 flags[x].append(e)
+        lines = getattr(self.a, "box_lines", 2) or None  # 0: no line count
         for x in "rc":
+            if lines is None:
+                break
             for c in CardEnc.atmost(
-                flags[x], bound=getattr(self.a, "box_lines", None) or 2, vpool=pool,
-                encoding=EncType.seqcounter,
+                flags[x], bound=lines, vpool=pool, encoding=EncType.seqcounter
             ).clauses:
                 add(c)
+        k = getattr(self.a, "max_boxes", None)
+        if k is None:
+            return
+
+        def piece(x, i, lo, hi):  # line i holds a piece between lo and hi
+            v = pool.id(("piece", x, i, lo, hi))
+            inside = [runvar[x, i, a_, b_] for a_ in range(lo, hi + 1)
+                      for b_ in range(a_ + 1, hi + 1)]
+            add([-v] + inside)
+            for r_ in inside:
+                add([v, -r_])
+            return v
+
+        boxes = []
+        for t, b in itertools.combinations(range(n), 2):
+            for l, r in itertools.combinations(range(n), 2):
+                parts = [piece("r", t, l, r), piece("r", b, l, r),
+                         piece("c", l, t, b), piece("c", r, t, b)]
+                v = pool.id(("box", t, b, l, r))
+                for q in parts:
+                    add([-v, q])
+                add([v] + [-q for q in parts])
+                boxes.append(v)
+        for c in CardEnc.atmost(boxes, bound=k, vpool=pool, encoding=EncType.seqcounter).clauses:
+            add(c)
 
     def nonzero(self, net):
         rows, cols = network.outside_numbers(net, self.n, self.n)
@@ -369,6 +401,9 @@ def main(argv):
     ap.add_argument("--answer-cuts", action="store_true")
     ap.add_argument("--forced-box", action="store_true",
                     help="exactly two rows and two columns can be the network's edge")
+    ap.add_argument("--max-boxes", type=int,
+                    help="with --forced-box: at most K boxes (top, bottom, left, right) "
+                    "whose four edge lines each hold a piece inside the box")
     ap.add_argument("--box-lines", type=int, default=2,
                     help="with --forced-box: at most B rows and B columns can be an edge")
     ap.add_argument("--max-turn-zeros", type=int,

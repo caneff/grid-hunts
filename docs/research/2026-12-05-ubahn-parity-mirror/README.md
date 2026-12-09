@@ -526,6 +526,19 @@ and which columns its left and right, without a case split, and without
   edge rows 1, 5, 7 and edge columns 1, 5, 7. In the sorter, re-checked on
   CP-SAT with links read back.
 
+- **Sharper: count boxes, not lines.** `--max-boxes K` (with
+  `--forced-box --box-lines 0`): at most K boxes (top, bottom, left, right),
+  top above bottom and left of right, where each edge line holds a piece
+  inside the box. Checked against a scratch reader on 4,000 random sets.
+  A line count misses that the top row's piece must fit between the left
+  and right columns, and so on. Chris's two hand-solved puzzles allow 18
+  and 47 boxes.
+- **One box, T = 3, at most 4 lines with two** (`boxes1-7x7.jsonl`): all 6,
+  each 17 givens, each a 4-row strip (rows 4 to 7 or 3 to 6) across all
+  seven columns; none below 17. **At most 3 boxes** (`boxes3-7x7.jsonl`):
+  27, 8 at 15 givens, 2 at 16, 11 at 17, 6 at 18. All in the sorter with
+  each card's box count and edge lines, and a sort by fewest boxes.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
