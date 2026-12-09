@@ -47,7 +47,9 @@ rows and B columns (2 still forces the box: the network needs a top and a
 bottom); `--box-lines 0` with `--max-boxes K` drops the line count for
 the sharper test: at most K boxes (T, B, L, R), T above B and L left of R,
 where each of the four edge lines holds a piece inside the box (the top
-row's piece runs between L and R, and so on). `--max-turn-zeros T` caps
+row's piece runs between L and R, and so on); `--min-box M` makes the
+givens rule out every box smaller than M by M ("so boring": thin strips).
+`--max-turn-zeros T` caps
 the turn=0 givens at T among the rows and T among the columns, so lines are
 also ruled out as edges by a cell where straight and branch are both 0
 ("I was hoping to avoid the all 0 rows thing").
@@ -266,6 +268,9 @@ class Hunt:
                 parts = [piece("r", t, l, r), piece("r", b, l, r),
                          piece("c", l, t, b), piece("c", r, t, b)]
                 v = pool.id(("box", t, b, l, r))
+                small = getattr(self.a, "min_box", None)
+                if small and (b - t + 1 < small or r - l + 1 < small):
+                    add([-v])  # the givens must rule this box out
                 for q in parts:
                     add([-v, q])
                 add([v] + [-q for q in parts])
@@ -404,6 +409,8 @@ def main(argv):
     ap.add_argument("--max-boxes", type=int,
                     help="with --forced-box: at most K boxes (top, bottom, left, right) "
                     "whose four edge lines each hold a piece inside the box")
+    ap.add_argument("--min-box", type=int,
+                    help="with --max-boxes: every possible box is at least M by M")
     ap.add_argument("--box-lines", type=int, default=2,
                     help="with --forced-box: at most B rows and B columns can be an edge")
     ap.add_argument("--max-turn-zeros", type=int,

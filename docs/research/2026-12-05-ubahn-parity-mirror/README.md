@@ -539,6 +539,15 @@ and which columns its left and right, without a case split, and without
   27, 8 at 15 givens, 2 at 16, 11 at 17, 6 at 18. All in the sorter with
   each card's box count and edge lines, and a sort by fewest boxes.
 
+- **"So boring":** the one-box finds are thin strips. `--min-box M` makes the
+  givens rule out every box smaller than M by M. One box at least 6x6 (or
+  the full board), or at most 3 boxes at least 5x5: none under T = 3 with up
+  to 4 lines with two, nor with T = 4, up to 7 lines with two, or up to 3
+  givens a line (each proven in 2 to 71 s). The only find: T = 5 (13
+  givens), and it rules rows out with `turn=0` on all of rows 2 to 6 again;
+  its box is rows 1 to 7 by columns 2 to 7. A big forced box seems to need
+  turn-free lines in one direction.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
