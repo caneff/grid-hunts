@@ -447,115 +447,19 @@ centre passed. `shape_symmetric` (in `zero_pernet.py`) now moves each image
 to the top-left corner before comparing. The 12 fails it; the fewest
 asymmetric one found under the cap is 13.
 
-### At most 1 a line: none exists, proven (7x7 and 8x8)
+### Exact hunts of 2026-12-08 and 2026-12-09: withdrawn
 
-Chris, 2026-12-08: at most one 0 given per row or column. Conditions as above
-(cross, branch, at least 4 columns, asymmetric shape, no border turn 0).
-
-- **Why so few:** every 2x2 loop must be beaten, and its only nonzero numbers
-  are the turns on its two rows and two columns. So `turn=0` must sit on an
-  interior line of every 2x2 window, and with no border turn 0 the `turn=0`
-  lines must cover every adjacent pair of rows (or of columns): at least
-  three lines, each spending its one given on turn.
-- **Sampled:** the 2,200 networks already found, rechecked with the cap, and
-  six capped `zero_pernet.py` hunts (2,500 more networks): none has a puzzle.
-- **Proof:** `zero_hunt.py --sound --answer-cuts`. A second network M that
-  fails the answer conditions can never be the answer, so every wanted
-  puzzle's givens rule it out: its cut is M's nonzero set alone, which is
-  sound. Every rectangle loop (no cross) seeds such a cut. A first network N
-  that fails them is barred from the shape solver. Checked on 6x6 (cap 1,
-  cross and branch): the same 12 givens as the plain sound cut, the same
-  given set, in 0.6 s instead of 52 s.
-  - 7x7: none at any K up to 14 (one a line, 14 lines), 7 s
-    (`exact-7x7-cap1.jsonl`).
-  - 7x7 with only cross and branch kept: one 14, a mirror-symmetric ladder
-    in rows 1 to 4 (`exact-7x7-cap1-cb.jsonl`). The asymmetry condition is
-    what rules out the cap.
-  - 8x8: none at any K up to 16, 22 s (`exact-8x8-cap1.jsonl`).
-  - 9x9: none at any K up to 18, 76 s (`exact-9x9-cap1.jsonl`), though the
-    `turn=0` cover takes 4 of its 18 lines against 3 of 14 on 7x7.
-
-### At most 2 a line, at most one line with two: 13, proven fewest (7x7)
-
-Chris, 2026-12-08: "7x7 with max 1 2-cap". `zero_hunt.py --max-zeros 2
---max-doubles 1`, the same conditions and `--sound --answer-cuts`: none at
-any K up to 12, then a 13 in 11.5 s (`exact-7x7-cap2d1.jsonl`):
-`r1:straight r2:turn r3:branch r4:turn r5:turn r6:turn r6:straight
-c1:branch c2:straight c3:branch c4:turn c6:turn c7:branch`, all 0, r6 the one
-line with two. Checked by `zero_links.py` (CP-SAT flow and tree, network,
-givens by count, link read back); link in `zero-7x7-cap2d1-links.txt`. On
-6x6 `--max-doubles 0` gives the same 12 as the cap-1 run.
-
-Every one (`--all`, `all-7x7-cap2d1.jsonl`, 26 s): 111 minimal puzzles, one
-per symmetry class of given sets, 16 at 13 givens, 58 at 14, 37 at 15 (15 is
-the most the caps allow). Each found set is barred with its 8 images and
-their supersets, so the list is complete up to symmetry. All 111 re-checked
-on CP-SAT (flow and tree) with links read back, for the sorter.
-
-### Forcing the network's edges (7x7, 2026-12-09)
-
-Chris wanted the clues to say which rows are the network's top and bottom
-and which columns its left and right, without a case split, and without
-`turn=0` on every interior row.
-
-- **Which lines can be an edge.** Every piece of the network's top row is a
-  turn, then straights or branches, then a turn (nothing above it); the
-  bottom row alike, with the same piece kinds. So a line can be an edge
-  only if one such piece survives the 0 givens: no `turn=0` on the line or
-  on the piece's two end lines, and no cell between where straight and
-  branch are both 0 (each from the line or the crossing one). A line can
-  hold several pieces; one is enough to stay a candidate.
-- **`--forced-box`** makes this a condition on the given set (clauses on the
-  master, checked against a scratch reader on 6,000 random sets): at most
-  `--box-lines B` rows and B columns can be an edge (B = 2 fixes the box).
-  `--max-turn-zeros T` caps `turn=0` at T among rows and T among columns.
-- **B = 2, no cap:** the first 7 found (13 givens) all rule out rows 2-6 by
-  `turn=0` and columns by blocked cells: the turn-free rows again.
-- **Why T >= 3:** two neighbouring turn columns admit a two-cell piece with
-  no cell between to block it, so a row without its own `turn=0` survives;
-  with no border `turn=0` that takes `turn=0` on at least c2, c4, c6, and
-  rows alike. T = 3 then needs at least 4 lines with two givens (instant
-  check on the master).
-- **B = 2, T = 3, at most 4 lines with two** (`forcedbox-t3d4-7x7.jsonl`):
-  none, proven (57 rounds, 0.3 s). Relaxed (more per line, or no shape
-  conditions) the only finds are 3-row networks in rows 3 to 5.
-- **B = 3, T = 3, at most 4 lines with two** (`box3-7x7.jsonl`): all 17,
-  one per symmetry class: 1 at 15 givens, 4 at 16, 12 at 17. The 15:
-  `r2:turn r2:straight r3:straight r3:branch r4:turn r4:straight r5:branch
-  r6:turn r6:straight r7:branch c2:turn c3:branch c4:turn c5:cross c6:turn`,
-  edge rows 1, 5, 7 and edge columns 1, 5, 7. In the sorter, re-checked on
-  CP-SAT with links read back.
-
-- **Sharper: count boxes, not lines.** `--max-boxes K` (with
-  `--forced-box --box-lines 0`): at most K boxes (top, bottom, left, right),
-  top above bottom and left of right, where each edge line holds a piece
-  inside the box. Checked against a scratch reader on 4,000 random sets.
-  A line count misses that the top row's piece must fit between the left
-  and right columns, and so on. Chris's two hand-solved puzzles allow 18
-  and 47 boxes.
-- **One box, T = 3, at most 4 lines with two** (`boxes1-7x7.jsonl`): all 6,
-  each 17 givens, each a 4-row strip (rows 4 to 7 or 3 to 6) across all
-  seven columns; none below 17. **At most 3 boxes** (`boxes3-7x7.jsonl`):
-  27, 8 at 15 givens, 2 at 16, 11 at 17, 6 at 18. All in the sorter with
-  each card's box count and edge lines, and a sort by fewest boxes.
-
-- **"So boring":** the one-box finds are thin strips. `--min-box M` makes the
-  givens rule out every box smaller than M by M. One box at least 6x6 (or
-  the full board), or at most 3 boxes at least 5x5: none under T = 3 with up
-  to 4 lines with two, nor with T = 4, up to 7 lines with two, or up to 3
-  givens a line (each proven in 2 to 71 s). The only find: T = 5 (13
-  givens), and it rules rows out with `turn=0` on all of rows 2 to 6 again;
-  its box is rows 1 to 7 by columns 2 to 7. A big forced box seems to need
-  turn-free lines in one direction.
-
-- **Back to turn-free rows** (Chris: "go back to all 5 turn 0s in a 7x7"):
-  `--turn-free-rows --max-zeros 2 --max-doubles 7 --forced-box --box-lines 0
-  --max-boxes 1 --all`, cross, branch, asymmetric, at least 4 columns
-  (`tfr-box1-7x7.jsonl`, 58 s): all 1,282, 6 at 13 givens, 334 at 14, 192
-  at 15, 517 at 16, 166 at 17, 36 at 18, 31 at 19. Answers span 4 to 7
-  columns (148, 497, 358, 279). Chris's other ask, a column's two givens
-  with turn and a row's with branch not turn (`--double-style`), found none
-  on 8x8 (one box at least 6x6, T = 4 or 5) or on 7x7 (up to 3 boxes, T = 3).
+The exact `zero_hunt.py` results that stood here (at most 1 a line: none on
+7x7, 8x8 or 9x9; one line with two: 13 fewest, 111 listed; the forced-box,
+box-count and turn-free-rows lists) are withdrawn. Each ran with
+`--answer-cuts --min-cols` or `--turn-free-rows`, and `cut_core` barred a
+core in all 8 images although those conditions are not kept by a transpose,
+so live clue sets were cut: the turn-free-rows list missed 1,040 of the 1,282
+one-box puzzles. Fixed in `ba86285` (such cores use the 4 maps that send rows
+to rows). Every puzzle those runs listed is still unique; their completeness
+and their "none exists" proofs are not. The withdrawn text and logs are in
+git at `2461d7b`. Chris, 2026-12-09: wipe the results and start from a new
+set.
 
 ## What still has grids
 
