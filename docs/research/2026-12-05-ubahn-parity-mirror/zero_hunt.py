@@ -28,6 +28,15 @@ least `--branches` branches (3 unless given). Chris, 2026-12-07.
 of every puzzle (counted in K), so N has no turn off those two rows. Chris,
 2026-12-08.
 
+`--answer-cuts` (with `--sound`) adds the answer conditions `--asymmetric`
+(the shape equals none of its 7 other images, moved off-centre too) and
+`--min-cols W` (N touches at least W columns). A first network that fails
+them is barred from the shape solver. A second network M that fails them
+(cross, branch, shape, columns) can never be the answer, so every wanted
+puzzle's givens rule it out: its cut is M's nonzero set alone, as in the
+unsound run, and the rectangle loops (no cross) seed sound cuts again.
+Chris, 2026-12-08.
+
     uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
         [--max-zeros Z] [--interesting] [--branches B] [--cross-branch]
         [--turn-free-rows] [--from K] [--to K]
@@ -165,6 +174,8 @@ class Hunt:
                 nz |= self.nonzero(
                     frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in found)
                 )
+            if found is not None and self.a.answer_cuts and not self.answer_ok(image):
+                nz = self.nonzero(image)  # M can never be the answer
             if nz in self.seen:
                 continue
             self.seen.add(nz)
@@ -174,6 +185,28 @@ class Hunt:
                 with Path(self.a.cuts).open("a") as f:
                     f.write(json.dumps(sorted(map(list, image))) + "\n")
         return new
+
+    def answer_ok(self, net):
+        """N meets the answer conditions (all are kept by the 8 symmetries
+        except the column count, so each image is judged on its own)."""
+        import zero_pernet  # it imports this module
+
+        a = self.a
+        if getattr(a, "cross_branch", False):
+            kinds = set(network.kind_grid(net, self.n, self.n))
+            if network.CROSS not in kinds or network.BRANCH not in kinds:
+                return False
+        if getattr(a, "min_cols", None):
+            if len({c for e in net for _, c in e}) < a.min_cols:
+                return False
+        if getattr(a, "asymmetric", False) and zero_pernet.shape_symmetric(net, self.n):
+            return False
+        return True
+
+    def bar(self, net):
+        """Keep `net` out of the shape solver for good."""
+        m = self.shape
+        m.solver.add_clause([-v if e in net else v for e, v in m.edge.items()])
 
     def build(self, chosen, deadline):
         """N under the conditions with 0 at every chosen position:
@@ -242,6 +275,9 @@ def main(argv):
         action="store_true",
         help="cut with N's and M's nonzero sets together; no seeds, no cuts file",
     )
+    ap.add_argument("--answer-cuts", action="store_true")
+    ap.add_argument("--asymmetric", action="store_true")
+    ap.add_argument("--min-cols", type=int)
     ap.add_argument("--minutes", type=float, default=60)
     a = ap.parse_args(argv)
     t0 = time.monotonic()
@@ -275,6 +311,11 @@ def main(argv):
         for net in rectangle_loops(n):
             h.cut(net)
         log(event="seeded")
+    elif a.sound and a.answer_cuts:
+        for net in rectangle_loops(n):
+            if not h.answer_ok(net):
+                h.cut(net, store=False)
+        log(event="seeded")
 
     for k in range(a.lo, a.to + 1):
         rounds = 0
@@ -293,6 +334,9 @@ def main(argv):
                 return log(k=k, rounds=rounds, verdict="timeout")
             if not built:
                 h.cut_core(found)
+                continue
+            if a.answer_cuts and not h.answer_ok(found):
+                h.bar(found)
                 continue
             answer, other = h.second(found, chosen, deadline)
             if answer is None:

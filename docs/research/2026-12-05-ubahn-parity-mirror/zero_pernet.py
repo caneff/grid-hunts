@@ -32,6 +32,25 @@ from pysat.formula import IDPool
 from pysat.solvers import Cadical195
 
 
+def shape_symmetric(net, n):
+    """True when N, moved to the top-left corner, equals one of its 7 other
+    images moved there too: a symmetric shape off the board's centre counts."""
+
+    def corner(edges):
+        r0 = min(r for e in edges for r, _ in e)
+        c0 = min(c for e in edges for _, c in e)
+        return frozenset(
+            tuple(sorted((r - r0, c - c0) for r, c in e)) for e in edges
+        )
+
+    images = [
+        frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in net)
+        for f in zero_hunt.cell_maps(n)
+    ]
+    base = corner(images[0])
+    return any(corner(image) == base for image in images[1:])
+
+
 def fewest(h, net, deadline):
     """N's fewest 0 givens: (k, chosen), (None, "no puzzle") or (None, "timeout")."""
     zeros = [p for p in h.positions if p not in h.nonzero(net)]
@@ -86,7 +105,9 @@ def main(argv):
     ap.add_argument("--turn-free-rows", action="store_true")
     ap.add_argument("--min-cols", type=int, help="N touches at least this many columns")
     ap.add_argument(
-        "--asymmetric", action="store_true", help="skip N equal to any image of itself"
+        "--asymmetric",
+        action="store_true",
+        help="skip N whose shape equals any image of itself, wherever it sits",
     )
     ap.add_argument(
         "--rect-cuts",
@@ -156,8 +177,8 @@ def main(argv):
         if tuple(key) in seen:
             continue
         seen.add(tuple(key))
-        if a.asymmetric and len(zero_hunt.images(net, n)) < 8:
-            continue  # N is its own image under some symmetry
+        if a.asymmetric and shape_symmetric(net, n):
+            continue  # N's shape is its own image under some symmetry
         if a.learn:
             # The fullest allowed set: if a second network M has 0 there too,
             # N has no puzzle, and neither has any N' that is 0 at no givable

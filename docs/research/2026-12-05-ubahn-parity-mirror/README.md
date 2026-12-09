@@ -441,6 +441,38 @@ back (`zero-links.txt`). Independent of the cuts, CP-SAT on every set of 1 or
 2 zero givens (1,224 checks, 75 s): none unique. Each puzzle is one the master
 happened to find, not a list of all minimal ones.
 
+**Correction (2026-12-08):** the 12 above is symmetric. `--asymmetric`
+then compared whole-board images only, so a symmetric shape off the board's
+centre passed. `shape_symmetric` (in `zero_pernet.py`) now moves each image
+to the top-left corner before comparing. The 12 fails it; the fewest
+asymmetric one found under the cap is 13.
+
+### At most 1 a line: none exists, proven (7x7 and 8x8)
+
+Chris, 2026-12-08: at most one 0 given per row or column. Conditions as above
+(cross, branch, at least 4 columns, asymmetric shape, no border turn 0).
+
+- **Why so few:** every 2x2 loop must be beaten, and its only nonzero numbers
+  are the turns on its two rows and two columns. So `turn=0` must sit on an
+  interior line of every 2x2 window, and with no border turn 0 the `turn=0`
+  lines must cover every adjacent pair of rows (or of columns): at least
+  three lines, each spending its one given on turn.
+- **Sampled:** the 2,200 networks already found, rechecked with the cap, and
+  six capped `zero_pernet.py` hunts (2,500 more networks): none has a puzzle.
+- **Proof:** `zero_hunt.py --sound --answer-cuts`. A second network M that
+  fails the answer conditions can never be the answer, so every wanted
+  puzzle's givens rule it out: its cut is M's nonzero set alone, which is
+  sound. Every rectangle loop (no cross) seeds such a cut. A first network N
+  that fails them is barred from the shape solver. Checked on 6x6 (cap 1,
+  cross and branch): the same 12 givens as the plain sound cut, the same
+  given set, in 0.6 s instead of 52 s.
+  - 7x7: none at any K up to 14 (one a line, 14 lines), 7 s
+    (`exact-7x7-cap1.jsonl`).
+  - 7x7 with only cross and branch kept: one 14, a mirror-symmetric ladder
+    in rows 1 to 4 (`exact-7x7-cap1-cb.jsonl`). The asymmetry condition is
+    what rules out the cap.
+  - 8x8: none at any K up to 16, 22 s (`exact-8x8-cap1.jsonl`).
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):
