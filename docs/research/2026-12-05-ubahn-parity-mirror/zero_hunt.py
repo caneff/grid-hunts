@@ -73,6 +73,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hunt
+import links
 import network
 import sat_check
 import sat_model
@@ -460,6 +461,8 @@ def main(argv):
                     help="with --max-boxes: every possible box is at least M by M")
     ap.add_argument("--box-lines", type=int, default=2,
                     help="with --forced-box: at most B rows and B columns can be an edge")
+    ap.add_argument("--resume", action="store_true",
+                    help="bar the sets --log lists and go on from its last clue count")
     ap.add_argument("--row-turns", type=int, help="exactly R rows given turn=0")
     ap.add_argument("--max-col-turns", type=int, help="at most C columns given turn=0")
     ap.add_argument("--all-kinds", action="store_true", help="N has every kind")
@@ -509,6 +512,24 @@ def main(argv):
             if not h.answer_ok(net):
                 h.cut(net, store=False)
         log(event="seeded")
+
+    if getattr(a, "resume", False) and Path(a.log).exists():
+        # Bar every set the log already lists (its images and supersets) and
+        # start at the last clue count it reached. The other cuts only save
+        # time, so leaving them out loses no puzzle.
+        last, seen = a.lo, 0
+        for raw in Path(a.log).read_text().splitlines():
+            try:
+                rec = json.loads(raw)
+            except json.JSONDecodeError:
+                continue  # a torn last line
+            if "k" in rec:
+                last = max(last, rec["k"])
+            if rec.get("verdict") == "found":
+                h.cut_core([links.parse(g)[0] for g in rec["givens"]], found=True)
+                seen += 1
+        a.lo = last
+        log(event="resumed", listed=seen, k=last)
 
     for k in range(a.lo, a.to + 1):
         rounds = 0
