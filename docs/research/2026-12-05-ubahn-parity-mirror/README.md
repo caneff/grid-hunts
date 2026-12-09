@@ -486,6 +486,12 @@ line with two. Checked by `zero_links.py` (CP-SAT flow and tree, network,
 givens by count, link read back); link in `zero-7x7-cap2d1-links.txt`. On
 6x6 `--max-doubles 0` gives the same 12 as the cap-1 run.
 
+Every one (`--all`, `all-7x7-cap2d1.jsonl`, 26 s): 111 minimal puzzles, one
+per symmetry class of given sets, 16 at 13 givens, 58 at 14, 37 at 15 (15 is
+the most the caps allow). Each found set is barred with its 8 images and
+their supersets, so the list is complete up to symmetry. All 111 re-checked
+on CP-SAT (flow and tree) with links read back, for the sorter.
+
 ## What still has grids
 
 - Anti-parity on **straight and branch only** (turn and cross left free):

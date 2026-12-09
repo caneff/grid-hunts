@@ -37,6 +37,9 @@ puzzle's givens rule it out: its cut is M's nonzero set alone, as in the
 unsound run, and the rectangle loops (no cross) seed sound cuts again.
 Chris, 2026-12-08.
 
+`--all` lists every puzzle up to `--to`, one per symmetry class: each found
+set is barred with its images and their supersets, so each is minimal.
+
 `--max-doubles D` (with `--max-zeros 2`): at most D lines hold two givens.
 
     uv run zero_hunt.py --n 7 --log LOG --cuts CUTS [--with-blank] [--no-lame]
@@ -291,6 +294,7 @@ def main(argv):
         help="cut with N's and M's nonzero sets together; no seeds, no cuts file",
     )
     ap.add_argument("--answer-cuts", action="store_true")
+    ap.add_argument("--all", action="store_true", help="list every minimal puzzle")
     ap.add_argument("--max-doubles", type=int, help="at most D lines hold two givens")
     ap.add_argument("--asymmetric", action="store_true")
     ap.add_argument("--min-cols", type=int)
@@ -358,13 +362,19 @@ def main(argv):
             if answer is None:
                 return log(k=k, rounds=rounds, verdict="timeout")
             if not answer:
-                return log(
+                line = dict(
                     k=k,
                     rounds=rounds,
                     verdict="found",
                     givens=[f"{x}{i + 1}:{name[kd]}=0" for x, i, kd in chosen],
                     drawing=network.drawing(found, n, n),
                 )
+                if not a.all:
+                    return log(**line)
+                # List every one: bar this set, its images and every superset.
+                log(**line)
+                h.cut_core(chosen)
+                continue
             h.cut(other, found=found if a.sound else None)
             if rounds % 2000 == 0:
                 log(k=k, rounds=rounds, verdict="running")
