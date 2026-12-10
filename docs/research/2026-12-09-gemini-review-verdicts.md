@@ -11,9 +11,9 @@ outside the repo. Nothing in `finders/` was edited.
 |---|---|---|---|
 | 1 | `zero_hunt.py` residual symmetry bug in `cut_core(found=True)` | Rejected | none: sound as written |
 | 1a | Stabilizer subgroup per condition | Partial | low: an invariance test guards future flags |
-| 1b | Phase bias toward sparse second answers | Unmeasured | unknown |
-| 1c | Minimize the `build()` cores | Real gap | unknown: cores are never shrunk |
-| 1d | Dead-selector clause leak in `second()` | Real | unknown: about 1.2M dead 85-literal clauses in the rt4 run |
+| 1b | Phase bias toward sparse second answers | Rejected, measured | none: within noise |
+| 1c | Minimize the `build()` cores | Rejected, measured | negative: 2.3x slower |
+| 1d | Dead-selector clause leak in `second()` | Real, harmless | none: about 18,000 dead clauses by 14 clues |
 | 2 | Bridge and dead-component propagation in `hybrid_sat._Watcher` | Partial | low: off every current hunt's path |
 | 3a | `drop_one`: one forbid(S*) solve per clue | Confirmed, measured | 2.2x for about 10 lines |
 | 3b | Seed `drop_one` / `minimizer` with an assumption core | Partial | low: needs a contract change |
@@ -155,6 +155,49 @@ objects (edge sets, skyscraper layouts, masks).
 `2026-09-16-finder-plumbing-share.md:128` judged the CEGAR loop rule-specific,
 with about 10 shared lines. The cheap step is pointing `zero_hunt.py` at
 `dedupe.d4_cell_maps`.
+
+## Benchmark: rt4 to 14 clues (2026-12-09)
+
+The rt4 flags (`--sound --answer-cuts --no-lame --row-turns 4
+--max-col-turns 3 --all-kinds --max-zeros 2 --cross-branch --asymmetric
+--min-cols 4 --all`) were run to `--to 14`, one process, through a scratch
+wrapper that patches `zero_hunt.Hunt` in memory. Every variant listed the
+same 4,741 puzzles. The 1-minute box load was 2 to 6, so wall times vary by
+about 15% between identical runs: base without rebuilds ran at 161, 151 and
+182 s.
+
+| Variant | Wall s | Notes |
+|---|---|---|
+| base | 182 | |
+| rebuild `self.check` every 20,000 / 50,000 | 161 / 151 | never rebuilt: `second()` ran only about 18,400 times |
+| rebuild every 5,000 | 180 | 3 rebuilds |
+| phase bias (`set_phases`, `at[p][1]` False on `self.check`) | 196 | |
+| core deletion (1c) | 426 | 46,197 cores, 606,466 positions in, 577,129 out (5%) |
+| 1c + rebuild | 380 | |
+
+Correction to 1d above: the "1.26M" was the count of cuts (`len(h.seen)`,
+up to 8 images each), not of `second()` calls, so the leak is about 18,000
+dead clauses by 14 clues and is not a cost.
+
+**cProfile of base (268 s under the profiler):**
+
+| Where | Cumulative s | Share |
+|---|---|---|
+| `cut()` | 131.7 | 49% |
+| of which `answer_ok()`, 136,684 calls (once per image) | 108.2 | 40% |
+| of which `nonzero()` | 33.5 (also called elsewhere) | |
+| master `solve()`, 87,629 calls | 78.6 | 29% |
+| `build()` | 17.9 | 7% |
+| `second()` | 13.6 | 5% |
+| `cut_core()` | 4.2 | 2% |
+
+The cost is Python in `cut()`, not either solver. `answer_ok` runs on each of
+the 8 images of every second network. Its checks are D4-invariant except
+`--min-cols`, and a transpose only swaps row and column span. So it can run
+once per network and give the column check per image, about 8x fewer calls.
+That would remove up to about 40% of the run. The master is 29% here, not the
+93% measured on the 6x6 fewest-clues run (`zero_ihs.py` header), so an MILP
+or MaxSAT master is not this hunt's bottleneck.
 
 ## Order of next steps
 
