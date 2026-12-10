@@ -14,9 +14,11 @@ in the form `network.py` writes them:
 - `counts(R,C,K)`, `over(R,C,R2,C2)`: a number cell counts kind K over the
   grid cells of its row or column.
 - `circle(R,C)`; `exactly(N,K)` with its `exactly_cell(R,C)`.
+- `min_bananas(N)`, `number_circles(N)`: at least N banana regions; at least
+  N valid circles on number cells.
 
-It takes circles, `exactly` and `blank_strip` (#220); `min_bananas`,
-`number_circles` and the Battenberg markings come with #221 and #222.
+It takes circles, `exactly` and `blank_strip` (#220), `min_bananas` and
+`number_circles` (#221); the Battenberg markings come with #222.
 """
 
 import sys
@@ -30,7 +32,9 @@ import hybrid
 import network
 
 PROGRAM = Path(__file__).with_suffix(".lp")
-TAKES = frozenset({"rows", "cols", "circles", "exactly", "blank_strip"})
+TAKES = frozenset(
+    {"rows", "cols", "circles", "exactly", "blank_strip", "min_bananas", "number_circles"}
+)
 # How often clingo picks a variable at random, out of 1, besides its random
 # sign: enough that two seeds give two grids of a small board.
 RAND_FREQ = 0.05
@@ -62,6 +66,10 @@ def facts(conditions):
     if exactly is not None:
         lines.append(f"exactly({exactly.count},{exactly.kind}).")
         lines += [f"exactly_cell({r},{c})." for r, c in exactly.cells(rows, cols)]
+    if conditions.min_bananas:
+        lines.append(f"min_bananas({conditions.min_bananas}).")
+    if conditions.number_circles:
+        lines.append(f"number_circles({conditions.number_circles}).")
     return "\n".join(lines)
 
 

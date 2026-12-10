@@ -63,10 +63,29 @@ down(T,T,C) :- not_odd(T,C).
 down(T,B+1,C) :- down(T,B,C), not_odd(B+1,C).
 :- full(T,L,B,R), across(T-1,L,R), across(B+1,L,R), down(T,B,L-1), down(T,B,R+1).
 
-% Circles: a circled cell's value is the number of cells of its region.
+% Regions (`hybrid.regions`): `region(R,C,R2,C2)` is a cell of the region of
+% (R,C), reached through neighbours that share its parity. It is grounded from
+% the cells a condition asks about only: each circled cell, each odd cell under
+% `min_bananas`, each number cell under `number_circles`.
 region(R,C,R,C) :- circle(R,C).
+region(R,C,R,C) :- odd(R,C), min_bananas(_).
+region(R,C,R,C) :- counts(R,C,_), number_circles(_).
 region(R,C,R3,C3) :- region(R,C,R2,C2), neighbour(R2,C2,R3,C3), parity(R2,C2,P), parity(R3,C3,P).
+
+% Circles: a circled cell's value is the number of cells of its region.
 :- circle(R,C), value(R,C,V), V != #count { R2,C2 : region(R,C,R2,C2) }.
+
+% At least N banana regions (`hybrid.bananas`): a banana region is counted
+% once, at its first cell in reading order.
+later_banana(R,C) :- min_bananas(_), region(R,C,R2,C2), (R2,C2) < (R,C).
+banana(R,C) :- odd(R,C), min_bananas(_), not later_banana(R,C).
+:- min_bananas(N), #count { R,C : banana(R,C) } < N.
+
+% At least N valid circles on number cells (`hybrid.number_cell_circles`): a
+% number cell whose value is the number of cells of its region.
+number_circle(R,C) :- counts(R,C,_), number_circles(_), value(R,C,V),
+    V = #count { R2,C2 : region(R,C,R2,C2) }.
+:- number_circles(N), #count { R,C : number_circle(R,C) } < N.
 
 % The kind-count condition: exactly N cells of kind K among `exactly_cell`.
 :- exactly(N,K), N != #count { R,C : exactly_cell(R,C), kind(R,C,K) }.

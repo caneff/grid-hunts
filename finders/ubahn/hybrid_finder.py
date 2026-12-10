@@ -50,7 +50,7 @@ Conditions are flags:
                                network broken apart before the grid is
                                full) or clingo (`hybrid_clingo.py`, an ASP
                                program with connectivity as reachability;
-                               circles, --exactly and --blank-strip only).
+                               no Battenberg markings yet).
                                pysat-lazy unless given.
     --timeout SECONDS          the limit on one solve, 60 unless given.
                                `classify` makes up to two solves: on cpsat

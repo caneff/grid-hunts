@@ -40,6 +40,8 @@ ANSWERS = (
     (("--circles", "c1:turn r2c4"), "unique"),
     (("--circles", "r2c2 r2c4"), "infeasible"),
     (("--blank-strip",), "not_unique"),
+    (("--min-bananas", "3"), "infeasible"),
+    (("--number-circles", "3"), "infeasible"),
 )
 
 
