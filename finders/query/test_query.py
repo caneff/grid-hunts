@@ -539,6 +539,28 @@ def test_drop_one_names_the_droppable_clues():
         assert corner(image, 0, 2) == WHITE, "a cell with no clue is coloured"
 
 
+def test_drop_one_reports_a_not_unique_board_once():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out"
+        r = cli(board(tmp, width=3, clues=[[0, 1]]), out, "drop-one")
+        assert r.returncode == 0, r.stderr
+        (end,) = answers(out)
+        assert (end["status"], end["label"]) == ("not_unique", "complete"), end
+        assert (end["droppable"], end["capped"]) == ([], []), end
+        first, second = end["solutions"]
+        assert first != second and first["c0"] == second["c0"] == 1, end
+
+
+def test_drop_one_reports_a_board_with_no_solution_once():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out"
+        r = cli(board(tmp, width=3, clues=[[0, 1], [1, 1]]), out, "drop-one")
+        assert r.returncode == 0, r.stderr
+        (end,) = answers(out)
+        assert (end["status"], end["label"]) == ("infeasible", "complete"), end
+        assert (end["droppable"], end["capped"]) == ([], []), end
+
+
 def test_drop_one_time_limit_is_capped():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out"
@@ -555,10 +577,26 @@ def test_drop_one_time_limit_is_capped():
         assert corner(image, 0, 0) == WHITE, "a capped clue is drawn droppable"
 
 
+def test_drop_one_caps_only_the_clue_whose_solve_timed_out():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out"
+        b = board(tmp, width=3, clues=[[0, 1], [1, 2], [0, 1]], hard_without=[1, 2])
+        r = cli(b, out, "drop-one", extra=["--time-limit", "1"])
+        assert r.returncode == 0, r.stderr
+        *per_clue, end = answers(out)
+        assert [(a["status"], a["label"]) for a in per_clue] == [
+            ("droppable", "complete"),
+            ("timeout", "capped"),
+            ("droppable", "complete"),
+        ], per_clue
+        assert (end["status"], end["label"]) == ("timeout", "capped"), end
+        assert (end["droppable"], end["capped"]) == ([0, 2], [1]), end
+
+
 def test_drop_one_writes_each_clue_as_found():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out"
-        b = board(tmp, width=3, clues=[[0, 1], [1, 2]], hold_after_builds=1)
+        b = board(tmp, width=3, clues=[[0, 1], [1, 2]], hold_after_builds=2)
         proc = start(b, out, "drop-one")
         wait_for_lines(out, 1)
         assert proc.poll() is None, "the run ended before the kill"
