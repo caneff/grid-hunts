@@ -320,7 +320,9 @@ with tempfile.TemporaryDirectory() as d:
         f"({r.stdout.splitlines()[-1:]})",
         r.returncode == 0
         and r.stdout.splitlines()[-1:]
-        == ["no grid found: at least 0 reached the time limit on pysat-lazy"],
+        == [
+            f"no grid found: at least 0 reached the time limit on {hybrid_engines.DEFAULT_ENGINE}"
+        ],
     )
     out = Path(d) / "climb from 3"
     r = run_cli(FINDER, "climb", *BOARD, "--from", MOST + 1, "--out", out)
@@ -329,7 +331,9 @@ with tempfile.TemporaryDirectory() as d:
         f"({r.stdout.splitlines()[-1:]})",
         r.returncode == 0
         and r.stdout.splitlines()[-1:]
-        == [f"no grid found: at least {MOST + 1} has no grid on pysat-lazy"],
+        == [
+            f"no grid found: at least {MOST + 1} has no grid on {hybrid_engines.DEFAULT_ENGINE}"
+        ],
     )
 
 with tempfile.TemporaryDirectory() as d:

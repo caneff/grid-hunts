@@ -89,12 +89,12 @@ with tempfile.TemporaryDirectory() as d:
     report = r.stdout
     check(
         f"fewest-markings, {CIRCLE} circled, no --engine: the brute force's "
-        f"minimum, proven on pysat-lazy, and its one set with its directory "
+        f"minimum, proven on {hybrid_engines.DEFAULT_ENGINE}, and its one set with its directory "
         f"({report.splitlines()[-2:]}, stderr: {r.stderr[-300:]})",
         r.returncode == 0
         and report.splitlines()[-2:]
         == [
-            f"minimum {minimum}: proven on pysat-lazy, 1 unique set of "
+            f"minimum {minimum}: proven on {hybrid_engines.DEFAULT_ENGINE}, 1 unique set of "
             f"{minimum} markings",
             f"unique: {' '.join(names)}: {example} (seed 0)",
         ],

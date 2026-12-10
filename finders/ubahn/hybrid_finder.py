@@ -102,7 +102,7 @@ stays ended: one a time limit stopped is taken up again in a new DIR, with
     at least 0: found, 3 valid circles on number cells, 0.1 s
     at least 4: found, 4 valid circles on number cells, 0.2 s
     at least 5: infeasible, no grid, 1.5 s
-    maximum 4: proven on pysat-lazy, at least 5 has no grid
+    maximum 4: proven on clingo, at least 5 has no grid
     best grid: DIR/at-least-4 (seed 0)
 
 `fewest-markings` finds the fewest Battenberg markings that leave exactly
@@ -141,7 +141,7 @@ refused: it has no model of a marking.
     size 1: 0 unique, 0 not_unique, 33 infeasible, 0 timeout
     size 2: 0 unique, 0 not_unique, 528 infeasible, 0 timeout
     size 3: 2 unique, 0 not_unique, 5454 infeasible, 0 timeout
-    minimum 3: proven on pysat-lazy, 2 unique sets of 3 markings
+    minimum 3: proven on clingo, 2 unique sets of 3 markings
     unique: c1:turn c2:turn r3c1, mirror r1:turn r1c3 r2:turn: DIR/c1-turn+c2-turn+r3c1 (seed 0)
     unique: r1:turn r1c3 r2:turn, mirror c1:turn c2:turn r3c1: DIR/r1-turn+r1c3+r2-turn (seed 0)
 

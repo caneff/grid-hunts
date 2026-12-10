@@ -467,7 +467,7 @@ with tempfile.TemporaryDirectory() as d:
             if line["windows"]
         )
         and lines[-1]
-        == f"no unique set found up to 1 on pysat-lazy: not proven, "
+        == f"no unique set found up to 1 on {hybrid_engines.DEFAULT_ENGINE}: not proven, "
         f"{1 + WINDOWS} sets reached the time limit"
         and not subdirectories(out),
     )
@@ -484,7 +484,7 @@ with tempfile.TemporaryDirectory() as d:
         and r.stdout.splitlines()
         == [
             *(size_line(k, counts(HELD, k)) for k in range(MINIMUM)),
-            f"no unique set up to {MINIMUM - 1} on pysat-lazy",
+            f"no unique set up to {MINIMUM - 1} on {hybrid_engines.DEFAULT_ENGINE}",
         ]
         and not subdirectories(out),
     )
@@ -580,7 +580,7 @@ with tempfile.TemporaryDirectory() as d:
         and lines[:2]
         == [
             size_line(0, counts(held, 0)),
-            "minimum 0: proven on pysat-lazy, 1 unique set of 0 markings",
+            f"minimum 0: proven on {hybrid_engines.DEFAULT_ENGINE}, 1 unique set of 0 markings",
         ]
         and lines[2:] == [f"unique: no markings: {out / 'no-markings'} (seed 0)"],
     )
