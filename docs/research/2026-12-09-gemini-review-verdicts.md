@@ -199,6 +199,11 @@ That would remove up to about 40% of the run. The master is 29% here, not the
 93% measured on the 6x6 fewest-clues run (`zero_ihs.py` header), so an MILP
 or MaxSAT master is not this hunt's bottleneck.
 
+Done on 2026-12-10 (`hunt/ubahn-zero-givens` b21bed6): the rt4 run to 14
+clues went from 157 s to 128 s at load 0.7, about 18% faster, with the same
+4,741 finds up to the 8 board symmetries. It saved less than the profile's
+40% because cProfile inflates the many small calls in `answer_ok`.
+
 ## Order of next steps
 
 1. File 3a as a ticket: measured 2.2x, about 10 lines, with a halver_between
