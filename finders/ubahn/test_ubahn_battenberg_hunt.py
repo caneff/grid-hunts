@@ -1,5 +1,5 @@
 """The hybrid finder's CLI under Battenberg markings (spec #20, #22),
-black-box, on each PySAT engine.
+black-box, on each engine that takes markings.
 
 `--battenberg "CELLS"` names the windows that carry a marking, each by its
 top-left cell, and `--battenberg-only` turns the negative constraint on. On
@@ -111,7 +111,7 @@ TABLE = (
     (["--battenberg", "c1:turn", "--battenberg-only"], "infeasible", "no grid"),
 )
 
-for engine in hybrid_engines.PYSAT_ENGINES:
+for engine in hybrid_engines.MARKING_ENGINES:
     with tempfile.TemporaryDirectory() as d:
         examples, nets, _, config = hunt(
             d, engine, "c1:turn", "--battenberg", "c1:turn"
@@ -332,7 +332,8 @@ with tempfile.TemporaryDirectory() as d:
         r = run_cli(
             FINDER, *board, *flags, "--out", str(out), "--seeds=0:1", "--workers", "1"
         )
-        reason = f"hybrid_finder: {named} is on the PySAT engines only"
+        field = named.removeprefix("--").replace("-", "_")
+        reason = f"hybrid_finder: {named}: --engine cpsat does not take {field}"
         check(
             f"hunt --engine cpsat {' '.join(flags)} is refused, exit 2, naming "
             f"the flag ({r.stderr.strip()[-160:]!r})",

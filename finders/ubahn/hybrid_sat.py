@@ -415,6 +415,8 @@ class Engine(NamedTuple):
     says how it keeps the network in one part."""
 
     connectivity: str
+    # Every `hybrid.Conditions` field: `rules` has the clauses of each.
+    TAKES = frozenset(hybrid.Conditions._fields)
 
     def grid_listing(self, conditions, rng, *, time_limit):
         """The `Listing` behind `grid`: the one grid, with the solve's cut

@@ -408,7 +408,12 @@ def test_timing():
 if __name__ == "__main__":
     test_reader()
     test_brute()
-    for name, engine in hybrid_engines.ENGINES.items():
+    # The engines that take the condition.
+    banana_engines = {
+        name: hybrid_engines.ENGINES[name]
+        for name in hybrid_engines.taking("min_bananas")
+    }
+    for name, engine in banana_engines.items():
         test_engine(name, engine)
         test_blank_strip(name, engine)
     test_larger_board("no kind count", None, 31)
@@ -419,7 +424,7 @@ if __name__ == "__main__":
         "six, so at least 3 leaves exactly one",
         [len(kept[n]) for n in sorted(kept)] == [8, 8, 1, 1, 1, 1, 0],
     )
-    for name, engine in hybrid_engines.ENGINES.items():
+    for name, engine in banana_engines.items():
         (only,) = kept[3]
         check(
             f"{name}, 5x5, 2 branches in r1 with at least 3: the one grid",
@@ -432,6 +437,6 @@ if __name__ == "__main__":
     test_timing()
     test_flag()
     with tempfile.TemporaryDirectory() as d:
-        for name in hybrid_engines.ENGINES:
+        for name in banana_engines:
             test_cli(name, d)
     finish()

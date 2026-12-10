@@ -1,5 +1,6 @@
 """Spec #781 end to end, through the commands Chris runs: the enumeration,
-a hunt on the default engine with each kind of condition, `verify`,
+a hunt on the default engine with each kind of condition and one on
+clingo, `verify`,
 `render`, `classify` on every engine, the timing script's run and report,
 and the plain finder beside them.
 
@@ -39,6 +40,8 @@ ANSWERS = (
     (("--circles", "c1:turn r2c4"), "unique"),
     (("--circles", "r2c2 r2c4"), "infeasible"),
     (("--blank-strip",), "not_unique"),
+    (("--min-bananas", "3"), "infeasible"),
+    (("--number-circles", "3"), "infeasible"),
 )
 
 
@@ -104,6 +107,21 @@ with tempfile.TemporaryDirectory() as d:
         and verified("hybrid_finder.py", both, found),
     )
 
+    asp = Path(d) / "clingo"
+    r = run_cli(HERE / "hybrid_finder.py", *BOARD, "--circles", "c1:turn c4:turn",
+        "--exactly", "2:cross:r2", "--engine", "clingo",
+        "--out", str(asp), "--seeds=0:20", "--workers", "1",
+    )  # fmt: skip
+    found_asp = read_jsonl(asp / "examples.jsonl") if r.returncode == 0 else []
+    check(
+        f"hunt on clingo, the same conditions: the same two grids, verified "
+        f"({r.stderr[-300:]})",
+        sorted((ex["h"], ex["v"]) for ex in found_asp)
+        == sorted((ex["h"], ex["v"]) for ex in found)
+        and all(ex["engine"] == "clingo" for ex in found_asp)
+        and verified("hybrid_finder.py", asp, found_asp),
+    )
+
     r = run_cli(HERE / "hybrid_finder.py", "render", str(out))
     pictures = sorted(p.name for p in (out / "renders").glob("*.png"))
     check(
@@ -137,6 +155,13 @@ with tempfile.TemporaryDirectory() as d:
         check(
             f"classify on {engine} with no time: timeout, never an answer",
             r.returncode == 0 and r.stdout.startswith("timeout:"),
+        )
+        r = run_cli(HERE / "hybrid_finder.py", "classify", *BOARD,
+            "--engine", engine, "--workers", "0",
+        )  # fmt: skip
+        check(
+            f"classify on {engine} with --workers 0 is refused, exit 2, naming it",
+            r.returncode == 2 and "--workers is 1 or more" in r.stderr,
         )
 
     progress = []

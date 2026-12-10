@@ -4,7 +4,8 @@ Choco-Banana laid over the grid cells and the number cells (spec #781).
 Conditions in, valid hybrid grids out, one per seed, repeats removed. The
 model is built from the conditions and solved once per seed, steered by the
 seed (on cpsat its own random order and direction over the edges, on the
-PySAT engines its own random first guess for each edge); nothing is sampled
+PySAT engines its own random first guess for each edge, on clingo its seed
+with a random sign for each choice); nothing is sampled
 first and thrown away. The solver is given no outside number. `verify` re-reads every grid
 with `hybrid.py`, which states the rules with no solver.
 
@@ -37,9 +38,10 @@ Conditions are flags:
                                that is not wholly on the board is refused.
     --battenberg-only          the negative constraint: every window with no
                                marking is not a checkerboard window, the
-                               windows in the number strips included. Both
-                               flags are on the PySAT engines only; `--engine
-                               cpsat` refuses them by name.
+                               windows in the number strips included. An
+                               engine that does not take one of the two
+                               conditions refuses it by name: cpsat takes
+                               neither.
     --engine pysat-lazy        the solver the rules are written on: cpsat
                                (`hybrid_model.py`, connectivity as a flow),
                                pysat-lazy (`hybrid_sat.py`, a grid whose
@@ -47,11 +49,13 @@ Conditions are flags:
                                solve goes on) or pysat-propagator (the same
                                clauses, with a propagator that refuses a
                                network broken apart before the grid is
-                               full). pysat-lazy unless given.
+                               full) or clingo (`hybrid_clingo.py`, an ASP
+                               program with connectivity as reachability).
+                               pysat-lazy unless given.
     --timeout SECONDS          the limit on one solve, 60 unless given.
                                `classify` makes up to two solves: on cpsat
                                each has the whole limit, on the PySAT
-                               engines one limit covers both.
+                               engines and clingo one limit covers both.
 
     uv run finders/ubahn/hybrid_finder.py --out DIR --seeds 0:50 --workers 1 \\
         --rows 7 --cols 7 \\
@@ -65,7 +69,8 @@ first grid found drawn under the answer:
     uv run finders/ubahn/hybrid_finder.py classify --rows 4 --cols 4 \\
         --circles "c1:turn r2c4" [--workers 1]
 
-`--workers` is cpsat's: the PySAT engines run on one thread whatever it says.
+`--workers` is cpsat's and clingo's thread count: the PySAT engines run on
+one thread whatever it says.
 
     infeasible: no grid
     unique: exactly one grid
@@ -212,7 +217,14 @@ import hunt_files
 import hybrid
 import network
 from driver import run
-from hybrid_engines import DEFAULT_ENGINE, ENGINES, SAID, HybridFinder, LinkShown
+from hybrid_engines import (
+    DEFAULT_ENGINE,
+    ENGINES,
+    MARKING_ENGINES,
+    SAID,
+    HybridFinder,
+    LinkShown,
+)
 from hybrid_searches import climb, fewest_markings
 from ubahn_finder import DEFAULT_SIDE, DEFAULT_TIMEOUT
 
@@ -314,20 +326,14 @@ def _parser():
 def _conditions(own):
     """The conditions the flags name, for a subcommand that solves. Raises
     Usage, naming the flag, on any `parse_conditions` refuses and on a
-    Battenberg flag with `--engine cpsat`."""
+    condition `--engine` does not take."""
     try:
         conditions = parse_conditions(own)
-        # A new hybrid condition is written on the PySAT engines only
-        # (Chris's ruling of 2026-10-12): cpsat has no model of these.
-        for flag, given in (
-            ("--battenberg", conditions.battenberg),
-            ("--battenberg-only", conditions.battenberg_only),
-        ):
-            if given and own.engine == "cpsat":
-                raise ValueError(
-                    f"{flag} is on the PySAT engines only: --engine cpsat has "
-                    f"no model of it"
-                )
+        for field in conditions.not_taken(ENGINES[own.engine].TAKES):
+            raise ValueError(
+                f"--{field.replace('_', '-')}: --engine {own.engine} does "
+                f"not take {field}"
+            )
     except ValueError as e:
         raise Usage(e) from e
     return conditions
@@ -412,6 +418,8 @@ def _classify(own, rest):
     mine = argparse.ArgumentParser(prog="hybrid_finder classify")
     mine.add_argument("--workers", type=int, default=1)
     workers = mine.parse_args(rest[1:]).workers
+    if workers < 1:
+        raise Usage(f"--workers is 1 or more, got {workers}")
     print("\n".join(classify(conditions, own.engine, own.timeout, workers)))
     return 0
 
@@ -439,10 +447,10 @@ def _fewest_markings(own, rest):
     mine.add_argument("--max-size", type=int, default=3, metavar="K")
     mine.add_argument("--workers", type=int, default=1, metavar="N")
     args = mine.parse_args(rest[1:])
-    if own.engine == "cpsat":
+    if own.engine not in MARKING_ENGINES:
         raise ValueError(
-            "--engine cpsat has no model of a Battenberg marking: "
-            "fewest-markings is on the PySAT engines only"
+            f"--engine {own.engine} does not take battenberg and "
+            f"battenberg_only, which fewest-markings needs"
         )
     if conditions.battenberg:
         raise ValueError(

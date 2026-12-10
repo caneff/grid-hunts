@@ -137,7 +137,8 @@ with tempfile.TemporaryDirectory() as d:
         and all(v["ok"] for v in old_verdicts),
     )
 
-    for engine in hybrid_engines.ENGINES:
+    # The engines that take the condition the climb raises.
+    for engine in hybrid_engines.taking("number_circles"):
         out = Path(d) / f"climb {engine}"
         r = run_cli(FINDER, "climb", *BOARD, "--engine", engine, "--out", out)
         lines = r.stdout.splitlines()

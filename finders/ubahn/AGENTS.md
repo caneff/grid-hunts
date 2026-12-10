@@ -45,14 +45,23 @@ conditions and answers `infeasible`, `unique`, `not_unique` or `timeout`;
 `pysat-lazy`, the default by Chris's ruling of 2026-10-11, and
 `pysat-propagator` (`hybrid_sat.py`, #784 and #785: the
 rules as clauses over `sat_model.py`'s, with connectivity kept by cuts on
-full grids or by a propagator during the search).
+full grids or by a propagator during the search), and `clingo`
+(`hybrid_clingo.py` and its ASP program `hybrid_clingo.lp`, #220, spec #218:
+connectivity as native reachability from the first track cell, a seed given
+to clingo with a random sign heuristic; it takes circles, `--exactly`,
+`--blank-strip`, `--min-bananas` and `--number-circles` (#221), and
+`--battenberg` and `--battenberg-only` (#222)).
 `hybrid_sat.listing` returns up to a cap of grids with its cut and conflict
 counts.
+Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and
+the finder refuses a flag whose field the chosen `--engine` does not take.
 **A new hybrid condition is written on the PySAT engines only** (Chris's
 ruling of 2026-10-12): its clauses in `hybrid_sat.py`, which both PySAT
 engines share, its reading in `hybrid.py` and its 4x4 answers from
-`brute.py`. `--engine cpsat` refuses the new flag by name and is given no
-model of it. The conditions already on all three engines stay there.
+`brute.py`. cpsat's and clingo's `TAKES` list their fields by name, so
+`--engine cpsat` and `--engine clingo` refuse the new flag and are given no
+model of it. The conditions already on cpsat stay there; clingo takes every
+condition today (spec #218).
 `--battenberg "c1:turn r3c1"` is the first such condition (spec #20, #22):
 each named window, a 2x2 of board cells named by its top-left cell, is a
 checkerboard window in every grid returned, and `--battenberg-only` is the
@@ -64,7 +73,7 @@ the cell. A record carries `battenberg`, `battenberg_only` and
 answers and the 5x5 check against the rule reader: the decision log,
 § Hybrid: Battenberg markings.
 `--number-circles K` is the condition "at least K valid circles on number
-cells" (#794), on all three engines; a grid cell that is a valid circle
+cells" (#794), on every engine; a grid cell that is a valid circle
 counts for nothing. `hybrid_finder.py climb --out DIR` is its hunt: it
 raises K until no grid reaches it, each step a hunt directory
 `DIR/at-least-K` and a line of `DIR/climb.jsonl`, and calls the maximum
@@ -73,7 +82,7 @@ reached. The 7x7 run of record: the decision log, § Hybrid: the most valid
 circles on number cells.
 `hybrid_finder.py fewest-markings --out DIR` finds the fewest Battenberg
 markings that leave exactly one grid with the negative constraint on
-(spec #29, #30), on the PySAT engines only. It classifies no markings, then
+(spec #29, #30), on the engines that take markings. It classifies no markings, then
 every set of 1 window, then every set of 2, the other conditions as fixed
 background, and stops at the first size with a `unique` set, up to
 `--max-size K` (3 unless given); `--workers N` splits one size's sets over
@@ -98,7 +107,8 @@ that is a Battenberg marking of the hunt (#23); `--seed N --png FILE` draws one 
 `--blank-strip` the fifth strip.
 `time_engines.py run --engine E --progress FILE` times one engine on
 Chris's six cases and `time_engines.py report FILE...` prints the table and
-the reading against the 2-times bar (#786; by hand, outside both gates). The
+the reading against the 2-times bar (#786; by hand, outside both gates),
+read against `cpsat` unless `--against ENGINE` names another (#223). The
 run of record and its progress files:
 `docs/research/2026-10-10-u-bahn-optimization-queue.md`, § The three hybrid
 engines, timed.

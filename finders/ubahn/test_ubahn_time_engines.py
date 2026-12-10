@@ -405,10 +405,10 @@ with tempfile.TemporaryDirectory() as tmp:
             f"run: {' '.join(bad)} is refused, exit 2, naming {named!r}",
             code == 2 and named in err,
         )
-    code, _, err = cli("run", "--engine", "clingo", "--progress", str(lazy))
+    code, _, err = cli("run", "--engine", "no-such-engine", "--progress", str(lazy))
     check(
         "run: an unknown engine is refused, exit 2, naming it",
-        code == 2 and "clingo" in err,
+        code == 2 and "no-such-engine" in err,
     )
     check("the refusals solved nothing", solve_lines(lazy) == 3)
 
@@ -499,6 +499,59 @@ with tempfile.TemporaryDirectory() as tmp:
     check(
         "report: a line of an unknown kind is refused, never read as a cap",
         code == 2 and "| 8x8 |" not in text,
+    )
+
+# `--against` reads the bar against another engine (#223).
+against = time_engines.report(TALLY, "pysat-lazy")
+for name, row in {
+    "the header names the engine read against": "| Case | Engine "
+    "| `pysat-lazy` median ms | Engine median ms "
+    "| Times faster than `pysat-lazy` |",
+    "62.5 over 250 is a quarter": "| 8x8 | cpsat | 62.5 | 250.0 | 0.25 (capped) |",
+    "250 over 312.5 is 0.8": "| 10x10 | pysat-propagator | 250.0 | 312.5 | 0.80 |",
+    "the verdict names it": "- `cpsat` is at least 2 times faster than "
+    "`pysat-lazy` at 8x8 and 10x10: no (capped)",
+}.items():
+    check(f"against pysat-lazy: {name}", row in against)
+check(
+    "against pysat-lazy: it has no row or verdict of its own",
+    "| 8x8 | pysat-lazy | 62.5 |" not in against
+    and "- `pysat-lazy` is at least" not in against,
+)
+
+with tempfile.TemporaryDirectory() as tmp:
+    paths = []
+    for engine, seconds in (("clingo", 0.25), ("pysat-lazy", 0.5)):
+        ran = time_engines.run(engine, OPEN, range(2), timeout=60.0)
+        lines = [
+            {
+                "asked": {
+                    "engine": engine,
+                    "case": ran.case,
+                    "call": ran.call,
+                    "asked": ran.asked,
+                    "timeout": ran.timeout,
+                }
+            },
+            *({"solve": s._replace(seconds=seconds)._asdict()} for s in ran.solves),
+        ]
+        path = Path(tmp) / f"{engine}.jsonl"
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        paths.append(str(path))
+    code, text, _ = cli("report", "--against", "pysat-lazy", *paths)
+    check(
+        "report --against: 500 over 250 on the 4x4 reads 2 times",
+        code == 0 and "| 4x4 | clingo | 500.0 | 250.0 | 2.00 |" in text,
+    )
+    code, text, _ = cli("report", *paths)
+    check(
+        "report: without --against the bar is still read against cpsat",
+        code == 0 and "| Times faster than `cpsat` |" in text,
+    )
+    code, _, err = cli("report", "--against", "no-such-engine", *paths)
+    check(
+        "report --against: an unknown engine is refused, exit 2, naming it",
+        code == 2 and "no-such-engine" in err,
     )
 
 finish()

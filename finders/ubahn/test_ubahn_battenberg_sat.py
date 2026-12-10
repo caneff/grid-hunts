@@ -246,7 +246,7 @@ for name, conditions in (
         refused = str(e)
     check(
         f"the cpsat model refuses {name} by name ({refused!r})",
-        "Battenberg markings are on the PySAT engines only" in refused,
+        "the cpsat engine does not take battenberg" in refused,
     )
 
 finish()

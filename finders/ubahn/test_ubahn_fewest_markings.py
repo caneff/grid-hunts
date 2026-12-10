@@ -1,5 +1,5 @@
 """The hybrid finder's `fewest-markings` (spec #29, #30), black-box on the
-4x4 board, on each PySAT engine.
+4x4 board, on each engine that takes markings.
 
 `fewest-markings` classifies every set of Battenberg markings of one size
 under the negative constraint before any set of the next size, and stops at
@@ -109,7 +109,7 @@ check(
 
 finished = {}
 with tempfile.TemporaryDirectory() as d:
-    for engine in hybrid_engines.PYSAT_ENGINES:
+    for engine in hybrid_engines.MARKING_ENGINES:
         out = Path(d) / engine
         r = run_cli(FINDER, "fewest-markings", *BOARD, "--engine", engine, "--out", out)
         finished[engine] = r
@@ -237,7 +237,7 @@ with tempfile.TemporaryDirectory() as d:
                 and (example / "links" / "0.txt").is_file(),
             )
 
-    engine = hybrid_engines.PYSAT_ENGINES[0]
+    engine = hybrid_engines.MARKING_ENGINES[0]
     done = Path(d) / engine
     whole = (done / "sets.jsonl").read_text().splitlines(keepends=True)
     # A set and its mirror are one write, so the cut falls before a solved set.
@@ -395,7 +395,7 @@ with tempfile.TemporaryDirectory() as d:
     for flags, why in (
         (["--rows", 4, "--cols", 4, "--timeout", 5], "another time limit"),
         ([*BOARD, "--circles", "r2c4"], "another condition"),
-        ([*BOARD, "--engine", hybrid_engines.PYSAT_ENGINES[1]], "another engine"),
+        ([*BOARD, "--engine", hybrid_engines.MARKING_ENGINES[1]], "another engine"),
     ):
         r = run_cli(FINDER, "fewest-markings", *flags, "--out", done)
         check(

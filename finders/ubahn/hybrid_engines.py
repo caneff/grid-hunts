@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 import hybrid
+import hybrid_clingo
 import hybrid_model
 import hybrid_render
 import hybrid_sat
@@ -26,17 +27,30 @@ from ubahn_finder import Candidate as PlainCandidate
 
 # Each engine offers `grid(conditions, rng, *, time_limit)`, a
 # `hybrid.Sampled`, and `classify(conditions, *, time_limit, workers)`, a
-# `hybrid.Classified`.
+# `hybrid.Classified`, and declares in `TAKES` the `hybrid.Conditions` fields
+# it takes.
 ENGINES = {
     "cpsat": hybrid_model,
     "pysat-lazy": hybrid_sat.Engine(hybrid_sat.LAZY),
     "pysat-propagator": hybrid_sat.Engine(hybrid_sat.PROPAGATOR),
+    "clingo": hybrid_clingo.Engine(),
 }
-# The engines that take Battenberg markings: every one but cpsat.
+
+
+def taking(*fields):
+    """The names of the engines whose `TAKES` holds every one of `fields`."""
+    return tuple(
+        name for name, engine in ENGINES.items() if set(fields) <= engine.TAKES
+    )
+
+
+# The engines that take Battenberg markings and the negative constraint.
+MARKING_ENGINES = taking("battenberg", "battenberg_only")
+# The engines on `hybrid_sat`'s clauses.
 PYSAT_ENGINES = tuple(
     name for name, engine in ENGINES.items() if isinstance(engine, hybrid_sat.Engine)
 )
-# The same engines by the connectivity they were built with, for a test that
+# Those engines by the connectivity they were built with, for a test that
 # lists grids through `hybrid_sat.listing`.
 PYSAT_CONNECTIVITIES = tuple(ENGINES[name].connectivity for name in PYSAT_ENGINES)
 # Chris ruled PySAT with lazy cuts the default on 2026-10-11, on the timing
