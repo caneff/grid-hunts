@@ -26,17 +26,24 @@ from ubahn_finder import Candidate as PlainCandidate
 
 # Each engine offers `grid(conditions, rng, *, time_limit)`, a
 # `hybrid.Sampled`, and `classify(conditions, *, time_limit, workers)`, a
-# `hybrid.Classified`.
+# `hybrid.Classified`, and declares in `TAKES` the `hybrid.Conditions` fields
+# it takes.
 ENGINES = {
     "cpsat": hybrid_model,
     "pysat-lazy": hybrid_sat.Engine(hybrid_sat.LAZY),
     "pysat-propagator": hybrid_sat.Engine(hybrid_sat.PROPAGATOR),
 }
-# The engines that take Battenberg markings: every one but cpsat.
+# The engines that take Battenberg markings and the negative constraint.
+MARKING_ENGINES = tuple(
+    name
+    for name, engine in ENGINES.items()
+    if {"battenberg", "battenberg_only"} <= engine.TAKES
+)
+# The engines on `hybrid_sat`'s clauses.
 PYSAT_ENGINES = tuple(
     name for name, engine in ENGINES.items() if isinstance(engine, hybrid_sat.Engine)
 )
-# The same engines by the connectivity they were built with, for a test that
+# Those engines by the connectivity they were built with, for a test that
 # lists grids through `hybrid_sat.listing`.
 PYSAT_CONNECTIVITIES = tuple(ENGINES[name].connectivity for name in PYSAT_ENGINES)
 # Chris ruled PySAT with lazy cuts the default on 2026-10-11, on the timing

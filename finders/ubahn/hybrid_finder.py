@@ -37,9 +37,10 @@ Conditions are flags:
                                that is not wholly on the board is refused.
     --battenberg-only          the negative constraint: every window with no
                                marking is not a checkerboard window, the
-                               windows in the number strips included. Both
-                               flags are on the PySAT engines only; `--engine
-                               cpsat` refuses them by name.
+                               windows in the number strips included. An
+                               engine that does not take one of the two
+                               conditions refuses it by name: cpsat takes
+                               neither.
     --engine pysat-lazy        the solver the rules are written on: cpsat
                                (`hybrid_model.py`, connectivity as a flow),
                                pysat-lazy (`hybrid_sat.py`, a grid whose
@@ -212,7 +213,14 @@ import hunt_files
 import hybrid
 import network
 from driver import run
-from hybrid_engines import DEFAULT_ENGINE, ENGINES, SAID, HybridFinder, LinkShown
+from hybrid_engines import (
+    DEFAULT_ENGINE,
+    ENGINES,
+    MARKING_ENGINES,
+    SAID,
+    HybridFinder,
+    LinkShown,
+)
 from hybrid_searches import climb, fewest_markings
 from ubahn_finder import DEFAULT_SIDE, DEFAULT_TIMEOUT
 
@@ -314,19 +322,14 @@ def _parser():
 def _conditions(own):
     """The conditions the flags name, for a subcommand that solves. Raises
     Usage, naming the flag, on any `parse_conditions` refuses and on a
-    Battenberg flag with `--engine cpsat`."""
+    condition `--engine` does not take."""
     try:
         conditions = parse_conditions(own)
-        # A new hybrid condition is written on the PySAT engines only
-        # (Chris's ruling of 2026-10-12): cpsat has no model of these.
-        for flag, given in (
-            ("--battenberg", conditions.battenberg),
-            ("--battenberg-only", conditions.battenberg_only),
-        ):
-            if given and own.engine == "cpsat":
+        for field in conditions.asked():
+            if field not in ENGINES[own.engine].TAKES:
                 raise ValueError(
-                    f"{flag} is on the PySAT engines only: --engine cpsat has "
-                    f"no model of it"
+                    f"--{field.replace('_', '-')}: --engine {own.engine} does "
+                    f"not take {field}"
                 )
     except ValueError as e:
         raise Usage(e) from e
@@ -439,10 +442,10 @@ def _fewest_markings(own, rest):
     mine.add_argument("--max-size", type=int, default=3, metavar="K")
     mine.add_argument("--workers", type=int, default=1, metavar="N")
     args = mine.parse_args(rest[1:])
-    if own.engine == "cpsat":
+    if own.engine not in MARKING_ENGINES:
         raise ValueError(
-            "--engine cpsat has no model of a Battenberg marking: "
-            "fewest-markings is on the PySAT engines only"
+            f"--engine {own.engine} does not take battenberg and "
+            f"battenberg_only, which fewest-markings needs"
         )
     if conditions.battenberg:
         raise ValueError(
