@@ -1,17 +1,18 @@
-"""Time the hybrid finder's three engines on the same fixed cases (#786,
+"""Time the hybrid finder's engines on the same fixed cases (#786,
 spec #781). Run by hand, one engine at a time; no gate runs it (its test,
 `test_ubahn_time_engines.py`, covers the counting on a 4x4 board).
 
     uv run finders/ubahn/time_engines.py run --engine cpsat \\
         --progress DIR/cpsat.jsonl [--case NAME ...] [--seeds 0:100] \\
         [--timeout 60]
-    uv run finders/ubahn/time_engines.py report DIR/*.jsonl
+    uv run finders/ubahn/time_engines.py report [--against ENGINE] DIR/*.jsonl
 
 `run` solves every seed of every case on one engine, in one process and on
 one core, and appends one JSON line per solve to the progress file as the
 solve ends, so a kill loses nothing; run again with the same file, it skips
 the seeds the file already holds. `report` reads the progress files and
-prints the Markdown tables.
+prints the Markdown tables. It reads the bar against `cpsat`;
+`--against` names another engine to read it against.
 
 The cases are Chris's (spec #781): a grid for a seed with no condition at
 6x6, 7x7, 8x8 and 10x10, and the example condition at 7x7 for a grid and for
@@ -60,7 +61,8 @@ CAP_AFTER = 20
 # Chris's bar (spec #781): a PySAT engine wins only if it is at least this
 # many times faster than CP-SAT at every one of these cases.
 BAR = 2
-# The engine the bar is read against, whatever the finder's default is.
+# The engine the bar is read against unless `report` is given another,
+# whatever the finder's default is.
 BASE_ENGINE = "cpsat"
 BAR_CASES = ("8x8", "10x10")
 
@@ -204,16 +206,16 @@ def _median_ms(ran):
     return statistics.median(solve.seconds for solve in timed) * 1000 if timed else None
 
 
-def _bar(rans):
-    base = {ran.case: ran for ran in rans if ran.engine == BASE_ENGINE}
+def _bar(rans, against):
+    base = {ran.case: ran for ran in rans if ran.engine == against}
     lines = [
-        f"| Case | Engine | `{BASE_ENGINE}` median ms | Engine median ms "
-        f"| Times faster than `{BASE_ENGINE}` |",
+        f"| Case | Engine | `{against}` median ms | Engine median ms "
+        f"| Times faster than `{against}` |",
         "| --- | --- | --- | --- | --- |",
     ]
     ratios, capped = {}, {}
     for ran in rans:
-        if ran.engine == BASE_ENGINE or ran.case not in base:
+        if ran.engine == against or ran.case not in base:
             continue
         ours, theirs = _median_ms(base[ran.case]), _median_ms(ran)
         label = " (capped)" if _short(base[ran.case]) or _short(ran) else ""
@@ -231,7 +233,7 @@ def _bar(rans):
             f"| {f'{ratio:.2f}' if known else 'unknown'}{label} |"
         )
     lines.append("")
-    for engine in dict.fromkeys(r.engine for r in rans if r.engine != BASE_ENGINE):
+    for engine in dict.fromkeys(r.engine for r in rans if r.engine != against):
         read = [ratios.get(engine, {}).get(case) for case in BAR_CASES]
         if any(ratio is not None and ratio < BAR for ratio in read):
             verdict = "no"
@@ -241,7 +243,7 @@ def _bar(rans):
             verdict = "yes"
         lines.append(
             f"- `{engine}` is at least {BAR} times faster than "
-            f"`{BASE_ENGINE}` at {' and '.join(BAR_CASES)}: {verdict}"
+            f"`{against}` at {' and '.join(BAR_CASES)}: {verdict}"
             f"{' (capped)' if capped.get(engine) else ''}"
         )
     return lines
@@ -268,8 +270,9 @@ def _disagreements(rans):
     return lines
 
 
-def report(rans):
-    """The Markdown tables for these runs, then the reading against the bar."""
+def report(rans, against=BASE_ENGINE):
+    """The Markdown tables for these runs, then the reading against the bar,
+    read against the engine `against`."""
     lines = [
         "| Case | Engine | Seeds | Found | Proven impossible | Timed out "
         "| Solves timed | Median ms | Mean ms | 90th ms | Max ms "
@@ -278,7 +281,7 @@ def report(rans):
         *map(_row, rans),
         "",
         *_disagreements(rans),
-        *_bar(rans),
+        *_bar(rans, against),
         "",
     ]
     return "\n".join(lines)
@@ -387,10 +390,11 @@ def main(argv):
     runs.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     reports = commands.add_parser("report")
     reports.add_argument("progress", nargs="+", metavar="FILE")
+    reports.add_argument("--against", choices=ENGINES, default=BASE_ENGINE)
     args = parser.parse_args(argv)
     try:
         if args.command == "report":
-            print(report(read_progress(args.progress)))
+            print(report(read_progress(args.progress), args.against))
             return 0
         args.seeds = seed_range(args.seeds)
         return _run(args)
