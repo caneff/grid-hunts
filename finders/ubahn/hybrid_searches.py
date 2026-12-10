@@ -132,7 +132,9 @@ def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
                 else SAID[status]
             )
             took = (
-                "time not on record" if step["seconds"] is None else f"{step['seconds']} s"
+                "time not on record"
+                if step["seconds"] is None
+                else f"{step['seconds']} s"
             )
             print(f"at least {k}: {status}, {what}, {took}", flush=True)
 
@@ -301,7 +303,9 @@ def fewest_markings(
     with preflight_gate(out):
         conditions = conditions.asking(battenberg_only=True)
         asked = HybridFinder(conditions, engine, timeout, engines).config
-        board = hybrid.board_cells(conditions.rows, conditions.cols, conditions.blank_strip)
+        board = hybrid.board_cells(
+            conditions.rows, conditions.cols, conditions.blank_strip
+        )
         windows = hybrid.windows(board)
         mirrored = condition_symmetry(conditions) != IDENTITY
         path = out / "sets.jsonl"
@@ -361,7 +365,8 @@ def fewest_markings(
                     for word in SAID
                 }
                 print(
-                    f"size {size}: " + ", ".join(f"{counts[word]} {word}" for word in SAID),
+                    f"size {size}: "
+                    + ", ".join(f"{counts[word]} {word}" for word in SAID),
                     flush=True,
                 )
                 timed += [line for line in lines if line["status"] == "timeout"]

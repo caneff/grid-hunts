@@ -55,7 +55,10 @@ with tempfile.TemporaryDirectory() as d:
 
     (out / "preflight.md").write_text("1. Bounds: none apply to a 4x4 toy.\n")
     r = hunt(out)
-    check(f"with a preflight the hunt resumes and completes ({r.stderr})", r.returncode == 0)
+    check(
+        f"with a preflight the hunt resumes and completes ({r.stderr})",
+        r.returncode == 0,
+    )
     check("every seed is done", seeds_done(out) == 300)
 
 with tempfile.TemporaryDirectory() as d:
@@ -82,7 +85,10 @@ with tempfile.TemporaryDirectory() as d:
         time.sleep(0.02)
     (out / "preflight.md").write_text("answered\n")
     _, said = running.communicate()
-    check(f"a preflight written during the run lifts the stop ({said})", running.returncode == 0)
+    check(
+        f"a preflight written during the run lifts the stop ({said})",
+        running.returncode == 0,
+    )
 
 with tempfile.TemporaryDirectory() as d:
     out = Path(d) / "hunt"
@@ -109,7 +115,9 @@ with tempfile.TemporaryDirectory() as d:
     check_refusal("a step names the search's preflight", step("one"), wanted)
     (search / "preflight.md").write_text("answered\n")
     r = step("two")
-    check(f"the search's preflight covers the next step ({r.stderr})", r.returncode == 0)
+    check(
+        f"the search's preflight covers the next step ({r.stderr})", r.returncode == 0
+    )
 
 # A stopped search takes its worker processes with it: a worker left alive
 # would hold this pipe open for its whole sleep.

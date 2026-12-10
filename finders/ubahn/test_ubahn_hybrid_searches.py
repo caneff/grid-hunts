@@ -100,7 +100,10 @@ def main():
 
     # A search that was stopped marks its own directory, not a step's (#224):
     # the rerun is refused, before any solve, until the preflight is there.
-    for search, rest in ((hybrid_searches.climb, ()), (hybrid_searches.fewest_markings, (1, 1))):
+    for search, rest in (
+        (hybrid_searches.climb, ()),
+        (hybrid_searches.fewest_markings, (1, 1)),
+    ):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "stopped"
             out.mkdir()
