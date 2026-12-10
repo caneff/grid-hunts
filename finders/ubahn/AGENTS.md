@@ -48,11 +48,13 @@ rules as clauses over `sat_model.py`'s, with connectivity kept by cuts on
 full grids or by a propagator during the search).
 `hybrid_sat.listing` returns up to a cap of grids with its cut and conflict
 counts.
+Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and
+the finder refuses a flag whose field the chosen `--engine` does not take.
 **A new hybrid condition is written on the PySAT engines only** (Chris's
 ruling of 2026-10-12): its clauses in `hybrid_sat.py`, which both PySAT
 engines share, its reading in `hybrid.py` and its 4x4 answers from
-`brute.py`. `--engine cpsat` refuses the new flag by name and is given no
-model of it. The conditions already on all three engines stay there.
+`brute.py`. cpsat's `TAKES` lists its fields by name, so `--engine cpsat`
+refuses the new flag and is given no model of it. The conditions already on all three engines stay there.
 `--battenberg "c1:turn r3c1"` is the first such condition (spec #20, #22):
 each named window, a 2x2 of board cells named by its top-left cell, is a
 checkerboard window in every grid returned, and `--battenberg-only` is the
@@ -73,7 +75,7 @@ reached. The 7x7 run of record: the decision log, § Hybrid: the most valid
 circles on number cells.
 `hybrid_finder.py fewest-markings --out DIR` finds the fewest Battenberg
 markings that leave exactly one grid with the negative constraint on
-(spec #29, #30), on the PySAT engines only. It classifies no markings, then
+(spec #29, #30), on the engines that take markings. It classifies no markings, then
 every set of 1 window, then every set of 2, the other conditions as fixed
 background, and stops at the first size with a `unique` set, up to
 `--max-size K` (3 unless given); `--workers N` splits one size's sets over

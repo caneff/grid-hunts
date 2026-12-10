@@ -77,6 +77,16 @@ class Conditions(NamedTuple):
     battenberg: frozenset = frozenset()
     battenberg_only: bool = False
 
+    def asked(self):
+        """The fields asked for, in field order: each condition set away
+        from its default, the board's size aside. An engine takes these
+        conditions when each is in its `TAKES`."""
+        return tuple(
+            field
+            for field, default in self._field_defaults.items()
+            if getattr(self, field) != default
+        )
+
     def asking(self, number_circles=None, battenberg=None, battenberg_only=None):
         """These conditions with the number of circles on number cells, the
         marked windows (any iterable of them) or the negative constraint

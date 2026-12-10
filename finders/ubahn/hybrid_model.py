@@ -43,6 +43,20 @@ import hybrid
 import model
 from network import KINDS
 
+# The `hybrid.Conditions` fields this engine has a model of, listed by name so
+# that a new field is not taken until it is modelled here.
+TAKES = frozenset(
+    {
+        "rows",
+        "cols",
+        "circles",
+        "exactly",
+        "blank_strip",
+        "min_bananas",
+        "number_circles",
+    }
+)
+
 
 def _add_parity(m, kind, conditions):
     rows, cols = conditions.rows, conditions.cols
@@ -169,12 +183,13 @@ def _add_bananas(m, odd, wanted):
 def build(conditions):
     """The model of every hybrid grid that meets the conditions, as a
     `model.Built`. Raises ValueError on a circle that is off the board, and
-    on Battenberg markings or the negative constraint: this engine has no
-    model of them, and building without them would answer another question."""
-    if conditions.battenberg or conditions.battenberg_only:
+    on a field this engine does not take (`TAKES`): building without it
+    would answer another question."""
+    missing = [field for field in conditions.asked() if field not in TAKES]
+    if missing:
         raise ValueError(
-            "Battenberg markings are on the PySAT engines only: the cpsat "
-            "engine has no model of them"
+            f"the cpsat engine does not take {', '.join(missing)}: it has no "
+            f"model of it"
         )
     rows, cols, circles = conditions.rows, conditions.cols, conditions.circles
     built = model.build(rows, cols, "flow", exactly=conditions.exactly)

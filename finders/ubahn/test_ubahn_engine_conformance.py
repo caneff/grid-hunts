@@ -4,9 +4,9 @@ Every entry of `hybrid_engines.ENGINES` answers the same 4x4 cases through
 both of its calls, a grid for a seed and a classification, and the answers
 are judged by the solver-free rules: `hybrid.failures` for a grid and the
 decision log's word (§ Hybrid, the 4x4 answers) for a classification. A rule
-change that one engine misses fails here and names that engine. The cpsat
-engine has no model of a Battenberg marking, so a case with one is an
-expected refusal for it, not a skipped row. `brute.py` stays out of this: it
+change that one engine misses fails here and names that engine. Each engine
+declares the conditions it takes (`TAKES`); a case that asks for a field an
+engine does not take is an expected refusal for it, not a skipped row. `brute.py` stays out of this: it
 is independent of `network` (`.audit-ignore.md`), and the oracle here is the
 rule reader.
 
@@ -29,14 +29,16 @@ from cli_checks import check, finish
 
 TIME_LIMIT = 10.0
 SEEDS = range(4)
-REFUSAL = "Battenberg markings are on the PySAT engines only"
+REFUSAL = "does not take {}"
 
 
 def cells(*names):
     return frozenset(hybrid.parse_cell(name) for name in names)
 
 
-def cond(circles=(), exactly=None, marks=(), only=False, strip=False):
+def cond(
+    circles=(), exactly=None, marks=(), only=False, strip=False, bananas=0, numbers=0
+):
     return hybrid.Conditions(
         4,
         4,
@@ -45,11 +47,14 @@ def cond(circles=(), exactly=None, marks=(), only=False, strip=False):
         strip,
         battenberg=hybrid.parse_windows(" ".join(marks), 4, 4),
         battenberg_only=only,
+        min_bananas=bananas,
+        number_circles=numbers,
     )
 
 
 # (label, conditions, the decision log's word), § Hybrid and § Hybrid:
-# Battenberg markings, the 4x4 answers.
+# Battenberg markings, the 4x4 answers. The `min_bananas` and `number_circles`
+# rows carry the PySAT engines' word (#219), their grids read by the rules.
 CASES = (
     ("no condition", cond(), "not_unique"),
     ("circles r2c2", cond(("r2c2",)), "not_unique"),
@@ -83,6 +88,16 @@ CASES = (
     ("negative constraint", cond(only=True), "not_unique"),
     ("negative constraint, marking c1:turn", cond(marks=("c1:turn",), only=True), "infeasible"),
     ("markings c1:turn r1:turn", cond(marks=("c1:turn", "r1:turn")), "infeasible"),
+    ("at least 2 bananas", cond(bananas=2), "not_unique"),
+    ("at least 3 bananas", cond(bananas=3), "infeasible"),
+    ("circles r2c4, at least 2 bananas", cond(("r2c4",), bananas=2), "unique"),
+    ("at least 2 number circles", cond(numbers=2), "not_unique"),
+    ("at least 3 number circles", cond(numbers=3), "infeasible"),
+    (
+        "circles c1:turn r2c4, at least 2 number circles",
+        cond(("c1:turn", "r2c4"), numbers=2),
+        "unique",
+    ),
 )  # fmt: skip
 
 
@@ -110,15 +125,14 @@ def conform(name, engine, label, conditions, word):
     def grid(seed):
         return engine.grid(conditions, random.Random(seed), time_limit=TIME_LIMIT)
 
-    if name not in hybrid_engines.PYSAT_ENGINES and (
-        conditions.battenberg or conditions.battenberg_only
-    ):
+    missing = [field for field in conditions.asked() if field not in engine.TAKES]
+    if missing:
+        reason = REFUSAL.format(", ".join(missing))
         for what, call in (("classify", classify), ("grid", lambda: grid(0))):
             text = refused(call)
             check(
-                f"{name}, {label}: {what} is refused, naming the PySAT "
-                f"engines ({text!r})",
-                text is not None and REFUSAL in text,
+                f"{name}, {label}: {what} is refused, naming the field ({text!r})",
+                text is not None and reason in text,
             )
         return
     got = classify()
