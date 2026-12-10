@@ -76,10 +76,7 @@ def main():
         }, climbed
         assert (best["status"], best["label"]) == ("max", "complete"), best
         assert best["value"] == climbed[-1]["value"] == best["solutions"][0]["r1c1"]
-        *per_line, closing = by_question["drop-one"]
-        assert len(per_line) == len(lines), per_line
-        assert {a["label"] for a in per_line} == {"complete"}, per_line
-        assert (closing["status"], closing["label"]) == ("done", "complete")
+        assert shape("drop-one") == [("not_unique", "complete")]
         print("ok: all six questions answered, each line labelled, in order")
 
         for a in found:

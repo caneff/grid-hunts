@@ -72,12 +72,16 @@ never read as feasible, infeasible or unique.
   `infeasible` when the board has no solution. Each line carries `key` and
   `value` (None with no solution); the picture is the witness solution, the
   value in a caption below the board.
-- drop-one: for each clue in turn, the board rebuilt through `build` with
-  that clue left out and asked `unique`: one answer per clue, carrying its
-  index `clue` (from 0), `droppable` when the board stays unique without
-  it, `needed` when it does not (or has no solution), `timeout` (capped)
-  otherwise; the picture is the board, the clue in the second colour when
-  droppable. Then one closing answer carrying `droppable` and `capped`, the
+- drop-one: the whole board is asked `unique` once; then for each clue in
+  turn, the board rebuilt through `build` with that clue left out is asked
+  for a solution that differs from the board's own: one answer per clue,
+  carrying its index `clue` (from 0), `droppable` when there is none (the
+  board stays unique without it), `needed` when there is one, `timeout`
+  (capped) otherwise, or for every clue when the whole board's `unique`
+  timed out; the picture is the board, the clue in the second colour when
+  droppable. A board that is not unique or has no solution judges no clue:
+  one answer, `not_unique` (with the two solutions) or `infeasible`, with
+  `droppable` and `capped` empty. Otherwise one closing answer carrying `droppable` and `capped`, the
   clue indices of each: `done` (complete) when every clue got a verdict,
   `timeout` (capped) when any did not. A capped clue is never droppable.
   Its picture is the board with every droppable clue in the second colour.
@@ -256,15 +260,33 @@ def climb(finder, key, time_limit):
     yield answer(status, best)._replace(summary=True)
 
 
-DROP_VERDICT = {"unique": "droppable", "not_unique": "needed", "infeasible": "needed"}
+DROP_VERDICT = {"found": "needed", "infeasible": "droppable"}
+NO_VERDICTS = {"not_unique": "not unique", "infeasible": "no solution"}
 
 
 def drop_one(finder, time_limit):
+    """The full board is proved unique once; each clue then costs one solve,
+    for a solution of the rest that differs from the board's own."""
+    status, found = unique_on(*finder.build(finder.clues), time_limit)
+    if status in NO_VERDICTS:
+        yield Answer(
+            status,
+            found,
+            fields={"droppable": [], "capped": []},
+            caption=f"{NO_VERDICTS[status]}: no clue judged",
+            summary=True,
+        )
+        return
     droppable, capped = [], []
     for i in range(len(finder.clues)):
-        rest = finder.clues[:i] + finder.clues[i + 1 :]
-        status, _ = unique_on(*finder.build(rest), time_limit)
-        verdict = DROP_VERDICT.get(status, status)
+        if status == "unique":
+            rest = finder.clues[:i] + finder.clues[i + 1 :]
+            model, variables = finder.build(rest)
+            cpsat.forbid(model, variables, found[0])
+            other, _ = solve("drop-one", model, variables, time_limit)
+            verdict = DROP_VERDICT.get(other, other)
+        else:  # the board's own uniqueness timed out: no clue can be judged
+            verdict = status
         if verdict == "droppable":
             droppable.append(i)
         elif verdict != "needed":
