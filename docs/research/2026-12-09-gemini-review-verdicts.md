@@ -160,14 +160,19 @@ with about 10 shared lines. The cheap step is pointing `zero_hunt.py` at
 
 1. File 3a as a ticket: measured 2.2x, about 10 lines, with a halver_between
    test.
-2. Benchmark 1d and 1c together in a scratch copy of `zero_hunt.py`. Rerun
-   rt4 to 15 clues (about 4 minutes) with a reused selector pool or a solver
-   rebuild every N rounds, and with core deletion, against the current code.
-   Compare seconds per cut.
+2. Benchmark 1c, 1d and 1b in a scratch copy of `zero_hunt.py`, rerunning
+   rt4 to 14 clues against the current code and comparing seconds per cut.
+   For 1d the only clean fix is rebuilding `self.check` every N rounds: a
+   selector cannot be reused once `[-sel]` is asserted, and PySAT's
+   `Cadical195` has no `constrain()`. For 1b, `Cadical195.set_phases`
+   toward `at[p][1]` False (Gemini's follow-up). Static lex-leader breaking on
+   the master is a separate, larger change: it must use only the maps that
+   keep the master's conditions.
 3. Add the 1a invariance test with the next shape-solver flag.
 4. 5b, only if a connectivity-heavy hunt reopens: flow against BFS at sizes
    20-26, 3-5 seeds each.
 5. Drop: 2, 3c, 3d, 4, 5a, 6's CEGAR harness.
 
-Separately, the rt4 hunt (job `ubahn-rt4-7x7`) ended on TERM partway through 17
-clues. Its list is complete only up to 16 clues; `--resume` finishes it.
+Separately, the rt4 hunt (job `ubahn-rt4-7x7`) was stopped by a TERM signal
+partway through 17 clues, not by its time limit. Its list is complete only up
+to 16 clues. Chris, 2026-12-09: do not resume it.

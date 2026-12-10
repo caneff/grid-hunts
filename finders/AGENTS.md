@@ -39,7 +39,7 @@ because the checker reads them and nothing under `docs/research/` does
 | Target-grid loop: add a step that holds on the target and fails on a second solution, until unique | `finders/hunt/target_loop.py` |
 | Board questions: feasible, unique, forced, enumerate, max, drop-one (CP-SAT) | `finders/query/` |
 | Separating-line walk over legal line shapes | `finders/halver/halver_shapes.py` (`separating_paths`) |
-| Connectivity as a flow or spanning-tree encoding (CP-SAT) | `finders/counting_shaded/shapes.py`, `connected.py` |
+| Connectivity as a flow or spanning-tree encoding, or BFS depth from the lowest cell (CP-SAT; BFS beat flow in one run per size, `docs/research/2026-12-09-gemini-review-verdicts.md` § 5b) | `finders/counting_shaded/shapes.py`, `connected.py`, `gridenum.py` (`add_connectivity`) |
 | Connectivity as lazy cuts or an IPASIR-UP propagator (PySAT CaDiCaL) | `finders/ubahn/sat_model.py` (`cut_clauses`), `hybrid_sat.py` |
 | Grid and clues solved together in one model | `finders/counting_shaded/joint.py`, `jointharvest.py` |
 | Bounded solution counter plus local search | `finders/counting_shaded/shapes.py` (`climb`), `harvest.py` |
