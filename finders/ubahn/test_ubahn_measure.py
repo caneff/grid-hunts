@@ -43,7 +43,6 @@ check(
 )
 
 finder = UbahnFinder(4, 4, None, 60.0)
-finder.workers = 1
 seen = set()
 for o in outcomes:
     proposed = finder.propose(random.Random(o.seed))

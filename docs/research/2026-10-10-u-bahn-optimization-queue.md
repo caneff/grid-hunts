@@ -322,7 +322,7 @@ without new puzzles. Count all the networks of 8x8 seed 0 and of the three
 **The proof measured here is CP-SAT's, and the plain finder no longer runs
 it:** by Chris's ruling of 2026-12-05 (#205) its proof is
 `sat_model.uniqueness`. The `--connectivity` flag and the one-worker proof
-below are `measure_baseline.py` at `9773868`; the proof times and shares do
+below are `measure_baseline.py` as it stood at `35b2577`; the proof times and shares do
 not describe today's finder.
 Rerun on the PySAT proof (2026-12-10, same 500 seeds per size, one run, box
 load about 4.5): 396 of the 6x6 and 230 of the 8x8 proposals come out unique,
