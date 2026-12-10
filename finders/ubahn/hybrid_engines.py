@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 import hybrid
+import hybrid_clingo
 import hybrid_model
 import hybrid_render
 import hybrid_sat
@@ -32,13 +33,19 @@ ENGINES = {
     "cpsat": hybrid_model,
     "pysat-lazy": hybrid_sat.Engine(hybrid_sat.LAZY),
     "pysat-propagator": hybrid_sat.Engine(hybrid_sat.PROPAGATOR),
+    "clingo": hybrid_clingo,
 }
+
+
+def taking(*fields):
+    """The names of the engines whose `TAKES` holds every one of `fields`."""
+    return tuple(
+        name for name, engine in ENGINES.items() if set(fields) <= engine.TAKES
+    )
+
+
 # The engines that take Battenberg markings and the negative constraint.
-MARKING_ENGINES = tuple(
-    name
-    for name, engine in ENGINES.items()
-    if {"battenberg", "battenberg_only"} <= engine.TAKES
-)
+MARKING_ENGINES = taking("battenberg", "battenberg_only")
 # The engines on `hybrid_sat`'s clauses.
 PYSAT_ENGINES = tuple(
     name for name, engine in ENGINES.items() if isinstance(engine, hybrid_sat.Engine)

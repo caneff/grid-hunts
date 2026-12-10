@@ -48,11 +48,14 @@ Conditions are flags:
                                solve goes on) or pysat-propagator (the same
                                clauses, with a propagator that refuses a
                                network broken apart before the grid is
-                               full). pysat-lazy unless given.
+                               full) or clingo (`hybrid_clingo.py`, an ASP
+                               program with connectivity as reachability;
+                               circles, --exactly and --blank-strip only).
+                               pysat-lazy unless given.
     --timeout SECONDS          the limit on one solve, 60 unless given.
                                `classify` makes up to two solves: on cpsat
                                each has the whole limit, on the PySAT
-                               engines one limit covers both.
+                               engines and clingo one limit covers both.
 
     uv run finders/ubahn/hybrid_finder.py --out DIR --seeds 0:50 --workers 1 \\
         --rows 7 --cols 7 \\
@@ -66,7 +69,8 @@ first grid found drawn under the answer:
     uv run finders/ubahn/hybrid_finder.py classify --rows 4 --cols 4 \\
         --circles "c1:turn r2c4" [--workers 1]
 
-`--workers` is cpsat's: the PySAT engines run on one thread whatever it says.
+`--workers` is cpsat's and clingo's thread count: the PySAT engines run on
+one thread whatever it says.
 
     infeasible: no grid
     unique: exactly one grid

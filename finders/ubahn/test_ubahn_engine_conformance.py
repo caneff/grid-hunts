@@ -29,6 +29,7 @@ from cli_checks import check, finish
 
 TIME_LIMIT = 10.0
 SEEDS = range(4)
+VARIETY = 8
 REFUSAL = "does not take {}"
 
 
@@ -68,6 +69,7 @@ CASES = (
         cond(("c1:turn", "c4:turn"), network.Exactly.parse("2:cross:r2")),
         "not_unique",
     ),
+    ("1 straight in r1", cond(exactly=network.Exactly.parse("1:straight:r1")), "unique"),
     *(
         (f"marking {mark}", cond(marks=(mark,)), "unique")
         for mark in ("c1:turn", "c2:turn", "r3c1", "r1:turn", "r2:turn", "r1c3")
@@ -164,8 +166,52 @@ def conform(name, engine, label, conditions, word):
         )
 
 
+def seeded(name, engine):
+    """One seed gives one grid on every run, and the seeds between them give
+    more than one grid of the no-condition 4x4, which has many."""
+    plain = cond()
+    first, again = (
+        engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT)
+        for seed in (0, 0)
+    )
+    check(
+        f"{name}: seed 0 gives the same grid twice",
+        first.status == "found" and first.network == again.network,
+    )
+    grids = {
+        engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT).network
+        for seed in range(VARIETY)
+    }
+    check(
+        f"{name}: {VARIETY} seeds give more than one grid ({len(grids)})",
+        len(grids) > 1,
+    )
+
+
+# A 14x14 board with six of one grid's valid circles circled: no engine
+# classifies it in a second, and clingo grounds it in a tenth of one, so its
+# limit is reached in the solve itself (2026-12-10, clingo past 60 s).
+HARD = hybrid.Conditions(
+    14,
+    14,
+    cells("c1:branch", "c14:branch", "r3:branch", "r9c11", "r9c13", "r12:straight"),
+)
+
+
+def timed_out(name, engine):
+    """A classification past its time limit says "timeout", never a
+    verdict."""
+    got = engine.classify(HARD, time_limit=1.0, workers=1)
+    check(
+        f"{name}: classify past its time limit says timeout (got {got.status})",
+        got.status == "timeout",
+    )
+
+
 for name, engine in hybrid_engines.ENGINES.items():
     for label, conditions, word in CASES:
         conform(name, engine, label, conditions, word)
+    seeded(name, engine)
+    timed_out(name, engine)
 
 finish()

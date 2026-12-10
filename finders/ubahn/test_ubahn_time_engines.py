@@ -405,10 +405,10 @@ with tempfile.TemporaryDirectory() as tmp:
             f"run: {' '.join(bad)} is refused, exit 2, naming {named!r}",
             code == 2 and named in err,
         )
-    code, _, err = cli("run", "--engine", "clingo", "--progress", str(lazy))
+    code, _, err = cli("run", "--engine", "no-such-engine", "--progress", str(lazy))
     check(
         "run: an unknown engine is refused, exit 2, naming it",
-        code == 2 and "clingo" in err,
+        code == 2 and "no-such-engine" in err,
     )
     check("the refusals solved nothing", solve_lines(lazy) == 3)
 
