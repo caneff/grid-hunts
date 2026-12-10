@@ -105,7 +105,8 @@ that is a Battenberg marking of the hunt (#23); `--seed N --png FILE` draws one 
 `--blank-strip` the fifth strip.
 `time_engines.py run --engine E --progress FILE` times one engine on
 Chris's six cases and `time_engines.py report FILE...` prints the table and
-the reading against the 2-times bar (#786; by hand, outside both gates). The
+the reading against the 2-times bar (#786; by hand, outside both gates),
+read against `cpsat` unless `--against ENGINE` names another (#223). The
 run of record and its progress files:
 `docs/research/2026-10-10-u-bahn-optimization-queue.md`, § The three hybrid
 engines, timed.
