@@ -14,6 +14,11 @@ not the problem; consulting them is. Answer these before the first long run,
 and keep a decision log as that one does — what was decided, what it rested on,
 what it cost.
 
+A `finders/hunt` run reads the answers from `preflight.md` in its `--out`
+directory, a multi-hunt search (the hybrid's `climb` and `fewest-markings`)
+from its own: without that file the driver stops a long run
+(`driver.PREFLIGHT_SECONDS`, #224).
+
 1. **What are the known bounds of the base puzzle, and does your variant still
    obey them?** A theorem costs nothing where it applies, and misleads where it
    does not. The 17-givens minimum (McGuire, Tugemann & Civario 2012) is a

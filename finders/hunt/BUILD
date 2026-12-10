@@ -8,6 +8,7 @@ code_dir(
             "./toy_stateful_finder.py:py",
             "./toy_summary_finder.py:py",
         ],
+        "test_preflight.py": ["./toy_slow_finder.py:py"],
         "test_render_dir.py": ["./toy_finder.py:py", "./toy_render_finder.py:py"],
         "test_summary_links.py": [
             "./toy_finder.py:py",

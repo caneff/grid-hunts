@@ -1,0 +1,137 @@
+"""A long hunt needs DIR/preflight.md (#224). Black-box on the toy finder that
+sleeps per seed, with the limit shortened through HUNT_PREFLIGHT_SECONDS."""
+
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cli_checks import check, check_refusal, finish, read_jsonl, run_cli
+from subprocess_env import success_env
+
+HERE = Path(__file__).resolve().parent
+SLOW_FINDER = HERE / "toy_slow_finder.py"
+SEEDS = "0:300"  # 300 sleeps of 0.01 s: at least 3 s, past the 1 s limit
+SHORT = {"HUNT_PREFLIGHT_SECONDS": "1"}
+
+
+def hunt(out, seeds=SEEDS):
+    return run_cli(SLOW_FINDER, "--out", out, "--seeds", seeds, env=SHORT)
+
+
+def wanted_in(out):
+    return str(out.resolve() / "preflight.md")
+
+
+def seeds_done(out):
+    return len(read_jsonl(out / "progress.jsonl", missing_ok=True))
+
+
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d) / "hunt"
+    wanted = str(out.resolve() / "preflight.md")
+
+    r = hunt(out)
+    check_refusal("a long run with no preflight is stopped", r, wanted)
+    stopped_at = seeds_done(out)
+    check(f"it stopped before the last seed ({stopped_at} of 300)", stopped_at < 300)
+
+    r = hunt(out)
+    check_refusal("the next launch is refused", r, wanted)
+    check("by the refusal, not a second stop", "refusing to run" in r.stderr)
+    check("a refused launch runs no seed", seeds_done(out) == stopped_at)
+
+    (out / "preflight.md").write_text("  \n")
+    r = hunt(out)
+    check_refusal("a blank preflight does not count", r, wanted)
+    check("it is refused at launch", "refusing to run" in r.stderr)
+
+    # A run killed before the limit leaves no marker: its resume is timed too.
+    (out / "preflight.md").unlink()
+    (out / "preflight.needed").unlink()
+    check_refusal("a resumed run with no preflight is stopped", hunt(out), "stopped")
+
+    (out / "preflight.md").write_text("1. Bounds: none apply to a 4x4 toy.\n")
+    r = hunt(out)
+    check(
+        f"with a preflight the hunt resumes and completes ({r.stderr})",
+        r.returncode == 0,
+    )
+    check("every seed is done", seeds_done(out) == 300)
+
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d) / "hunt"
+    r = hunt(out, "0:3")
+    check(f"a short run needs no preflight ({r.stderr})", r.returncode == 0)
+    said = f"hunt: no preflight -- a run past 1 s is stopped unless {wanted_in(out)}"
+    check("it says at launch where to write one", said in r.stderr)
+
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d) / "hunt"
+    r = run_cli(
+        SLOW_FINDER, "--out", out, "--seeds", "0:3",
+        env={"HUNT_PREFLIGHT_SECONDS": "nan"},
+    )  # fmt: skip
+    check_refusal("a limit that is no number is refused", r, "HUNT_PREFLIGHT_SECONDS")
+
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d) / "hunt"
+    argv = [sys.executable, str(SLOW_FINDER), "--out", str(out), "--seeds", "0:600"]
+    env = success_env({"HUNT_PREFLIGHT_SECONDS": "3"})  # 600 seeds take 6 s
+    running = subprocess.Popen(argv, stderr=subprocess.PIPE, text=True, env=env)
+    while not (out / "progress.jsonl").exists() and running.poll() is None:
+        time.sleep(0.02)
+    (out / "preflight.md").write_text("answered\n")
+    _, said = running.communicate()
+    check(
+        f"a preflight written during the run lifts the stop ({said})",
+        running.returncode == 0,
+    )
+
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d) / "hunt"
+    out.mkdir()
+    (out / "preflight.md").write_text("answered\n")
+    r = hunt(out)
+    check(f"a long run with a preflight is not stopped ({r.stderr})", r.returncode == 0)
+
+# A search of several hunts keeps one preflight, in its own directory.
+STEP = (
+    "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; "
+    "from driver import run; from toy_slow_finder import SlowToyFinder; "
+    "out = Path(sys.argv[2]); "
+    "sys.exit(run(SlowToyFinder(), ['--out', str(out), '--seeds', '0:300'], "
+    "preflight_dir=out.parent))"
+)
+with tempfile.TemporaryDirectory() as d:
+    search = Path(d)
+
+    def step(name):
+        return run_cli("-c", STEP, HERE, search / name, env=SHORT)
+
+    wanted = str(search.resolve() / "preflight.md")
+    check_refusal("a step names the search's preflight", step("one"), wanted)
+    (search / "preflight.md").write_text("answered\n")
+    r = step("two")
+    check(
+        f"the search's preflight covers the next step ({r.stderr})", r.returncode == 0
+    )
+
+# A stopped search takes its worker processes with it: a worker left alive
+# would hold this pipe open for its whole sleep.
+CREW = (
+    "import sys; sys.path.insert(0, sys.argv[1]); import multiprocessing, time; "
+    "from driver import preflight_gate\n"
+    "with preflight_gate(sys.argv[2]):\n"
+    "    p = multiprocessing.Process(target=time.sleep, args=(30,)); p.start(); p.join()\n"
+)
+with tempfile.TemporaryDirectory() as d:
+    began = time.monotonic()
+    r = run_cli("-c", CREW, HERE, d, env=SHORT)
+    check_refusal("a search with workers is stopped", r, "stopped")
+    took = time.monotonic() - began
+    check(f"its workers are stopped too ({took:.1f} s)", took < 15)
+
+finish()

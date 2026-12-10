@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import hunt_files
 import hybrid
 from dedupe import IDENTITY
-from driver import run
+from driver import preflight_gate, run
 from hybrid_engines import (
     EMPTY_INFEASIBLE,
     EMPTY_TIMEOUT,
@@ -43,7 +43,8 @@ def _step(finder, seed, out):
     Raises ValueError when the driver refuses the hunt or the seed ends any
     other way, a grid `verify` rejected among them."""
     argv = ["--out", str(out), f"--seeds={seed}:{seed + 1}", "--workers", "1"]
-    if run(finder, argv):
+    # One preflight for the whole search, not one per step's directory (#224).
+    if run(finder, argv, preflight_dir=out.parent):
         raise ValueError(f"the hunt in {out} was refused")
     event = json.loads((out / "progress.jsonl").read_text().splitlines()[-1])
     if event["outcome"] == "example":
@@ -116,73 +117,76 @@ def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
     (`_steps_on_file`)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    asked = {
-        **HybridFinder(conditions, engine, timeout, engines).config,
-        "number_circles": None,
-        "seed": CLIMB_SEED,
-    }
+    with preflight_gate(out):
+        asked = {
+            **HybridFinder(conditions, engine, timeout, engines).config,
+            "number_circles": None,
+            "seed": CLIMB_SEED,
+        }
 
-    def say(step):
-        k, status = step["at_least"], step["status"]
-        what = (
-            f"{step['count']} valid circles on number cells"
-            if status == "found"
-            else SAID[status]
-        )
-        took = (
-            "time not on record" if step["seconds"] is None else f"{step['seconds']} s"
-        )
-        print(f"at least {k}: {status}, {what}, {took}", flush=True)
+        def say(step):
+            k, status = step["at_least"], step["status"]
+            what = (
+                f"{step['count']} valid circles on number cells"
+                if status == "found"
+                else SAID[status]
+            )
+            took = (
+                "time not on record"
+                if step["seconds"] is None
+                else f"{step['seconds']} s"
+            )
+            print(f"at least {k}: {status}, {what}, {took}", flush=True)
 
-    _refuse_pre_run_log(out / "climb.jsonl")
-    # The lock is on the log, held until the answer is printed: two climbs
-    # in one directory would each write steps the other then reads as its own.
-    with hunt_files.run_log(out / "climb.jsonl", asked) as log:
-        steps = _steps_on_file(out, list(log.lines), asked, start)
-        for step in steps:
-            say(step)
-        while not steps or steps[-1]["status"] == "found":
-            k = steps[-1]["count"] + 1 if steps else start or 0
-            step_dir = out / f"at-least-{k}"
-            # A hunt directory that already holds its seed's answer is read
-            # back, not solved again, so its time is not this run's to state.
-            read_back = (step_dir / "summary.json").is_file() and json.loads(
-                (step_dir / "summary.json").read_text()
-            ).get("seeds_done")
-            began = time.monotonic()
-            finder = HybridFinder(
-                conditions.asking(number_circles=k), engine, timeout, engines
-            )
-            status, count = _step(finder, CLIMB_SEED, step_dir)
-            steps.append(
-                {
-                    "at_least": k,
-                    "status": status,
-                    "count": count,
-                    "seconds": (
-                        None if read_back else round(time.monotonic() - began, 1)
-                    ),
-                    "dir": step_dir.name,
-                    "config": asked,
-                }
-            )
-            log.append(steps[-1])
-            say(steps[-1])
-    *found, last = steps
-    proven = last["status"] == "infeasible"
-    stopped = (
-        f"at least {last['at_least']} "
-        f"{'has no grid' if proven else 'reached the time limit'}"
-    )
-    if not found:
-        print(f"no grid found: {stopped} on {engine}")
-        return
-    best = found[-1]
-    if proven:
-        print(f"maximum {best['count']}: proven on {engine}, {stopped}")
-    else:
-        print(f"best found {best['count']}: not proven, {stopped} on {engine}")
-    print(f"best grid: {out / best['dir']} (seed {CLIMB_SEED})")
+        _refuse_pre_run_log(out / "climb.jsonl")
+        # The lock is on the log, held until the answer is printed: two climbs
+        # in one directory would each write steps the other then reads as its own.
+        with hunt_files.run_log(out / "climb.jsonl", asked) as log:
+            steps = _steps_on_file(out, list(log.lines), asked, start)
+            for step in steps:
+                say(step)
+            while not steps or steps[-1]["status"] == "found":
+                k = steps[-1]["count"] + 1 if steps else start or 0
+                step_dir = out / f"at-least-{k}"
+                # A hunt directory that already holds its seed's answer is read
+                # back, not solved again, so its time is not this run's to state.
+                read_back = (step_dir / "summary.json").is_file() and json.loads(
+                    (step_dir / "summary.json").read_text()
+                ).get("seeds_done")
+                began = time.monotonic()
+                finder = HybridFinder(
+                    conditions.asking(number_circles=k), engine, timeout, engines
+                )
+                status, count = _step(finder, CLIMB_SEED, step_dir)
+                steps.append(
+                    {
+                        "at_least": k,
+                        "status": status,
+                        "count": count,
+                        "seconds": (
+                            None if read_back else round(time.monotonic() - began, 1)
+                        ),
+                        "dir": step_dir.name,
+                        "config": asked,
+                    }
+                )
+                log.append(steps[-1])
+                say(steps[-1])
+        *found, last = steps
+        proven = last["status"] == "infeasible"
+        stopped = (
+            f"at least {last['at_least']} "
+            f"{'has no grid' if proven else 'reached the time limit'}"
+        )
+        if not found:
+            print(f"no grid found: {stopped} on {engine}")
+            return
+        best = found[-1]
+        if proven:
+            print(f"maximum {best['count']}: proven on {engine}, {stopped}")
+        else:
+            print(f"best found {best['count']}: not proven, {stopped} on {engine}")
+        print(f"best grid: {out / best['dir']} (seed {CLIMB_SEED})")
 
 
 def _set_name(names):
@@ -296,116 +300,120 @@ def fewest_markings(
     dies, or on an example hunt `_step` refuses."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    conditions = conditions.asking(battenberg_only=True)
-    asked = HybridFinder(conditions, engine, timeout, engines).config
-    board = hybrid.board_cells(conditions.rows, conditions.cols, conditions.blank_strip)
-    windows = hybrid.windows(board)
-    mirrored = condition_symmetry(conditions) != IDENTITY
-    path = out / "sets.jsonl"
-    # A worker process is sent its engine by pickle, and the `cpsat` entry is
-    # a module, which cannot be: it gets the one engine it solves with.
-    mine = {engine: engines[engine]}
-    timed, unique, size = [], [], 0
-    # A worker appends to the file itself (`hunt_files.open_log`), so what the
-    # run reads after one is the file, not `log.lines`.
-    _refuse_pre_run_log(path)
-    with hunt_files.run_log(path, asked):
-        for size in range(max_size + 1):
-            sets = list(itertools.combinations(windows, size))
-            tried = _sets_on_file(path)
-            # A mirror whose solved partner has a line and it none (a kill
-            # between the two) is solved itself.
-            todo = [
-                chosen
-                for chosen in sets
-                if frozenset(chosen) not in tried
-                and not (
-                    mirrored
-                    and mirror(chosen) < chosen
-                    and frozenset(mirror(chosen)) not in tried
+    with preflight_gate(out):
+        conditions = conditions.asking(battenberg_only=True)
+        asked = HybridFinder(conditions, engine, timeout, engines).config
+        board = hybrid.board_cells(
+            conditions.rows, conditions.cols, conditions.blank_strip
+        )
+        windows = hybrid.windows(board)
+        mirrored = condition_symmetry(conditions) != IDENTITY
+        path = out / "sets.jsonl"
+        # A worker process is sent its engine by pickle, and the `cpsat` entry is
+        # a module, which cannot be: it gets the one engine it solves with.
+        mine = {engine: engines[engine]}
+        timed, unique, size = [], [], 0
+        # A worker appends to the file itself (`hunt_files.open_log`), so what the
+        # run reads after one is the file, not `log.lines`.
+        _refuse_pre_run_log(path)
+        with hunt_files.run_log(path, asked):
+            for size in range(max_size + 1):
+                sets = list(itertools.combinations(windows, size))
+                tried = _sets_on_file(path)
+                # A mirror whose solved partner has a line and it none (a kill
+                # between the two) is solved itself.
+                todo = [
+                    chosen
+                    for chosen in sets
+                    if frozenset(chosen) not in tried
+                    and not (
+                        mirrored
+                        and mirror(chosen) < chosen
+                        and frozenset(mirror(chosen)) not in tried
+                    )
+                ]
+                crew = [
+                    multiprocessing.Process(
+                        target=_classify_sets,
+                        args=(
+                            conditions,
+                            engine,
+                            timeout,
+                            share,
+                            frozenset(tried) if mirrored else None,
+                            path,
+                            mine,
+                        ),
+                    )
+                    for share in (todo[i::workers] for i in range(workers))
+                    if share
+                ]
+                for worker in crew:
+                    worker.start()
+                for worker in crew:
+                    worker.join()
+                if any(worker.exitcode for worker in crew):
+                    raise ValueError(f"a worker died at size {size}: rerun into {out}")
+                tried = _sets_on_file(path)
+                try:
+                    lines = [tried[frozenset(chosen)] for chosen in sets]
+                except KeyError as e:
+                    missing = _set_name(map(hybrid.cell_name, sorted(e.args[0])))
+                    raise ValueError(f"{path}: no line for {missing}") from e
+                counts = {
+                    word: sum(1 for line in lines if line["status"] == word)
+                    for word in SAID
+                }
+                print(
+                    f"size {size}: "
+                    + ", ".join(f"{counts[word]} {word}" for word in SAID),
+                    flush=True,
                 )
-            ]
-            crew = [
-                multiprocessing.Process(
-                    target=_classify_sets,
-                    args=(
-                        conditions,
-                        engine,
-                        timeout,
-                        share,
-                        frozenset(tried) if mirrored else None,
-                        path,
-                        mine,
-                    ),
-                )
-                for share in (todo[i::workers] for i in range(workers))
-                if share
-            ]
-            for worker in crew:
-                worker.start()
-            for worker in crew:
-                worker.join()
-            if any(worker.exitcode for worker in crew):
-                raise ValueError(f"a worker died at size {size}: rerun into {out}")
-            tried = _sets_on_file(path)
-            try:
-                lines = [tried[frozenset(chosen)] for chosen in sets]
-            except KeyError as e:
-                missing = _set_name(map(hybrid.cell_name, sorted(e.args[0])))
-                raise ValueError(f"{path}: no line for {missing}") from e
-            counts = {
-                word: sum(1 for line in lines if line["status"] == word)
-                for word in SAID
-            }
-            print(
-                f"size {size}: " + ", ".join(f"{counts[word]} {word}" for word in SAID),
-                flush=True,
-            )
-            timed += [line for line in lines if line["status"] == "timeout"]
-            unique = [line for line in lines if line["status"] == "unique"]
-            if unique:
-                break
-        for line in timed:
-            print(f"time limit reached: {_set_name(line['windows'])}")
-        sets_timed = f"{len(timed)} set{'' if len(timed) == 1 else 's'}"
-        if not unique:
+                timed += [line for line in lines if line["status"] == "timeout"]
+                unique = [line for line in lines if line["status"] == "unique"]
+                if unique:
+                    break
+            for line in timed:
+                print(f"time limit reached: {_set_name(line['windows'])}")
+            sets_timed = f"{len(timed)} set{'' if len(timed) == 1 else 's'}"
+            if not unique:
+                if timed:
+                    print(
+                        f"no unique set found up to {max_size} on {engine}: not "
+                        f"proven, {sets_timed} reached the time limit"
+                    )
+                else:
+                    print(f"no unique set up to {max_size} on {engine}")
+                return
             if timed:
                 print(
-                    f"no unique set found up to {max_size} on {engine}: not "
-                    f"proven, {sets_timed} reached the time limit"
+                    f"smallest found {size}: not proven on {engine}, {sets_timed} of "
+                    f"{size} or fewer markings reached the time limit"
                 )
             else:
-                print(f"no unique set up to {max_size} on {engine}")
-            return
-        if timed:
-            print(
-                f"smallest found {size}: not proven on {engine}, {sets_timed} of "
-                f"{size} or fewer markings reached the time limit"
-            )
-        else:
-            print(
-                f"minimum {size}: proven on {engine}, {len(unique)} unique "
-                f"set{'' if len(unique) == 1 else 's'} of {size} markings"
-            )
-        for line in unique:
-            name = _set_name(line["windows"])
-            if line["mirror"]:
-                name += f", mirror {_set_name(line['mirror'])}"
-            example = out / (
-                "+".join(window.replace(":", "-") for window in line["windows"])
-                or "no-markings"
-            )
-            # An example already written is left as it is: the hunt driver
-            # holds a hunt directory to the `--out` it was first given.
-            if not (example / "examples.jsonl").is_file():
-                marked = conditions.asking(
-                    battenberg=map(hybrid.parse_cell, line["windows"])
+                print(
+                    f"minimum {size}: proven on {engine}, {len(unique)} unique "
+                    f"set{'' if len(unique) == 1 else 's'} of {size} markings"
                 )
-                finder = HybridFinder(marked, engine, timeout, engines)
-                found = finder.candidate_from_record(line["record"]).network
-                _step(
-                    _HeldGrid(marked, engine, timeout, found, engines),
-                    SET_SEED,
-                    example,
+            for line in unique:
+                name = _set_name(line["windows"])
+                if line["mirror"]:
+                    name += f", mirror {_set_name(line['mirror'])}"
+                example = out / (
+                    "+".join(window.replace(":", "-") for window in line["windows"])
+                    or "no-markings"
                 )
-            print(f"unique: {name}: {example} (seed {SET_SEED})")
+                # An example already written is left as it is: the hunt driver
+                # holds a hunt directory to the `--out` it was first given.
+                if not (example / "examples.jsonl").is_file():
+                    marked = conditions.asking(
+                        battenberg=map(hybrid.parse_cell, line["windows"])
+                    )
+                    finder = HybridFinder(marked, engine, timeout, engines)
+                    found = finder.candidate_from_record(line["record"]).network
+                    _step(
+                        _HeldGrid(marked, engine, timeout, found, engines),
+                        SET_SEED,
+                        example,
+                    )
+                print(f"unique: {name}: {example} (seed {SET_SEED})")

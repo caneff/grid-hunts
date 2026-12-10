@@ -44,6 +44,9 @@ def run(*argv):
 
 with short_link.fake_mint() as fake, tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "hits"
+    out.mkdir()
+    # The hunt can pass the driver's no-preflight limit (#224).
+    (out / "preflight.md").write_text("A test run.\n")
     result = run("--out", str(out), "--seeds", "0:1")
     assert result.returncode == 0, result.stderr
     (event,) = [json.loads(line) for line in (out / "progress.jsonl").open()]
