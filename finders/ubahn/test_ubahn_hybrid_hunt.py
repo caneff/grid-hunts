@@ -544,7 +544,7 @@ check(
     ),
 )
 
-# The default engine is PySAT with lazy cuts (Chris's ruling, 2026-10-11).
+# The default engine is clingo (Chris's ruling, 2026-12-10).
 with tempfile.TemporaryDirectory() as d:
     out = Path(d) / "default engine"
     r = run_cli(FINDER,
@@ -556,10 +556,9 @@ with tempfile.TemporaryDirectory() as d:
         r.returncode == 0,
     )
     check(
-        "no --engine: run.json says the hunt ran on pysat-lazy",
+        "no --engine: run.json says the hunt ran on clingo",
         r.returncode == 0
-        and json.loads((out / "run.json").read_text())["config"]["engine"]
-        == "pysat-lazy",
+        and json.loads((out / "run.json").read_text())["config"]["engine"] == "clingo",
     )
 
 finish()

@@ -51,9 +51,9 @@ with tempfile.TemporaryDirectory() as d:
     )  # fmt: skip
     examples = read_jsonl(out / "examples.jsonl") if r.returncode == 0 else []
     check(
-        f"hunt, r1c3 marked, no --engine: the one grid, once, on pysat-lazy "
+        f"hunt, r1c3 marked, no --engine: the one grid, once, on clingo "
         f"({r.stderr[-300:]})",
-        len(examples) == 1 and examples[0]["engine"] == "pysat-lazy",
+        len(examples) == 1 and examples[0]["engine"] == "clingo",
     )
     check(
         "hunt: the record carries the marking it was asked for and lists "

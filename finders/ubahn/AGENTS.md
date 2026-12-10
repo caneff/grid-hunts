@@ -42,7 +42,7 @@ on every engine) in, valid grids out, one per seed, each re-read by
 conditions and answers `infeasible`, `unique`, `not_unique` or `timeout`;
 `--help` prints the usage text. `--engine` picks the solver: `cpsat`
 (`hybrid_model.py`, the plain model plus the hybrid's rules), or
-`pysat-lazy`, the default by Chris's ruling of 2026-10-11, and
+`pysat-lazy` (the default from 2026-10-11 to 2026-12-10) and
 `pysat-propagator` (`hybrid_sat.py`, #784 and #785: the
 rules as clauses over `sat_model.py`'s, with connectivity kept by cuts on
 full grids or by a propagator during the search), and `clingo`
@@ -50,7 +50,8 @@ full grids or by a propagator during the search), and `clingo`
 connectivity as native reachability from the first track cell, a seed given
 to clingo with a random sign heuristic; it takes circles, `--exactly`,
 `--blank-strip`, `--min-bananas` and `--number-circles` (#221), and
-`--battenberg` and `--battenberg-only` (#222)).
+`--battenberg` and `--battenberg-only` (#222)), the default by Chris's
+ruling of 2026-12-10 (`docs/research/2026-12-10-ubahn-clingo-timing.md`).
 `hybrid_sat.listing` returns up to a cap of grids with its cut and conflict
 counts.
 Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and
