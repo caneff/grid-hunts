@@ -56,14 +56,14 @@ ruling of 2026-12-10 (`docs/research/2026-12-10-ubahn-clingo-timing.md`).
 counts.
 Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and
 the finder refuses a flag whose field the chosen `--engine` does not take.
-**A new hybrid condition is written on the PySAT engines and clingo**
-(Chris's ruling of 2026-12-10, when clingo became the default; it replaces
-the PySAT-only ruling of 2026-10-12): its clauses in `hybrid_sat.py`, which
-both PySAT engines share, its rules in `hybrid_clingo.lp` with the field
-added to clingo's `TAKES`, its reading in `hybrid.py` and its 4x4 answers
-from `brute.py` in the conformance suite. cpsat's `TAKES` lists its fields
-by name, so `--engine cpsat` refuses the new flag and is given no model of
-it; the conditions already on cpsat stay there.
+**A new hybrid condition is written on clingo only** (Chris's ruling of
+2026-12-10, when clingo became the default; it replaces the PySAT-only
+ruling of 2026-10-12): its rules in `hybrid_clingo.lp` with the field added
+to clingo's `TAKES`, its reading in `hybrid.py` and its 4x4 answers from
+`brute.py` in the conformance suite. cpsat's and the PySAT engines' `TAKES`
+(`hybrid_model.py`, `hybrid_sat.py`) list their fields by name, so
+`--engine cpsat`, `pysat-lazy` and `pysat-propagator` refuse the new flag;
+the conditions already on them stay there.
 `--battenberg "c1:turn r3c1"` is the first such condition (spec #20, #22):
 each named window, a 2x2 of board cells named by its top-left cell, is a
 checkerboard window in every grid returned, and `--battenberg-only` is the

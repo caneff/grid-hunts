@@ -368,4 +368,21 @@ check(
     not takes(hybrid.Conditions(7, 7, cells("r6c4")), found),
 )
 
+# A field outside `TAKES` is refused by name, never built without (a new
+# hybrid condition goes on clingo only, Chris, 2026-12-10). Every field of
+# today is taken, so one is taken away for the check.
+taken = hybrid_sat.TAKES
+hybrid_sat.TAKES = taken - {"min_bananas"}
+try:
+    hybrid_sat.rules(hybrid.Conditions(4, 4, min_bananas=1))
+    refused = ""
+except ValueError as e:
+    refused = str(e)
+finally:
+    hybrid_sat.TAKES = taken
+check(
+    f"a field the PySAT engines do not take is refused by name ({refused!r})",
+    "do not take min_bananas" in refused,
+)
+
 finish()
