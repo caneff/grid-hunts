@@ -1,4 +1,4 @@
-"""Slow toy finder for the hunt resume tests (#487).
+"""Slow toy finder for the hunt resume (#487) and preflight (#224) tests.
 
 toy_finder.py's rule; `propose` sleeps per seed so a test's SIGKILL lands
 mid-hunt.

@@ -20,8 +20,8 @@ because the checker reads them and nothing under `docs/research/` does
   driver).
 - **Before starting a hunt, answer the preflight** at the top of
   `docs/agents/grid-finder-lessons.md` in writing, and keep a decision log as
-  the hunt runs. The hunt driver enforces the first half: a run over 5 minutes
-  needs the answers in `DIR/preflight.md`, `DIR` being its `--out`.
+  the hunt runs. The hunt driver enforces the first half: it stops a long run
+  with no `preflight.md` in the hunt's `--out`, or in a search's own directory.
   Six lessons in that file were re-derived the expensive way by a later hunt
   that never read it; the preflight is what closes that loop.
   The doc also covers what to search, when cuts beat a counter, reading solver

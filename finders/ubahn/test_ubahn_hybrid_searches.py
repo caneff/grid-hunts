@@ -98,23 +98,40 @@ def main():
             [s["status"] for s in steps] == ["found", "infeasible"],
         )
 
-    # A long step that stopped a climb marks the climb's own directory, not the
-    # step's (#224): the rerun is refused until the preflight is written there.
+    # A search that was stopped marks its own directory, not a step's (#224):
+    # the rerun is refused, before any solve, until the preflight is there.
+    for search, rest in ((hybrid_searches.climb, ()), (hybrid_searches.fewest_markings, (1, 1))):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "stopped"
+            out.mkdir()
+            (out / "preflight.needed").touch()
+            fake = Fake()
+            try:
+                search(
+                    hybrid.Conditions(ROWS, COLS), "fake", 5, out, *rest,
+                    engines={"fake": fake},
+                )  # fmt: skip
+                message = ""
+            except ValueError as e:
+                message = str(e)
+            check(
+                f"{search.__name__}: refused for its directory's preflight "
+                f"({message!r})",
+                str(out.resolve() / "preflight.md") in message and not fake.asked,
+            )
+
+    # Its steps share that preflight: one written in the search's directory
+    # covers a step whose own directory is marked.
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "climb"
-        out.mkdir()
-        (out / "preflight.needed").touch()
-        try:
-            hybrid_searches.climb(
-                hybrid.Conditions(ROWS, COLS), "fake", 5, out, engines={"fake": Fake()}
-            )
-            message = None
-        except ValueError as e:
-            message = str(e)
-        check(
-            f"climb: its steps read the preflight of the climb directory ({message!r})",
-            message is not None and "was refused" in message,
-        )
+        (out / "at-least-0").mkdir(parents=True)
+        (out / "at-least-0" / "preflight.needed").touch()
+        (out / "preflight.md").write_text("answered\n")
+        text = said(
+            hybrid_searches.climb,
+            hybrid.Conditions(ROWS, COLS), "fake", 5, out, engines={"fake": Fake()},
+        )  # fmt: skip
+        check("climb: its preflight covers every step", "maximum" in text)
 
     # A climb log from before the run log (#134) has no heading: its first
     # line is a step. A rerun refuses it for that cause and leaves it as it is.

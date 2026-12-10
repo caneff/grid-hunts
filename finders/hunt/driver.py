@@ -30,8 +30,8 @@ A long hunt needs a written preflight (#224): a run with no DIR/preflight.md
 is stopped after `PREFLIGHT_SECONDS` (exit 2, the same kill a resume already
 survives), leaves DIR/preflight.needed, and every later launch in DIR is
 refused until preflight.md holds the answers. A search of several hunts
-passes `run(..., preflight_dir=)` so one preflight, in its own directory,
-covers them all.
+wraps itself in `preflight_gate(its directory)` and passes
+`run(..., preflight_dir=)`, so one preflight and one clock cover them all.
 
     uv run finders/hunt/toy_finder.py --out DIR --seeds START:END
     uv run finders/hunt/toy_finder.py --out DIR --seeds START:END --no-verify
@@ -57,6 +57,7 @@ import argparse
 import contextlib
 import json
 import math
+import multiprocessing
 import os
 import random
 import subprocess
@@ -143,39 +144,83 @@ def _has_preflight(out):
 def _preflight_message(out, why):
     return (
         f"hunt: {why} -- answer the preflight (docs/agents/grid-finder-lessons.md) "
-        f"in {out.resolve() / _PREFLIGHT}, then run the same command again; "
+        f"in {out / _PREFLIGHT}, then run the same command again; "
         "it resumes"
     )
 
 
-@contextlib.contextmanager
-def _preflight_limit(out):
-    """Stop the process if the block outlasts the limit and `out` has no
-    preflight. A timer thread, so a seed that never returns is caught too (a
-    solve holding the GIL delays it until the solve returns).
-    `HUNT_PREFLIGHT_SECONDS` shortens the limit for a test, like
+class PreflightRefused(ValueError):
+    """`preflight_gate` will not let the run start; the message says why."""
+
+
+# Directories a gate in this process is already timing: a search's own gate
+# covers the hunts it runs.
+_gated = set()
+
+
+def _preflight_seconds():
+    """`PREFLIGHT_SECONDS`, or `HUNT_PREFLIGHT_SECONDS`: a test knob, like
     `HUNT_FAKE_LOAD1`."""
-    if _has_preflight(out):
+    override = os.environ.get("HUNT_PREFLIGHT_SECONDS")
+    if not override:
+        return PREFLIGHT_SECONDS
+    try:
+        value = float(override)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value) or value <= 0:
+        raise PreflightRefused(
+            f"hunt: refusing to run -- HUNT_PREFLIGHT_SECONDS={override!r} is "
+            "not a positive number of seconds"
+        )
+    return value
+
+
+@contextlib.contextmanager
+def preflight_gate(directory):
+    """Hold the block to the preflight rule of `directory` (#224). With
+    `preflight.md` there, do nothing. Without it, refuse (PreflightRefused)
+    when a run here already stopped; else stop the process if the block
+    outlasts the limit, its multiprocessing children first. A timer thread, so
+    a solve that never returns is caught too (one holding the GIL delays it
+    until it returns). A search of several hunts wraps itself in one gate, so
+    they share its clock."""
+    directory = Path(directory).resolve()
+    if _has_preflight(directory) or directory in _gated:
         yield
         return
-    limit = float(os.environ.get("HUNT_PREFLIGHT_SECONDS") or PREFLIGHT_SECONDS)
+    if (directory / _PREFLIGHT_NEEDED).exists():
+        why = "refusing to run -- a long run here already stopped"
+        raise PreflightRefused(_preflight_message(directory, why))
+    limit = _preflight_seconds()
+    print(
+        f"hunt: no preflight -- a run past {limit:g} s is stopped unless "
+        f"{directory / _PREFLIGHT} holds the answers",
+        file=sys.stderr,
+        flush=True,
+    )
 
     def stop():
-        if _has_preflight(out):  # written while the hunt ran
+        if _has_preflight(directory):  # written while the hunt ran
             return
-        (out / _PREFLIGHT_NEEDED).touch()
+        for child in multiprocessing.active_children():
+            child.terminate()
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / _PREFLIGHT_NEEDED).touch()
         why = f"stopped -- the run passed {limit:g} s with no preflight"
-        print(_preflight_message(out, why), file=sys.stderr, flush=True)
+        print(_preflight_message(directory, why), file=sys.stderr, flush=True)
         sys.stdout.flush()
         os._exit(2)  # an exception here would end only the timer thread
 
     timer = threading.Timer(limit, stop)
     timer.daemon = True
     timer.start()
+    _gated.add(directory)
     try:
         yield
     finally:
         timer.cancel()
+        _gated.discard(directory)
 
 
 def _parse_seeds(text):
@@ -943,11 +988,6 @@ def run(finder, argv, preflight_dir=None):
 
     is_resume = False
     try:
-        marker = preflight_dir / _PREFLIGHT_NEEDED
-        if marker.exists() and not _has_preflight(preflight_dir):
-            why = "refusing to run -- a long run here already stopped"
-            print(_preflight_message(preflight_dir, why), file=sys.stderr)
-            return 2
         run_path = out / "run.json"
         if run_path.exists():
             is_resume = True
@@ -968,7 +1008,7 @@ def run(finder, argv, preflight_dir=None):
                     file=sys.stderr,
                 )
                 return 2
-            with _preflight_limit(preflight_dir):
+            with preflight_gate(preflight_dir):
                 code = _resume(finder, argv, args, out, prior)
             return _finish(finder, out, code)
         other_files = [
@@ -978,11 +1018,14 @@ def run(finder, argv, preflight_dir=None):
         ]
         if other_files:
             return _refuse(args.out, ", ".join(other_files))
-        with _preflight_limit(preflight_dir):
+        with preflight_gate(preflight_dir):
             code = _fresh(finder, argv, args, out)
         return _finish(finder, out, code)
     except hunt_files.HuntFileError as e:
         print(f"hunt: refusing to resume -- {e}", file=sys.stderr)
+        return 2
+    except PreflightRefused as e:
+        print(e, file=sys.stderr)
         return 2
     except SymmetryMismatch as e:
         # A fresh hunt's output is only this attempt's, so tear it down; a
