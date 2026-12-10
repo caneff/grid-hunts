@@ -49,8 +49,8 @@ full grids or by a propagator during the search), and `clingo`
 (`hybrid_clingo.py` and its ASP program `hybrid_clingo.lp`, #220, spec #218:
 connectivity as native reachability from the first track cell, a seed given
 to clingo with a random sign heuristic; it takes circles, `--exactly`,
-`--blank-strip`, `--min-bananas` and `--number-circles` (#221), and refuses
-the Battenberg markings until #222).
+`--blank-strip`, `--min-bananas` and `--number-circles` (#221), and
+`--battenberg` and `--battenberg-only` (#222)).
 `hybrid_sat.listing` returns up to a cap of grids with its cut and conflict
 counts.
 Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and

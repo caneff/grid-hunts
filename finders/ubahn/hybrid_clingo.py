@@ -16,9 +16,12 @@ in the form `network.py` writes them:
 - `circle(R,C)`; `exactly(N,K)` with its `exactly_cell(R,C)`.
 - `min_bananas(N)`, `number_circles(N)`: at least N banana regions; at least
   N valid circles on number cells.
+- `marked(R,C)`, `battenberg_only`: a Battenberg marking on the window whose
+  top-left cell is (R,C); the negative constraint.
 
 It takes circles, `exactly` and `blank_strip` (#220), `min_bananas` and
-`number_circles` (#221); the Battenberg markings come with #222.
+`number_circles` (#221), and the Battenberg markings and the negative
+constraint (#222).
 """
 
 import sys
@@ -41,6 +44,8 @@ TAKES = frozenset(
         "blank_strip",
         "min_bananas",
         "number_circles",
+        "battenberg",
+        "battenberg_only",
     }
 )
 # How often clingo picks a variable at random, out of 1, besides its random
@@ -50,8 +55,8 @@ RAND_FREQ = 0.05
 
 def facts(conditions):
     """The board and the conditions as ASP facts. Raises ValueError on a
-    field this engine does not take (`TAKES`), and on a circle that is off
-    the board."""
+    field this engine does not take (`TAKES`), on a circle that is off the
+    board, and on a Battenberg marking whose window is not wholly on it."""
     missing = [field for field in conditions.asked() if field not in TAKES]
     if missing:
         raise ValueError(
@@ -60,6 +65,11 @@ def facts(conditions):
         )
     rows, cols, strip = conditions.rows, conditions.cols, conditions.blank_strip
     hybrid.check_circles(conditions.circles, rows, cols, strip)
+    board = hybrid.board_cells(rows, cols, strip)
+    for window in sorted(conditions.battenberg):
+        off = hybrid.marking_off_board(window, board)
+        if off is not None:
+            raise ValueError(off)
     lines = [f"grid({r},{c}). cell({r},{c})." for r in range(rows) for c in range(cols)]
     lines += [
         f"edge({r},{c},{r2},{c2})."
@@ -78,6 +88,9 @@ def facts(conditions):
         lines.append(f"min_bananas({conditions.min_bananas}).")
     if conditions.number_circles:
         lines.append(f"number_circles({conditions.number_circles}).")
+    lines += [f"marked({r},{c})." for r, c in sorted(conditions.battenberg)]
+    if conditions.battenberg_only:
+        lines.append("battenberg_only.")
     return "\n".join(lines)
 
 
@@ -132,3 +145,13 @@ def classify(conditions, *, time_limit, workers):
         return hybrid.Classified("timeout", None)
     status = ("infeasible", "unique", "not_unique")[len(found)]
     return hybrid.Classified(status, next(iter(found), None))
+
+
+class Engine:
+    """The clingo engine as `hybrid_engines.ENGINES` holds it: an object and
+    not this module, since `hybrid_searches.fewest_markings` sends its engine
+    to a worker process by pickle, and a module does not pickle."""
+
+    TAKES = TAKES
+    grid = staticmethod(grid)
+    classify = staticmethod(classify)

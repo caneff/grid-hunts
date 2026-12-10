@@ -33,7 +33,7 @@ ENGINES = {
     "cpsat": hybrid_model,
     "pysat-lazy": hybrid_sat.Engine(hybrid_sat.LAZY),
     "pysat-propagator": hybrid_sat.Engine(hybrid_sat.PROPAGATOR),
-    "clingo": hybrid_clingo,
+    "clingo": hybrid_clingo.Engine(),
 }
 
 
