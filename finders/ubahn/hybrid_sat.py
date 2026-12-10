@@ -324,11 +324,34 @@ def _kind_value(pool, clauses, kind, cell, true):
     return value
 
 
+# The fields `rules` has clauses of, by name: a hybrid condition added after
+# clingo became the default goes on clingo only (Chris, 2026-12-10), so a new
+# `hybrid.Conditions` field is refused here rather than silently dropped.
+TAKES = frozenset(
+    {
+        "circles",
+        "exactly",
+        "blank_strip",
+        "min_bananas",
+        "number_circles",
+        "battenberg",
+        "battenberg_only",
+    }
+)
+
+
 def rules(conditions):
     """Every rule but connectivity, for these conditions. Returns `(clauses,
     edge, blank)`: the edge variables keyed by edge and each grid cell's
-    blank variable. Raises ValueError on a circle that is off the board, and
-    on a Battenberg marking whose window is not wholly on it."""
+    blank variable. Raises ValueError on a field this engine does not take
+    (`TAKES`), on a circle that is off the board, and on a Battenberg marking
+    whose window is not wholly on it."""
+    missing = conditions.not_taken(TAKES)
+    if missing:
+        raise ValueError(
+            f"the PySAT engines do not take {', '.join(missing)}: they have no "
+            "clauses of it"
+        )
     rows, cols, circles = conditions.rows, conditions.cols, conditions.circles
     exactly, min_bananas = conditions.exactly, conditions.min_bananas
     number_circles = conditions.number_circles
@@ -415,8 +438,7 @@ class Engine(NamedTuple):
     says how it keeps the network in one part."""
 
     connectivity: str
-    # Every `hybrid.Conditions` field: `rules` has the clauses of each.
-    TAKES = frozenset(hybrid.Conditions._fields)
+    TAKES = TAKES
 
     def grid_listing(self, conditions, rng, *, time_limit):
         """The `Listing` behind `grid`: the one grid, with the solve's cut
