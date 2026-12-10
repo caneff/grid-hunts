@@ -319,6 +319,16 @@ without new puzzles. Count all the networks of 8x8 seed 0 and of the three
 
 ## Baseline at 6x6 and 8x8 (2026-10-11, #777)
 
+**The proof measured here is CP-SAT's, and the plain finder no longer runs
+it:** by Chris's ruling of 2026-12-05 (#205) its proof is
+`sat_model.uniqueness`. The `--connectivity` flag and the one-worker proof
+below are `measure_baseline.py` at `9773868`; the proof times and shares do
+not describe today's finder.
+Rerun on the PySAT proof (2026-12-10, same 500 seeds per size, one run, box
+load about 4.5): 396 of the 6x6 and 230 of the 8x8 proposals come out unique,
+the counts in the table below, and the proof's median is 3.4 ms at 6x6 and 13.1 ms at 8x8 (max 19.8
+and 48.5). A whole proposal's median is 39.6 and 124.4 ms.
+
 **On the finder's own proposal step, with no condition: 79% of 6x6 proposals
 and 46% of 8x8 proposals are unique under their full outside numbers. A
 proposal costs about 47 ms at 6x6 and 144 ms at 8x8 on flow, and the
@@ -531,9 +541,14 @@ case.
 
 **Ruled by Chris, 2026-10-11:** `pysat-lazy` is the default `--engine` of the
 hybrid finder and of its `classify` command. `cpsat` and `pysat-propagator`
-stay selectable, and the plain U-Bahn finder stays on CP-SAT. The timing
+stay selectable. The timing
 above ran while `--engine` still defaulted to `cpsat`; every command line
 in this section names its engine, so none of them reads differently now.
+
+**Ruled by Chris, 2026-12-05 (#205):** "standard ubahn checker should always
+be pysat". The plain finder proves uniqueness with `sat_model.uniqueness`
+and its `verify` re-proves on CP-SAT. This replaces the 2026-10-11 part that
+kept the plain finder on CP-SAT.
 
 **Not measured:** a condition that has grids (every circle case timed here is
 the one infeasible example); `classify` on a condition with one grid or

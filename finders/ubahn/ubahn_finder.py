@@ -4,15 +4,15 @@ outside number given.
 One seed samples one network from the flow model, steered by the seed's own
 random order and polarity over the edges, on one worker so a seed gives the
 same network every run. The network's full set of outside numbers is then
-proved to have no other network (solve, forbid, re-solve), on the hunt's
-`--workers`. A seed whose network is not unique is `Empty("not unique")`, a
-capped solve `Empty("timeout ...")`.
+proved to have no other network (solve, forbid, re-solve) on PySAT's CaDiCaL
+(`sat_model.uniqueness`, one thread whatever `--workers` says). A seed whose
+network is not unique is `Empty("not unique")`, a capped solve
+`Empty("timeout ...")`.
 
 `verify` re-reads the network with `network.py`, which states the rules
 without the model (dead ends, flood fill, the condition by counting), and
-re-proves uniqueness with the spanning-tree encoding. That re-proof shares
-the search's kind table, number sums and root; only its connectivity is a
-second encoding.
+re-proves uniqueness on CP-SAT with the spanning-tree encoding
+(`model.uniqueness`), so every hit is checked by two engines.
 
 Conditions are finder rules passed as flags. The one so far:
 `--exactly N:KIND:rK` (or `cK`), exactly N of a kind in a row or column;
@@ -46,6 +46,7 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import model
 import network
 import penpa
+import sat_model
 from dedupe import D4
 from driver import run
 from protocol import Empty, Verdict
@@ -90,18 +91,11 @@ class UbahnFinder:
         cols=DEFAULT_SIDE,
         exactly=None,
         timeout=DEFAULT_TIMEOUT,
-        connectivity="flow",
         blank_number=False,
     ):
         self.rows, self.cols, self.exactly, self.timeout = rows, cols, exactly, timeout
         # What `link_text` draws, not a rule of the hunt: not in `config`.
         self.blank_number = blank_number
-        # Which connectivity encoding the uniqueness proof uses; sampling
-        # always runs on flow, so a proof on tree is timed on the same
-        # networks. A constructor argument for the baseline measurement
-        # (#777), not a flag: a hunt always runs on flow, so it is not part
-        # of `config`.
-        self.connectivity = connectivity
         self.symmetry = board_symmetry(rows, cols)
         self.config = {
             "rows": rows,
@@ -121,14 +115,12 @@ class UbahnFinder:
         return found
 
     def prove(self, found):
-        """`model.uniqueness`'s "unique", "not_unique" or "timeout"."""
-        status, _ = model.uniqueness(
+        """`sat_model.uniqueness`'s "unique", "not_unique" or "timeout"."""
+        status, _, _ = sat_model.uniqueness(
             self.rows,
             self.cols,
             network.outside_numbers(found, self.rows, self.cols),
-            self.connectivity,
             time_limit=self.timeout,
-            workers=self.workers,
         )
         return status
 

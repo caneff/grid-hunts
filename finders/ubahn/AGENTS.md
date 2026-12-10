@@ -7,7 +7,9 @@ every finder shares stay there.
 hunt protocol: `ubahn_finder.py` its docstring and flags, `model.py` the
 CP-SAT model, `network.py` the solver-free rules `verify` reads;
 `sat_model.py` is the PySAT base (#776) both PySAT engines build on
-(`hybrid_sat.py` imports it); the plain finder does not call it. `measure_baseline.py` times a hunt's proposal
+(`hybrid_sat.py` imports it). The plain finder proves uniqueness on
+`sat_model.uniqueness` and its `verify` re-proves on CP-SAT, so two engines
+check every hit; keep it so (Chris, 2026-12-05). `measure_baseline.py` times a hunt's proposal
 step per seed and cause (#777; by hand, outside both gates). Conditions
 arrive one at a time as finder rules. Preflight answers and measurements:
 `docs/research/2026-10-10-u-bahn-finder-decision-log.md`. The five

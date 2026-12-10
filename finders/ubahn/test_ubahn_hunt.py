@@ -13,13 +13,16 @@ square. One CP-SAT worker; about five seconds in all.
 import json
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import brute
+import model
 import network
+import sat_model
 from cli_checks import check, finish, read_jsonl, run_cli
 from dedupe import canonical_key
 from ubahn_finder import Candidate, UbahnFinder
@@ -61,6 +64,42 @@ def upturned(net, rows):
 
 unique = brute.two_crosses_in_r2().unique
 shared = sorted(brute.two_crosses_in_r2().valid - unique, key=sorted)
+
+
+@contextmanager
+def banned(module):
+    """`module.uniqueness` raises while this is open."""
+
+    def called(*args, **kwargs):
+        raise AssertionError(f"{module.__name__}.uniqueness was called")
+
+    real = module.uniqueness
+    module.uniqueness = called
+    try:
+        yield
+    finally:
+        module.uniqueness = real
+
+
+# Two engines (#205): the finder's proof is PySAT's, verify's re-proof CP-SAT's.
+engines = UbahnFinder(ROWS, COLS, timeout=10.0)
+engines.workers = 1
+good = min(unique, key=sorted)
+with banned(model):
+    check("prove: a unique network, with no CP-SAT", engines.prove(good) == "unique")
+    check(
+        "prove: a shared set of numbers, with no CP-SAT",
+        engines.prove(shared[0]) == "not_unique",
+    )
+    check(
+        "prove: no time is a timeout",
+        UbahnFinder(ROWS, COLS, timeout=0.0).prove(good) == "timeout",
+    )
+with banned(sat_model):
+    check(
+        "verify: re-proves a unique network with no PySAT",
+        engines.verify(Candidate(ROWS, COLS, good, None)).ok,
+    )
 
 with tempfile.TemporaryDirectory() as d:
     out = Path(d) / "hunt"
