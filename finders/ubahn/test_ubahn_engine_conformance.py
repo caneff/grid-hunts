@@ -69,6 +69,7 @@ CASES = (
         cond(("c1:turn", "c4:turn"), network.Exactly.parse("2:cross:r2")),
         "not_unique",
     ),
+    ("1 straight in r1", cond(exactly=network.Exactly.parse("1:straight:r1")), "unique"),
     *(
         (f"marking {mark}", cond(marks=(mark,)), "unique")
         for mark in ("c1:turn", "c2:turn", "r3c1", "r1:turn", "r2:turn", "r1c3")
@@ -187,10 +188,20 @@ def seeded(name, engine):
     )
 
 
+# A 14x14 board with six of one grid's valid circles circled: no engine
+# classifies it in a second, and clingo grounds it in a tenth of one, so its
+# limit is reached in the solve itself (2026-12-10, clingo past 60 s).
+HARD = hybrid.Conditions(
+    14,
+    14,
+    cells("c1:branch", "c14:branch", "r3:branch", "r9c11", "r9c13", "r12:straight"),
+)
+
+
 def timed_out(name, engine):
-    """A classification past its time limit says "timeout", never a verdict:
-    a 10x10 board with no condition is not classified in a millisecond."""
-    got = engine.classify(hybrid.Conditions(10, 10), time_limit=0.001, workers=1)
+    """A classification past its time limit says "timeout", never a
+    verdict."""
+    got = engine.classify(HARD, time_limit=1.0, workers=1)
     check(
         f"{name}: classify past its time limit says timeout (got {got.status})",
         got.status == "timeout",
