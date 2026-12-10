@@ -43,7 +43,8 @@ def _step(finder, seed, out):
     Raises ValueError when the driver refuses the hunt or the seed ends any
     other way, a grid `verify` rejected among them."""
     argv = ["--out", str(out), f"--seeds={seed}:{seed + 1}", "--workers", "1"]
-    if run(finder, argv):
+    # One preflight for the whole search, not one per step's directory (#224).
+    if run(finder, argv, preflight_dir=out.parent):
         raise ValueError(f"the hunt in {out} was refused")
     event = json.loads((out / "progress.jsonl").read_text().splitlines()[-1])
     if event["outcome"] == "example":

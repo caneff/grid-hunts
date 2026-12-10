@@ -26,6 +26,13 @@ finder's own knobs travel as `finder.config`: run.json records it and a
 resume under a different one refuses; a seed that found nothing may return
 `Empty(reason)`, written as `empty_reason` (#491).
 
+A long hunt needs a written preflight (#224): a run with no DIR/preflight.md
+is stopped after `PREFLIGHT_SECONDS` (exit 2, the same kill a resume already
+survives), leaves DIR/preflight.needed, and every later launch in DIR is
+refused until preflight.md holds the answers. A search of several hunts
+passes `run(..., preflight_dir=)` so one preflight, in its own directory,
+covers them all.
+
     uv run finders/hunt/toy_finder.py --out DIR --seeds START:END
     uv run finders/hunt/toy_finder.py --out DIR --seeds START:END --no-verify
     uv run finders/hunt/toy_finder.py verify DIR
@@ -54,6 +61,7 @@ import os
 import random
 import subprocess
 import sys
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -83,6 +91,10 @@ _OUTCOME_COUNT_KEY = {
 _DEDUPE_KEY_FIELD = "__dedupe_key__"
 
 LOAD_LIMIT = 24
+
+PREFLIGHT_SECONDS = 300
+_PREFLIGHT = "preflight.md"
+_PREFLIGHT_NEEDED = "preflight.needed"
 
 
 def _load1():
@@ -121,6 +133,49 @@ def _check_load(args):
         )
         return 2
     return None
+
+
+def _has_preflight(out):
+    path = out / _PREFLIGHT
+    return path.is_file() and path.read_text().strip() != ""
+
+
+def _preflight_message(out, why):
+    return (
+        f"hunt: {why} -- answer the preflight (docs/agents/grid-finder-lessons.md) "
+        f"in {out.resolve() / _PREFLIGHT}, then run the same command again; "
+        "it resumes"
+    )
+
+
+@contextlib.contextmanager
+def _preflight_limit(out):
+    """Stop the process if the block outlasts the limit and `out` has no
+    preflight. A timer thread, so a seed that never returns is caught too (a
+    solve holding the GIL delays it until the solve returns).
+    `HUNT_PREFLIGHT_SECONDS` shortens the limit for a test, like
+    `HUNT_FAKE_LOAD1`."""
+    if _has_preflight(out):
+        yield
+        return
+    limit = float(os.environ.get("HUNT_PREFLIGHT_SECONDS") or PREFLIGHT_SECONDS)
+
+    def stop():
+        if _has_preflight(out):  # written while the hunt ran
+            return
+        (out / _PREFLIGHT_NEEDED).touch()
+        why = f"stopped -- the run passed {limit:g} s with no preflight"
+        print(_preflight_message(out, why), file=sys.stderr, flush=True)
+        sys.stdout.flush()
+        os._exit(2)  # an exception here would end only the timer thread
+
+    timer = threading.Timer(limit, stop)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
 
 
 def _parse_seeds(text):
@@ -845,11 +900,13 @@ def _finish(finder, out, code):
     return code
 
 
-def run(finder, argv):
+def run(finder, argv, preflight_dir=None):
     """Run or resume a hunt for `finder` over the seed range in `argv`, or
     dispatch `argv[0]` of `verify`, `render`, `summary` or `links` to its
     subcommand. A completed hunt calls the finder's optional `finish(out)`.
-    Returns 0 on a completed hunt, 2 on a refusal.
+    Returns 0 on a completed hunt, 2 on a refusal. A run with no
+    `preflight.md` in `preflight_dir` (`--out` unless given) that outlasts
+    `PREFLIGHT_SECONDS` exits the process with 2 (#224).
     """
     if argv and argv[0] == "verify":
         return _run_verify(finder, argv[1:])
@@ -875,6 +932,7 @@ def run(finder, argv):
     if refusal is not None:
         return refusal
     out = Path(args.out)
+    preflight_dir = out if preflight_dir is None else Path(preflight_dir)
 
     # Lock before reading run.json: classifying --out as fresh or resumed
     # from a pre-lock read can be stale once the lock is granted (a finished
@@ -885,6 +943,11 @@ def run(finder, argv):
 
     is_resume = False
     try:
+        marker = preflight_dir / _PREFLIGHT_NEEDED
+        if marker.exists() and not _has_preflight(preflight_dir):
+            why = "refusing to run -- a long run here already stopped"
+            print(_preflight_message(preflight_dir, why), file=sys.stderr)
+            return 2
         run_path = out / "run.json"
         if run_path.exists():
             is_resume = True
@@ -905,7 +968,9 @@ def run(finder, argv):
                     file=sys.stderr,
                 )
                 return 2
-            return _finish(finder, out, _resume(finder, argv, args, out, prior))
+            with _preflight_limit(preflight_dir):
+                code = _resume(finder, argv, args, out, prior)
+            return _finish(finder, out, code)
         other_files = [
             name
             for name in OUTPUT_FILES
@@ -913,7 +978,9 @@ def run(finder, argv):
         ]
         if other_files:
             return _refuse(args.out, ", ".join(other_files))
-        return _finish(finder, out, _fresh(finder, argv, args, out))
+        with _preflight_limit(preflight_dir):
+            code = _fresh(finder, argv, args, out)
+        return _finish(finder, out, code)
     except hunt_files.HuntFileError as e:
         print(f"hunt: refusing to resume -- {e}", file=sys.stderr)
         return 2

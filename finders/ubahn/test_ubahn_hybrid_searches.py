@@ -98,6 +98,24 @@ def main():
             [s["status"] for s in steps] == ["found", "infeasible"],
         )
 
+    # A long step that stopped a climb marks the climb's own directory, not the
+    # step's (#224): the rerun is refused until the preflight is written there.
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "climb"
+        out.mkdir()
+        (out / "preflight.needed").touch()
+        try:
+            hybrid_searches.climb(
+                hybrid.Conditions(ROWS, COLS), "fake", 5, out, engines={"fake": Fake()}
+            )
+            message = None
+        except ValueError as e:
+            message = str(e)
+        check(
+            f"climb: its steps read the preflight of the climb directory ({message!r})",
+            message is not None and "was refused" in message,
+        )
+
     # A climb log from before the run log (#134) has no heading: its first
     # line is a step. A rerun refuses it for that cause and leaves it as it is.
     with tempfile.TemporaryDirectory() as d:
