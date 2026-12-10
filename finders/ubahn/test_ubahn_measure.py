@@ -3,7 +3,7 @@
 `measure` must account for every seed exactly once, agree seed by seed with
 the finder's own `propose` (so the measured step is the finder's step, not a
 copy of it), and dedupe the way the hunt driver does. `report` must label a
-count a timeout stopped as capped. One CP-SAT worker; a few seconds in all.
+count a timeout stopped as capped. A few seconds in all.
 
     uv run finders/ubahn/test_ubahn_measure.py
 """
@@ -27,54 +27,37 @@ from ubahn_finder import UbahnFinder
 # and one not unique.
 SEEDS = range(60)
 
-REACHED = {}
-BY = {}
-for connectivity in ("flow", "tree"):
-    outcomes = measure_baseline.measure(4, 4, connectivity, SEEDS, timeout=60.0)
-    check(
-        f"{connectivity}: one outcome per seed, in order",
-        [o.seed for o in outcomes] == list(SEEDS),
-    )
-    BY[connectivity] = outcomes
-    REACHED[connectivity] = {o.cause for o in outcomes}
-    check(
-        f"{connectivity}: seeds reach unique, duplicate and not_unique",
-        {"unique", "duplicate", "not_unique"} <= REACHED[connectivity],
-    )
-    check(
-        f"{connectivity}: every cause is a known one",
-        {o.cause for o in outcomes} <= set(measure_baseline.CAUSES),
-    )
-    check(
-        f"{connectivity}: a proof is timed exactly when one ran",
-        all(
-            (o.prove_s is not None) == (o.cause != "timeout sampling") for o in outcomes
-        ),
-    )
+outcomes = measure_baseline.measure(4, 4, SEEDS, timeout=60.0)
+check("one outcome per seed, in order", [o.seed for o in outcomes] == list(SEEDS))
+check(
+    "seeds reach unique, duplicate and not_unique",
+    {"unique", "duplicate", "not_unique"} <= {o.cause for o in outcomes},
+)
+check(
+    "every cause is a known one",
+    {o.cause for o in outcomes} <= set(measure_baseline.CAUSES),
+)
+check(
+    "a proof is timed exactly when one ran",
+    all((o.prove_s is not None) == (o.cause != "timeout sampling") for o in outcomes),
+)
 
-    finder = UbahnFinder(4, 4, None, 60.0, connectivity=connectivity)
-    finder.workers = 1
-    seen = set()
-    for o in outcomes:
-        proposed = finder.propose(random.Random(o.seed))
-        if isinstance(proposed, Empty):
-            expected = {
-                "not unique": "not_unique",
-                "timeout proving uniqueness": "timeout proving",
-                "timeout sampling a network": "timeout sampling",
-            }.get(proposed.reason)
-            check(
-                f"{connectivity} seed {o.seed}: propose said {proposed.reason!r}",
-                o.cause == expected,
-            )
-            continue
-        key = canonical_key(finder.key(proposed), finder.symmetry)
-        want = "duplicate" if key in seen else "unique"
-        seen.add(key)
-        check(
-            f"{connectivity} seed {o.seed}: propose gave a network, {want}",
-            o.cause == want,
-        )
+finder = UbahnFinder(4, 4, None, 60.0)
+seen = set()
+for o in outcomes:
+    proposed = finder.propose(random.Random(o.seed))
+    if isinstance(proposed, Empty):
+        expected = {
+            "not unique": "not_unique",
+            "timeout proving uniqueness": "timeout proving",
+            "timeout sampling a network": "timeout sampling",
+        }.get(proposed.reason)
+        check(f"seed {o.seed}: propose said {proposed.reason!r}", o.cause == expected)
+        continue
+    key = canonical_key(finder.key(proposed), finder.symmetry)
+    want = "duplicate" if key in seen else "unique"
+    seen.add(key)
+    check(f"seed {o.seed}: propose gave a network, {want}", o.cause == want)
 
 # A tally, not a measurement: the report's own words.
 Outcome = measure_baseline.Outcome
@@ -86,7 +69,7 @@ rows = [
     Outcome(4, "timeout proving", 0.070, 60.0),
     Outcome(5, "timeout sampling", 60.0, None),
 ]
-text = measure_baseline.report("6x6", "flow", rows, timeout=60.0)
+text = measure_baseline.report("6x6", rows, timeout=60.0)
 check(
     "report names the sample size and who reached a verdict",
     "6 seeds, 5 sampled a network, 4 of those proved to a verdict" in text,
@@ -109,16 +92,9 @@ check(
     "sample times leave the timed-out sample out",
     "| Sampling a network | 5 |" in text,
 )
-clean = measure_baseline.report("6x6", "flow", rows[:4], timeout=60.0)
+clean = measure_baseline.report("6x6", rows[:4], timeout=60.0)
 check("report has no capped word when nothing timed out", "capped" not in clean)
 check("report still lists a zero timeout row", "| timeout proving | 0 |" in clean)
-
-# Sampling stays on flow whatever encoding proves, so the same seed samples
-# the same network and both encodings must reach the same verdict on it.
-check(
-    "flow and tree reach the same cause on every seed",
-    [o.cause for o in BY["flow"]] == [o.cause for o in BY["tree"]],
-)
 
 
 def raises(fn, error):
@@ -136,7 +112,7 @@ try:
     check(
         "an unexpected proof status stops the run",
         raises(
-            lambda: measure_baseline.measure(4, 4, "flow", [0], timeout=60.0),
+            lambda: measure_baseline.measure(4, 4, [0], timeout=60.0),
             RuntimeError,
         ),
     )
@@ -144,12 +120,12 @@ try:
     check(
         "an empty sample that is not a timeout stops the run",
         raises(
-            lambda: measure_baseline.measure(4, 4, "flow", [0], timeout=60.0),
+            lambda: measure_baseline.measure(4, 4, [0], timeout=60.0),
             RuntimeError,
         ),
     )
     UbahnFinder.sample = lambda self, rng: Empty("timeout sampling a network")
-    timed_out = measure_baseline.measure(4, 4, "flow", [0], timeout=60.0)
+    timed_out = measure_baseline.measure(4, 4, [0], timeout=60.0)
     check(
         "a sampling timeout is its own cause",
         [(o.cause, o.prove_s) for o in timed_out] == [("timeout sampling", None)],
@@ -167,8 +143,6 @@ for seeds in ("5:5", "7:3", "x:3", "3"):
                     "4",
                     "--cols",
                     "4",
-                    "--connectivity",
-                    "flow",
                     "--seeds",
                     seeds,
                 ]

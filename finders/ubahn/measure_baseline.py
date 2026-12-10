@@ -3,17 +3,15 @@ hand; no gate runs it (its test, `test_ubahn_measure.py`, covers the counting
 on a 4x4 board).
 
     uv run finders/ubahn/measure_baseline.py --rows 6 --cols 6 \\
-        --connectivity flow --seeds 0:200 --timeout 60
+        --seeds 0:200 --timeout 60
 
 Runs the finder's own `sample` and `prove` (what `propose` is made of) for
-each seed on one CP-SAT worker, with no `--exactly` condition, and prints a
+each seed (a CP-SAT sample on one worker, a PySAT proof), with no `--exactly` condition, and prints a
 Markdown section: the sample size, the share of proposals unique under their
 full outside numbers, the time per sample and per uniqueness proof, and the
 seeds counted by cause. A seed whose network repeats an earlier unique one
 under the board's symmetries is a `duplicate`, keyed as the hunt driver keys
 it; `verify` is not run, so a driver's "rejected" cause has no row here.
-Sampling always runs on flow, as the shipped finder does; `--connectivity`
-picks the encoding of the uniqueness proof only.
 A solve the time limit stopped is a `timeout` cause and its time is the cap,
 so it is left out of the time columns and its count is labelled capped.
 One progress line per seed goes to stderr as it finishes.
@@ -53,10 +51,9 @@ class Outcome(NamedTuple):
     prove_s: float | None
 
 
-def measure(rows, cols, connectivity, seeds, *, timeout, progress=None):
+def measure(rows, cols, seeds, *, timeout, progress=None):
     """One `Outcome` per seed, in order; `progress` is called with each."""
-    finder = UbahnFinder(rows, cols, None, timeout, connectivity=connectivity)
-    finder.workers = 1
+    finder = UbahnFinder(rows, cols, None, timeout)
     seen = set()
     outcomes = []
     for seed in seeds:
@@ -102,8 +99,8 @@ def times(seconds):
     )
 
 
-def report(size, connectivity, outcomes, *, timeout):
-    """The Markdown section for one board size and one encoding."""
+def report(size, outcomes, *, timeout):
+    """The Markdown section for one board size."""
     total = len(outcomes)
     count = {cause: sum(o.cause == cause for o in outcomes) for cause in CAUSES}
     proved = [o for o in outcomes if o.prove_s is not None]
@@ -112,11 +109,11 @@ def report(size, connectivity, outcomes, *, timeout):
     capped = count["timeout sampling"] + count["timeout proving"]
 
     lines = [
-        f'#### {size}, `connectivity="{connectivity}"`',
+        f"#### {size}",
         "",
         f"{total} seeds, {len(proved)} sampled a network, {len(decided)} of "
         f"those proved to a verdict, time limit {timeout:g} s per solve, "
-        "one worker, no condition.",
+        "no condition.",
         "",
     ]
     if decided:
@@ -169,7 +166,6 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--rows", type=int, required=True)
     parser.add_argument("--cols", type=int, required=True)
-    parser.add_argument("--connectivity", choices=("flow", "tree"), required=True)
     parser.add_argument("--seeds", default="0:100", metavar="A:B")
     parser.add_argument("--timeout", type=float, default=60.0)
     args = parser.parse_args(argv)
@@ -190,7 +186,6 @@ def main(argv):
     outcomes = measure(
         args.rows,
         args.cols,
-        args.connectivity,
         seeds,
         timeout=args.timeout,
         progress=progress,
@@ -198,7 +193,6 @@ def main(argv):
     print(
         report(
             f"{args.rows}x{args.cols}",
-            args.connectivity,
             outcomes,
             timeout=args.timeout,
         )

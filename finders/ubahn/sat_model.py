@@ -1,6 +1,7 @@
-"""A second uniqueness check for U-Bahn, on PySAT with CaDiCaL (#776).
+"""The U-Bahn uniqueness check on PySAT with CaDiCaL (#776), the plain
+finder's proof (#205).
 
-A prototype beside `model.py`, which stays the reference. One boolean per
+`ubahn_finder.py`'s `verify` re-proves each hit on `model.py`. One boolean per
 edge, as there; each cell's kind is channelled from its arms by clauses, and
 the outside numbers are cardinality constraints. Connectivity is not encoded:
 the solver hands each full assignment to `_Connectivity.check_model`, which

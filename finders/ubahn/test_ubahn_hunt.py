@@ -5,7 +5,8 @@ be one of the networks the brute-force enumeration finds unique under its
 full set of outside numbers, and no two examples may be the same grid of kinds
 under the board's symmetries. Then `hunt verify DIR` over hand-written
 records, the flags and records the finder refuses, and a board that is not
-square. One CP-SAT worker; about five seconds in all.
+square. Also the two engines (#205): `prove` answers with no CP-SAT solver
+and `verify` re-proves with no PySAT one. About five seconds in all.
 
     uv run finders/ubahn/test_ubahn_hunt.py
 """
@@ -14,14 +15,17 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import brute
 import network
+import sat_model
 from cli_checks import check, finish, read_jsonl, run_cli
 from dedupe import canonical_key
+from ortools.sat.python import cp_model
 from ubahn_finder import Candidate, UbahnFinder
 from verified_io import read_verified
 
@@ -61,6 +65,34 @@ def upturned(net, rows):
 
 unique = brute.two_crosses_in_r2().unique
 shared = sorted(brute.two_crosses_in_r2().valid - unique, key=sorted)
+
+
+def banned(module, solver):
+    """Building `module.solver` raises while this is open, so no path to that
+    engine's solver gets through."""
+    return mock.patch.object(
+        module, solver, side_effect=AssertionError(f"{solver} was built")
+    )
+
+
+# Two engines (#205): the finder's proof is PySAT's, verify's re-proof CP-SAT's.
+finder = UbahnFinder(ROWS, COLS, timeout=10.0)
+good = min(unique, key=sorted)
+with banned(cp_model, "CpSolver"):
+    check("prove: a unique network, with no CP-SAT", finder.prove(good) == "unique")
+    check(
+        "prove: a shared set of numbers, with no CP-SAT",
+        finder.prove(shared[0]) == "not_unique",
+    )
+    check(
+        "prove: no time is a timeout",
+        UbahnFinder(ROWS, COLS, timeout=0.0).prove(good) == "timeout",
+    )
+with banned(sat_model, "Cadical195"):
+    check(
+        "verify: re-proves a unique network with no PySAT",
+        finder.verify(Candidate(ROWS, COLS, good, None)).ok,
+    )
 
 with tempfile.TemporaryDirectory() as d:
     out = Path(d) / "hunt"
