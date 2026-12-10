@@ -316,7 +316,7 @@ def search(
         found = joint.seconds(target, chosen, time.monotonic() + time_limit, batch)
         check_s = round(time.monotonic() - t0, 1)
         if found is None:
-            return Outcome("timeout", rnd, what="the check")
+            return Outcome("timeout", rnd, drawn=len(chosen), what="the check")
         if not found:
             kept = list(chosen)
             if shrink:
@@ -460,7 +460,7 @@ def main(argv):
             }
         )
     elif end.status == "timeout":
-        log({"round": end.round, "timeout": end.what})
+        log({"round": end.round, "timeout": end.what, "lines": end.drawn})
     out.close()
 
 

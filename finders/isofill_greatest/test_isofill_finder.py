@@ -6,6 +6,7 @@ and `links DIR` report them. A link carries the board and no digits.
     uv run finders/isofill_greatest/test_isofill_finder.py
 """
 
+import itertools
 import json
 import sys
 import tempfile
@@ -19,6 +20,7 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import short_link
 from board import parse_cell
 from cli_checks import read_jsonl, run_cli
+from isofill_finder import IsofillFinder, _parser
 from model import IsofillModel
 
 FINDER = HERE / "isofill_finder.py"
@@ -65,6 +67,35 @@ def check_verify(out, records):
     succeed("verify", out)
 
 
+def check_timeouts(out, records):
+    """CP-SAT out of time leaves a hit standing on the SAT proof, and says so;
+    the SAT proof out of time rejects it."""
+    succeed("verify", out, "--check-time-limit", "0")
+    verdicts = read_jsonl(out / "verified.jsonl")[1:]
+    assert all(v["ok"] and "model.py timed out" in v["reason"] for v in verdicts), (
+        verdicts
+    )
+    succeed("verify", out, "--time-limit", "0")
+    verdicts = read_jsonl(out / "verified.jsonl")[1:]
+    assert [(v["ok"], v["reason"]) for v in verdicts] == [
+        (False, "SAT engine: timeout")
+    ] * len(records), verdicts
+    succeed("verify", out)
+
+
+def check_branch_is_drawn():
+    """A T is one stroke that steps only between neighbours and visits every
+    cell of the line."""
+    tee = [(0, 0), (0, 1), (0, 2), (1, 1), (2, 1)]
+    finder = IsofillFinder(args=_parser().parse_args([]))
+    doc = finder.link_document({"size": N, "opener": [tee], "lines": []})
+    (drawn,) = [c for c in doc["puzzle"]["constraints"] if c["type"] == 2000]
+    points = [(int(p["y"]), int(p["x"])) for p in drawn["lines"][0]]
+    assert set(points) == set(tee), points
+    for a, b in itertools.pairwise(points):
+        assert abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1, points
+
+
 def check_summary(out, records):
     text = succeed("summary", out)
     for record in records:
@@ -107,6 +138,7 @@ def check_links(out, records, fake):
 
 
 def main():
+    check_branch_is_drawn()
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         board = Path(tmp) / "board.json"
         board.write_text(json.dumps({"size": N, "lines": OPENER}))
@@ -115,6 +147,7 @@ def main():
         records = read_jsonl(out / "examples.jsonl")
         check_records(records)
         check_verify(out, records)
+        check_timeouts(out, records)
         check_summary(out, records)
         check_links(out, records, fake)
     print(f"ok: {len(records)} hits hunted, verified, summarised and linked")
