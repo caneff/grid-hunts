@@ -62,7 +62,8 @@ with tempfile.TemporaryDirectory() as d:
     out = Path(d) / "hunt"
     r = hunt(out, "0:3")
     check(f"a short run needs no preflight ({r.stderr})", r.returncode == 0)
-    check("it says at launch where to write one", wanted_in(out) in r.stderr)
+    said = f"hunt: no preflight -- a run past 1 s is stopped unless {wanted_in(out)}"
+    check("it says at launch where to write one", said in r.stderr)
 
 with tempfile.TemporaryDirectory() as d:
     out = Path(d) / "hunt"
