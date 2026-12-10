@@ -77,8 +77,8 @@ with tempfile.TemporaryDirectory() as d:
     )  # fmt: skip
     examples = read_jsonl(out / "examples.jsonl") if r.returncode == 0 else []
     check(
-        f"hunt, r2c2 circled, no --engine: examples on pysat-lazy ({r.stderr[-300:]})",
-        bool(examples) and all(ex["engine"] == "pysat-lazy" for ex in examples),
+        f"hunt, r2c2 circled, no --engine: examples on clingo ({r.stderr[-300:]})",
+        bool(examples) and all(ex["engine"] == "clingo" for ex in examples),
     )
     check(
         "hunt: every record carries the circle it was asked for",

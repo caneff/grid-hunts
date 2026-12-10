@@ -53,9 +53,10 @@ PYSAT_ENGINES = tuple(
 # Those engines by the connectivity they were built with, for a test that
 # lists grids through `hybrid_sat.listing`.
 PYSAT_CONNECTIVITIES = tuple(ENGINES[name].connectivity for name in PYSAT_ENGINES)
-# Chris ruled PySAT with lazy cuts the default on 2026-10-11, on the timing
-# in docs/research/2026-10-10-u-bahn-optimization-queue.md (#786).
-DEFAULT_ENGINE = "pysat-lazy"
+# Chris ruled clingo the default on 2026-12-10, on the timing in
+# docs/research/2026-12-10-ubahn-clingo-timing.md (spec #218: it beat
+# pysat-lazy, the default since 2026-10-11, at both 8x8 and 10x10).
+DEFAULT_ENGINE = "clingo"
 
 # The classification's words as Chris reads them, in the order the
 # `fewest-markings` report counts them.

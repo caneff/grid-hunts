@@ -48,8 +48,12 @@ def main():
         torn = Path(tmp) / "torn"
         shutil.copytree(ref, torn)
         lines = (ref / "climb.jsonl").read_text().splitlines(keepends=True)
-        (torn / "climb.jsonl").write_text("".join(lines[:2]) + '{"at_least": 3, "sta')
-        shutil.rmtree(torn / ref_steps[1]["dir"])
+        # Tear the last step, however many the engine's grids took to reach it.
+        last = ref_steps[-1]
+        (torn / "climb.jsonl").write_text(
+            "".join(lines[:-1]) + f'{{"at_least": {last["at_least"]}, "sta'
+        )
+        shutil.rmtree(torn / last["dir"])
         r = run_cli(FINDER, "climb", *BOARD, "--out", torn)
         check(
             f"climb after a log cut short mid-line exits 0 ({r.stderr[-300:]})",
