@@ -1,5 +1,6 @@
 """Spec #781 end to end, through the commands Chris runs: the enumeration,
-a hunt on the default engine with each kind of condition, `verify`,
+a hunt on the default engine with each kind of condition and one on
+clingo, `verify`,
 `render`, `classify` on every engine, the timing script's run and report,
 and the plain finder beside them.
 
@@ -102,6 +103,21 @@ with tempfile.TemporaryDirectory() as d:
             for ex in found
         )
         and verified("hybrid_finder.py", both, found),
+    )
+
+    asp = Path(d) / "clingo"
+    r = run_cli(HERE / "hybrid_finder.py", *BOARD, "--circles", "c1:turn c4:turn",
+        "--exactly", "2:cross:r2", "--engine", "clingo",
+        "--out", str(asp), "--seeds=0:20", "--workers", "1",
+    )  # fmt: skip
+    found_asp = read_jsonl(asp / "examples.jsonl") if r.returncode == 0 else []
+    check(
+        f"hunt on clingo, the same conditions: the same two grids, verified "
+        f"({r.stderr[-300:]})",
+        sorted((ex["h"], ex["v"]) for ex in found_asp)
+        == sorted((ex["h"], ex["v"]) for ex in found)
+        and all(ex["engine"] == "clingo" for ex in found_asp)
+        and verified("hybrid_finder.py", asp, found_asp),
     )
 
     r = run_cli(HERE / "hybrid_finder.py", "render", str(out))

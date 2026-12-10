@@ -1,0 +1,118 @@
+"""The hybrid's rules on clingo, an ASP solver (#220, spec #218): the fourth
+engine behind the finder's `--engine` flag.
+
+The rules are `hybrid_clingo.lp`, stated from `hybrid.py`'s reader and the
+spec, not carried over from another engine's clauses. Connectivity is native
+reachability there: every cell with an arm is reached from the first one,
+with no cut loop and no propagator. This module gives the board as facts and
+reads an answer set's `on/4` atoms back into a network, a frozenset of edges
+in the form `network.py` writes them:
+
+- `grid(R,C)`, `cell(R,C)`: each grid cell; each board cell, grid or number.
+- `edge(R,C,R2,C2)`: each edge of the board, the earlier cell first.
+- `kind_value(K,V)`: what a grid cell of kind K is worth.
+- `counts(R,C,K)`, `over(R,C,R2,C2)`: a number cell counts kind K over the
+  grid cells of its row or column.
+- `circle(R,C)`; `exactly(N,K)` with its `exactly_cell(R,C)`.
+
+It takes circles, `exactly` and `blank_strip` (#220); `min_bananas`,
+`number_circles` and the Battenberg markings come with #221 and #222.
+"""
+
+import sys
+import time
+from pathlib import Path
+
+import clingo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hybrid
+import network
+
+PROGRAM = Path(__file__).with_suffix(".lp")
+TAKES = frozenset({"rows", "cols", "circles", "exactly", "blank_strip"})
+# How often clingo picks a variable at random, out of 1, besides its random
+# sign: enough that two seeds give two grids of a small board.
+RAND_FREQ = 0.05
+
+
+def facts(conditions):
+    """The board and the conditions as ASP facts. Raises ValueError on a
+    field this engine does not take (`TAKES`), and on a circle that is off
+    the board."""
+    missing = [field for field in conditions.asked() if field not in TAKES]
+    if missing:
+        raise ValueError(
+            f"the clingo engine does not take {', '.join(missing)}: "
+            "its program has no rule of it yet"
+        )
+    rows, cols, strip = conditions.rows, conditions.cols, conditions.blank_strip
+    hybrid.check_circles(conditions.circles, rows, cols, strip)
+    lines = [f"grid({r},{c}). cell({r},{c})." for r in range(rows) for c in range(cols)]
+    lines += [
+        f"edge({r},{c},{r2},{c2})."
+        for (r, c), (r2, c2) in network.all_edges(rows, cols)
+    ]
+    lines += [f"kind_value({k},{v})." for k, v in hybrid.KIND_VALUE.items()]
+    for (r, c), (k, over) in hybrid.number_cells(rows, cols, strip).items():
+        lines.append(f"cell({r},{c}). counts({r},{c},{k}).")
+        lines += [f"over({r},{c},{r2},{c2})." for r2, c2 in over]
+    lines += [f"circle({r},{c})." for r, c in sorted(conditions.circles)]
+    exactly = conditions.exactly
+    if exactly is not None:
+        lines.append(f"exactly({exactly.count},{exactly.kind}).")
+        lines += [f"exactly_cell({r},{c})." for r, c in exactly.cells(rows, cols)]
+    return "\n".join(lines)
+
+
+def _network(model):
+    return frozenset(
+        ((a.number, b.number), (c.number, d.number))
+        for a, b, c, d in (atom.arguments for atom in model.symbols(shown=True))
+    )
+
+
+def solve(conditions, arguments, cap, time_limit):
+    """Up to `cap` networks that meet the conditions, and whether the time
+    limit was reached first. One deadline covers grounding and the solve."""
+    deadline = time.monotonic() + time_limit
+    control = clingo.Control([*arguments, f"--models={cap}"], logger=lambda *_: None)
+    control.load(str(PROGRAM))
+    control.add("base", [], facts(conditions))
+    control.ground([("base", [])])
+    found = []
+    left = deadline - time.monotonic()
+    if left <= 0:
+        return found, True
+    with control.solve(
+        on_model=lambda model: found.append(_network(model)), async_=True
+    ) as handle:
+        if not handle.wait(left):
+            handle.cancel()
+            return found[:cap], True
+        handle.get()
+    return found, False
+
+
+def grid(conditions, rng, *, time_limit):
+    """One grid that meets the conditions, as a `hybrid.Sampled`, steered by
+    `rng`: one thread, a seed from `rng` and a random sign heuristic, so a
+    seed gives the same grid on every run."""
+    seed = rng.randrange(2**31)
+    arguments = [f"--seed={seed}", "--sign-def=rnd", f"--rand-freq={RAND_FREQ}"]
+    found, timed_out = solve(conditions, arguments, 1, time_limit)
+    if found:
+        return hybrid.Sampled("found", found[0])
+    return hybrid.Sampled("timeout" if timed_out else "infeasible", None)
+
+
+def classify(conditions, *, time_limit, workers):
+    """Whether the conditions have no grid, exactly one, or more than one, as
+    a `hybrid.Classified`. A time limit reached before the answer is
+    "timeout", never one of the other three, and one limit covers the whole
+    call. `workers` is clingo's thread count."""
+    found, timed_out = solve(conditions, [f"--parallel-mode={workers}"], 2, time_limit)
+    if len(found) < 2 and timed_out:
+        return hybrid.Classified("timeout", None)
+    status = ("infeasible", "unique", "not_unique")[len(found)]
+    return hybrid.Classified(status, next(iter(found), None))

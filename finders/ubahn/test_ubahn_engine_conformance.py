@@ -29,6 +29,7 @@ from cli_checks import check, finish
 
 TIME_LIMIT = 10.0
 SEEDS = range(4)
+VARIETY = 8
 REFUSAL = "does not take {}"
 
 
@@ -164,8 +165,42 @@ def conform(name, engine, label, conditions, word):
         )
 
 
+def seeded(name, engine):
+    """One seed gives one grid on every run, and the seeds between them give
+    more than one grid of the no-condition 4x4, which has many."""
+    plain = cond()
+    first, again = (
+        engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT)
+        for seed in (0, 0)
+    )
+    check(
+        f"{name}: seed 0 gives the same grid twice",
+        first.status == "found" and first.network == again.network,
+    )
+    grids = {
+        engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT).network
+        for seed in range(VARIETY)
+    }
+    check(
+        f"{name}: {VARIETY} seeds give more than one grid ({len(grids)})",
+        len(grids) > 1,
+    )
+
+
+def timed_out(name, engine):
+    """A classification past its time limit says "timeout", never a verdict:
+    a 10x10 board with no condition is not classified in a millisecond."""
+    got = engine.classify(hybrid.Conditions(10, 10), time_limit=0.001, workers=1)
+    check(
+        f"{name}: classify past its time limit says timeout (got {got.status})",
+        got.status == "timeout",
+    )
+
+
 for name, engine in hybrid_engines.ENGINES.items():
     for label, conditions, word in CASES:
         conform(name, engine, label, conditions, word)
+    seeded(name, engine)
+    timed_out(name, engine)
 
 finish()

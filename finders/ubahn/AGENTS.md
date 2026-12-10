@@ -45,7 +45,11 @@ conditions and answers `infeasible`, `unique`, `not_unique` or `timeout`;
 `pysat-lazy`, the default by Chris's ruling of 2026-10-11, and
 `pysat-propagator` (`hybrid_sat.py`, #784 and #785: the
 rules as clauses over `sat_model.py`'s, with connectivity kept by cuts on
-full grids or by a propagator during the search).
+full grids or by a propagator during the search), and `clingo`
+(`hybrid_clingo.py` and its ASP program `hybrid_clingo.lp`, #220, spec #218:
+connectivity as native reachability from the first track cell, a seed given
+to clingo with a random sign heuristic; it takes circles, `--exactly` and
+`--blank-strip`, and refuses the rest until #221 and #222).
 `hybrid_sat.listing` returns up to a cap of grids with its cut and conflict
 counts.
 Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and

@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 import hybrid
+import hybrid_clingo
 import hybrid_model
 import hybrid_render
 import hybrid_sat
@@ -32,6 +33,7 @@ ENGINES = {
     "cpsat": hybrid_model,
     "pysat-lazy": hybrid_sat.Engine(hybrid_sat.LAZY),
     "pysat-propagator": hybrid_sat.Engine(hybrid_sat.PROPAGATOR),
+    "clingo": hybrid_clingo,
 }
 # The engines that take Battenberg markings and the negative constraint.
 MARKING_ENGINES = tuple(
