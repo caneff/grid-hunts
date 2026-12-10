@@ -6,6 +6,7 @@ name = "grid-hunts"
 version = "0"
 requires-python = ">=3.11"
 dependencies = [
+    "clingo>=5.8.3",
     "ortools",
     "pillow",
     "python-sat",
