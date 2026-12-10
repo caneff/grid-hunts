@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,7 +15,7 @@ sys.path.insert(0, str(HERE))
 
 # isort: split
 from board import ends
-from joint import build_pool
+from joint import Joint, build_pool
 from model import IsofillModel
 from pack import pack, saturation
 from rules import violations
@@ -40,26 +41,49 @@ def check_saturation():
     assert status == "timeout", status
 
 
-def check_hit():
-    out = pack(N, [], POOL, DIAG, UNIQUE, overlap="ends", time_limit=60)
-    assert out.status == "hit", out
-    assert out.grid == UNIQUE
-    assert not violations([list(r) for r in UNIQUE], out.lines)
-    # Overlap `ends`: a shared cell is an end of both lines. Diagonal lines
-    # end at their path's two ends.
+def check_legal_sharing(lines):
+    """Overlap `ends`: a shared cell is an end of both lines. Diagonal lines
+    end at their path's two ends."""
     seen = {}
-    for line in out.lines:
+    for line in lines:
         line_ends = {line[0], line[-1]} if line in DIAG else ends(line)
         for cell in line:
             if cell in seen:
-                assert cell in line_ends and cell in seen[cell], (cell, out.lines)
+                assert cell in line_ends and cell in seen[cell], (cell, lines)
             seen[cell] = line_ends
+
+
+def check_hit(overlap):
+    """Under `any` the draw takes many more lines than the target needs, so
+    the minimality check below has lines to find dropped."""
+    out = pack(N, [], POOL, DIAG, UNIQUE, overlap=overlap, time_limit=60)
+    assert out.status == "hit", out
+    assert out.grid == UNIQUE
+    assert not violations([list(r) for r in UNIQUE], out.lines)
+    if overlap == "ends":
+        check_legal_sharing(out.lines)
     proof = IsofillModel(N, out.lines).check(60)
     assert (proof.status, proof.first) == ("unique", UNIQUE), proof
     for k in range(len(out.lines)):
         fewer = out.lines[:k] + out.lines[k + 1 :]
         status = IsofillModel(N, fewer).check(60).status
         assert status == "not_unique", (out.lines[k], status)
+
+
+def check_fixed_target():
+    """`Joint.fix` holds the draw at the target against phases that prefer
+    another grid."""
+    joint = Joint(N, [], [], {})
+    joint.fix(UNIQUE)
+    joint.draw.solver.set_phases(
+        [
+            joint.draw.x[(r, c), v]
+            for r, row in enumerate(SEVERAL)
+            for c, v in enumerate(row)
+        ]
+    )
+    drawn_grid, _ = joint.draw_pair(time.monotonic() + 60)
+    assert drawn_grid == UNIQUE, drawn_grid
 
 
 def check_no_legal_set():
@@ -109,7 +133,9 @@ def check_two_stages():
 def main():
     check_two_stages()
     check_saturation()
-    check_hit()
+    check_hit("ends")
+    check_hit("any")
+    check_fixed_target()
     check_no_legal_set()
     check_refuses_a_bad_target()
     print("ok: two stages, saturation, a minimal legal set or none, bad target refused")
