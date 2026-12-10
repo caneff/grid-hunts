@@ -38,6 +38,10 @@ three-cell lines, most of them four or more).
 
 The draw does not minimise the number of lines: more lines break more
 grids, and the hit is shrunk afterwards.
+
+`search` is that loop, and `steer` the three draw steering knobs. Stage 2 of
+the two-stage hunt (`pack.py`) runs the same loop with the target fixed
+(`Joint.fix`), and the hunt (`isofill_finder.py`) runs both stages.
 """
 
 import argparse
@@ -46,6 +50,7 @@ import random
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from pysat.card import CardEnc, EncType
@@ -54,7 +59,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 # isort: split
-from board import cell_name, ends, read_board
+from board import cell_name, drawn, ends, read_board
 from domains import read_domains
 from rules import violations
 from sat_model import SatIsofill
@@ -66,6 +71,20 @@ from synth import (
     diagonal_paths,
     legality_clauses,
 )
+
+
+class Outcome(NamedTuple):
+    """How `search` ended, in `round`: `hit` (`grid` is unique under the pool
+    lines `chosen`, `drawn` of them before the shrink), `none` (the draw is
+    unsatisfiable: no target and lines from the pool are unique), `timeout`
+    (`what` reached the time limit) or `rounds` (all of them used)."""
+
+    status: str
+    round: int
+    grid: tuple | None = None
+    chosen: tuple = ()
+    drawn: int = 0
+    what: str = ""
 
 
 class Joint:
@@ -113,6 +132,14 @@ class Joint:
             self.clauses += 1
             self.draw.solver.add_clause([self.on[i] for i in killers.tolist()])
         return True
+
+    def fix(self, target):
+        """Hold the target at `target`, a grid of the board: the draw then
+        chooses lines only, and an unsatisfiable draw means no lines from the
+        pool make `target` unique."""
+        for r, row in enumerate(target):
+            for c, v in enumerate(row):
+                self.draw.solver.add_clause([self.draw.x[(r, c), v]])
 
     def draw_pair(self, deadline):
         """`(T, chosen line indices)`, False when no pair exists, or None at
@@ -206,6 +233,126 @@ def build_pool(n, lines, sizes, diag_sizes, shared):
     return pool, diag
 
 
+def steer(joint, min_lines=None, max_short=None, triangle=None):
+    """Narrow the draw: at least `min_lines` lines, at most `max_short` of
+    three cells, at least `triangle` wholly at row + column <= 7 (1-based)."""
+    pool = joint.pool
+    short = [joint.on[i] for i, line in enumerate(pool) if len(line) == 3]
+    northwest = [
+        joint.on[i]
+        for i, line in enumerate(pool)
+        if all(r + c <= 5 for r, c in line)
+    ]
+    for build, lits, bound in (
+        (CardEnc.atleast, joint.on, min_lines),
+        (CardEnc.atleast, northwest, triangle),
+        (CardEnc.atmost, short, max_short),
+    ):
+        if bound is None:
+            continue
+        for cl in build(
+            lits, bound=bound, vpool=joint.draw.pool, encoding=EncType.seqcounter
+        ).clauses:
+            joint.draw.solver.add_clause(cl)
+
+
+def seed_phases(joint, rng):
+    """Steer the first draw by `rng`: lines on, one digit literal in ten."""
+    joint.draw.solver.set_phases(
+        [*joint.on, *(v if rng.random() < 0.1 else -v for v in joint.draw.x.values())]
+    )
+
+
+def search(
+    joint,
+    base_lines,
+    *,
+    rounds,
+    time_limit,
+    batch=10,
+    log=lambda record: None,
+    library=None,
+    relabel=False,
+    trade_cuts=False,
+    shrink=True,
+):
+    """The cut loop (module docstring) on `joint`, whose board has
+    `base_lines`. Every solve gets `time_limit` seconds, `log` gets one record
+    per round, and `shrink` drops each line of a hit the board stays unique
+    without; a line whose removal times out is kept."""
+    n, pool = joint.n, joint.pool
+    for rnd in range(1, rounds + 1):
+        t0 = time.monotonic()
+        pair = joint.draw_pair(time.monotonic() + time_limit)
+        draw_s = round(time.monotonic() - t0, 1)
+        if pair is False:
+            return Outcome("none", rnd)
+        if pair is None:
+            return Outcome("timeout", rnd, what="the draw")
+        target, chosen = pair
+        if trade_cuts:
+            t0 = time.monotonic()
+            local = trades(target, base_lines)
+            live = [
+                g
+                for g in local
+                if all(_holds([g[r][c] for r, c in pool[i]]) for i in chosen)
+            ]
+            for g in local:
+                joint.add(g, relabel=False)
+            if live:
+                log(
+                    {
+                        "round": rnd,
+                        "lines": len(chosen),
+                        "trades": len(local),
+                        "trades_live": len(live),
+                        "draw_s": draw_s,
+                        "trades_s": round(time.monotonic() - t0, 1),
+                        "clauses": joint.clauses,
+                        "forced": joint.forced is not None,
+                    }
+                )
+                continue
+        t0 = time.monotonic()
+        found = joint.seconds(target, chosen, time.monotonic() + time_limit, batch)
+        check_s = round(time.monotonic() - t0, 1)
+        if found is None:
+            return Outcome("timeout", rnd, what="the check")
+        if not found:
+            kept = list(chosen)
+            if shrink:
+                for i in sorted(chosen, key=lambda i: -len(pool[i])):
+                    trial = [j for j in kept if j != i]
+                    deadline = time.monotonic() + time_limit
+                    if joint.seconds(target, trial, deadline, 1) == []:
+                        kept = trial
+            assert not violations(target, base_lines + [pool[i] for i in kept])
+            return Outcome("hit", rnd, target, tuple(kept), len(chosen))
+        t0 = time.monotonic()
+        for g in found:
+            joint.add(g, relabel)
+        if library is not None:
+            library.push(found)
+        log(
+            {
+                "round": rnd,
+                "lines": len(chosen),
+                "seconds": len(found),
+                "diffs": [
+                    sum(g[r][c] != target[r][c] for r in range(n) for c in range(n))
+                    for g in found
+                ],
+                "draw_s": draw_s,
+                "check_s": check_s,
+                "add_s": round(time.monotonic() - t0, 1),
+                "clauses": joint.clauses,
+                "forced": joint.forced is not None,
+            }
+        )
+    return Outcome("rounds", rounds)
+
+
 def main(argv):
     p = argparse.ArgumentParser()
     p.add_argument("board", type=Path, nargs="?")
@@ -268,38 +415,9 @@ def main(argv):
 
     t0 = time.monotonic()
     joint = Joint(n, lines, pool, diag, a.overlap, domains)
-    if a.min_lines:
-        for cl in CardEnc.atleast(
-            joint.on,
-            bound=a.min_lines,
-            vpool=joint.draw.pool,
-            encoding=EncType.seqcounter,
-        ).clauses:
-            joint.draw.solver.add_clause(cl)
-    if a.triangle:
-        tri = [
-            joint.on[i]
-            for i, line in enumerate(pool)
-            if all(r + c <= 5 for r, c in line)
-        ]
-        for cl in CardEnc.atleast(
-            tri, bound=a.triangle, vpool=joint.draw.pool, encoding=EncType.seqcounter
-        ).clauses:
-            joint.draw.solver.add_clause(cl)
-    if a.max_short is not None:
-        short = [joint.on[i] for i, line in enumerate(pool) if len(line) == 3]
-        for cl in CardEnc.atmost(
-            short, bound=a.max_short, vpool=joint.draw.pool, encoding=EncType.seqcounter
-        ).clauses:
-            joint.draw.solver.add_clause(cl)
+    steer(joint, a.min_lines, a.max_short, a.triangle)
     if a.seed:
-        rng = random.Random(a.seed)
-        joint.draw.solver.set_phases(
-            [
-                *joint.on,
-                *(v if rng.random() < 0.1 else -v for v in joint.draw.x.values()),
-            ]
-        )
+        seed_phases(joint, random.Random(a.seed))
     library = Library(a.library, n, lines) if a.library else None
     preload = library.pull() if library else []
     for g in preload:
@@ -314,95 +432,39 @@ def main(argv):
             "build_s": round(time.monotonic() - t0, 1),
         }
     )
-    names = lambda chosen: [[cell_name(c) for c in pool[i]] for i in chosen]
-    for rnd in range(1, a.rounds + 1):
-        t0 = time.monotonic()
-        pair = joint.draw_pair(time.monotonic() + a.time_limit)
-        draw_s = round(time.monotonic() - t0, 1)
-        if pair is False:
-            log(
-                {
-                    "round": rnd,
-                    "proof": "no target and lines from this pool are unique",
-                    "draw_s": draw_s,
-                    "forced": joint.forced is not None,
-                }
-            )
-            break
-        if pair is None:
-            log({"round": rnd, "timeout": "the draw", "draw_s": draw_s})
-            break
-        target, chosen = pair
-        if a.trades:
-            t0 = time.monotonic()
-            local = trades(target, lines)
-            live = [
-                g
-                for g in local
-                if all(_holds([g[r][c] for r, c in pool[i]]) for i in chosen)
-            ]
-            for g in local:
-                joint.add(g, relabel=False)
-            if live:
-                log(
-                    {
-                        "round": rnd,
-                        "lines": len(chosen),
-                        "trades": len(local),
-                        "trades_live": len(live),
-                        "draw_s": draw_s,
-                        "trades_s": round(time.monotonic() - t0, 1),
-                        "clauses": joint.clauses,
-                        "forced": joint.forced is not None,
-                    }
-                )
-                continue
-        t0 = time.monotonic()
-        found = joint.seconds(target, chosen, time.monotonic() + a.time_limit, a.batch)
-        check_s = round(time.monotonic() - t0, 1)
-        if found is None:
-            log({"round": rnd, "timeout": "the check", "lines": len(chosen)})
-            break
-        if found:
-            t0 = time.monotonic()
-            for g in found:
-                joint.add(g, a.relabel)
-            if library is not None:
-                library.push(found)
-            log(
-                {
-                    "round": rnd,
-                    "lines": len(chosen),
-                    "seconds": len(found),
-                    "diffs": [
-                        sum(g[r][c] != target[r][c] for r in range(n) for c in range(n))
-                        for g in found
-                    ],
-                    "draw_s": draw_s,
-                    "check_s": check_s,
-                    "add_s": round(time.monotonic() - t0, 1),
-                    "clauses": joint.clauses,
-                    "forced": joint.forced is not None,
-                }
-            )
-            continue
-        # A hit: shrink it, dropping each line the board stays unique without.
-        kept = list(chosen)
-        for i in sorted(chosen, key=lambda i: -len(pool[i])):
-            trial = [j for j in kept if j != i]
-            if joint.seconds(target, trial, time.monotonic() + a.time_limit, 1) == []:
-                kept = trial
-        assert not violations(target, lines + [pool[i] for i in kept])
+    end = search(
+        joint,
+        lines,
+        rounds=a.rounds,
+        time_limit=a.time_limit,
+        batch=a.batch,
+        log=log,
+        library=library,
+        relabel=a.relabel,
+        trade_cuts=a.trades,
+    )
+    if end.status == "hit":
         log(
             {
                 "hit": True,
-                "round": rnd,
-                "lines": names(kept),
-                "drawn_lines": len(chosen),
-                "grid": ["".join(map(str, r)) for r in target],
+                "round": end.round,
+                "lines": [
+                    [cell_name(c) for c in drawn(pool[i])] for i in end.chosen
+                ],
+                "drawn_lines": end.drawn,
+                "grid": ["".join(map(str, r)) for r in end.grid],
             }
         )
-        break
+    elif end.status == "none":
+        log(
+            {
+                "round": end.round,
+                "proof": "no target and lines from this pool are unique",
+                "forced": joint.forced is not None,
+            }
+        )
+    elif end.status == "timeout":
+        log({"round": end.round, "timeout": end.what})
     out.close()
 
 

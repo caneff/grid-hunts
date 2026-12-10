@@ -67,6 +67,27 @@ def ends(line):
     return {c for c, d in degree.items() if d == 1}
 
 
+def drawn(line):
+    """`line` in an order `ends` reads right. The pool holds its orthogonally
+    connected lines as sorted cell sets; they come back from an end, each
+    cell touching an earlier one. A path with diagonal steps is not
+    orthogonally connected and is in drawn order already."""
+    if not connected(line):
+        return tuple(line)
+    cells = set(line)
+    near = {
+        c: [q for q in sorted(cells) if _adjacent(c, q)] for c in sorted(cells)
+    }
+    start = next((c for c, qs in near.items() if len(qs) == 1), min(cells))
+    order, seen = [start], {start}
+    for c in order:
+        for q in near[c]:
+            if q not in seen:
+                seen.add(q)
+                order.append(q)
+    return tuple(order)
+
+
 def check_lines(n, lines):
     """Refuse a line set that breaks the board file's rules (the module
     docstring), naming the line and what is wrong."""
