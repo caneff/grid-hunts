@@ -37,8 +37,6 @@ import network
 PROGRAM = Path(__file__).with_suffix(".lp")
 TAKES = frozenset(
     {
-        "rows",
-        "cols",
         "circles",
         "exactly",
         "blank_strip",
@@ -57,7 +55,7 @@ def facts(conditions):
     """The board and the conditions as ASP facts. Raises ValueError on a
     field this engine does not take (`TAKES`), on a circle that is off the
     board, and on a Battenberg marking whose window is not wholly on it."""
-    missing = [field for field in conditions.asked() if field not in TAKES]
+    missing = conditions.not_taken(TAKES)
     if missing:
         raise ValueError(
             f"the clingo engine does not take {', '.join(missing)}: "
@@ -102,8 +100,12 @@ def _network(model):
 
 
 def solve(conditions, arguments, cap, time_limit):
-    """Up to `cap` networks that meet the conditions, and whether the time
-    limit was reached first. One deadline covers grounding and the solve."""
+    """Up to `cap` networks that meet the conditions, and whether the search
+    ended short of an answer: the time limit reached, or clingo stopping with
+    fewer than `cap` models and the search not exhausted. The deadline starts
+    before grounding, which clingo cannot interrupt, so a ground that runs
+    past it is reported as the limit reached once it ends; the solve is
+    cancelled at the deadline."""
     deadline = time.monotonic() + time_limit
     control = clingo.Control([*arguments, f"--models={cap}"], logger=lambda *_: None)
     control.load(str(PROGRAM))
@@ -118,9 +120,9 @@ def solve(conditions, arguments, cap, time_limit):
     ) as handle:
         if not handle.wait(left):
             handle.cancel()
-            return found[:cap], True
-        handle.get()
-    return found, False
+            return found, True
+        result = handle.get()
+    return found, len(found) < cap and not result.exhausted
 
 
 def grid(conditions, rng, *, time_limit):

@@ -58,8 +58,10 @@ the finder refuses a flag whose field the chosen `--engine` does not take.
 **A new hybrid condition is written on the PySAT engines only** (Chris's
 ruling of 2026-10-12): its clauses in `hybrid_sat.py`, which both PySAT
 engines share, its reading in `hybrid.py` and its 4x4 answers from
-`brute.py`. cpsat's `TAKES` lists its fields by name, so `--engine cpsat`
-refuses the new flag and is given no model of it. The conditions already on all three engines stay there.
+`brute.py`. cpsat's and clingo's `TAKES` list their fields by name, so
+`--engine cpsat` and `--engine clingo` refuse the new flag and are given no
+model of it. The conditions already on cpsat stay there; clingo takes every
+condition today (spec #218).
 `--battenberg "c1:turn r3c1"` is the first such condition (spec #20, #22):
 each named window, a 2x2 of board cells named by its top-left cell, is a
 checkerboard window in every grid returned, and `--battenberg-only` is the
@@ -71,7 +73,7 @@ the cell. A record carries `battenberg`, `battenberg_only` and
 answers and the 5x5 check against the rule reader: the decision log,
 § Hybrid: Battenberg markings.
 `--number-circles K` is the condition "at least K valid circles on number
-cells" (#794), on all three engines; a grid cell that is a valid circle
+cells" (#794), on every engine; a grid cell that is a valid circle
 counts for nothing. `hybrid_finder.py climb --out DIR` is its hunt: it
 raises K until no grid reaches it, each step a hunt directory
 `DIR/at-least-K` and a line of `DIR/climb.jsonl`, and calls the maximum

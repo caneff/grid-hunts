@@ -7,18 +7,19 @@ only on a win at both sizes). Its median is 43.5 ms against 55.5 ms at 8x8
 
 ## What ran
 
-`time_engines.py` at `c92adba`, clingo 5.8.3, the two bar cases (a grid for a
-seed with no condition), seeds 0:100, a 60 s limit, one engine at a time, one
+`time_engines.py` as squash-merged in `d15cb73` (run on the slice branch at
+`c92adba`, whose file is the same), clingo 5.8.3, the two bar cases (a grid
+for a seed with no condition), seeds 0:100, a 60 s limit, one engine at a time, one
 process and one core each, `pysat-lazy` first:
 
     for engine in pysat-lazy clingo; do
       uv run finders/ubahn/time_engines.py run --engine $engine \
-        --progress docs/research/2026-12-10-u-bahn-clingo-timing/$engine.jsonl \
+        --progress docs/research/2026-12-10-ubahn-clingo-timing/$engine.jsonl \
         --case 8x8 --case 10x10 --seeds 0:100 --timeout 60
     done
     uv run finders/ubahn/time_engines.py report --against pysat-lazy \
-      docs/research/2026-12-10-u-bahn-clingo-timing/pysat-lazy.jsonl \
-      docs/research/2026-12-10-u-bahn-clingo-timing/clingo.jsonl
+      docs/research/2026-12-10-ubahn-clingo-timing/pysat-lazy.jsonl \
+      docs/research/2026-12-10-ubahn-clingo-timing/clingo.jsonl
 
 ## Load
 

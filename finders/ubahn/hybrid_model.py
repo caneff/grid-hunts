@@ -47,8 +47,6 @@ from network import KINDS
 # that a new field is not taken until it is modelled here.
 TAKES = frozenset(
     {
-        "rows",
-        "cols",
         "circles",
         "exactly",
         "blank_strip",
@@ -185,7 +183,7 @@ def build(conditions):
     `model.Built`. Raises ValueError on a circle that is off the board, and
     on a field this engine does not take (`TAKES`): building without it
     would answer another question."""
-    missing = [field for field in conditions.asked() if field not in TAKES]
+    missing = conditions.not_taken(TAKES)
     if missing:
         raise ValueError(
             f"the cpsat engine does not take {', '.join(missing)}: it has no "

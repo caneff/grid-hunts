@@ -58,8 +58,9 @@ from ubahn_finder import DEFAULT_TIMEOUT
 
 CAP_AFTER = 20
 
-# Chris's bar (spec #781): a PySAT engine wins only if it is at least this
-# many times faster than CP-SAT at every one of these cases.
+# Chris's bar (spec #781): an engine wins only if it is at least this many
+# times faster than the engine it is read against (CP-SAT unless `report` is
+# given `--against`, #223) at every one of these cases.
 BAR = 2
 # The engine the bar is read against unless `report` is given another,
 # whatever the finder's default is.

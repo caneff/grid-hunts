@@ -4,7 +4,8 @@ Choco-Banana laid over the grid cells and the number cells (spec #781).
 Conditions in, valid hybrid grids out, one per seed, repeats removed. The
 model is built from the conditions and solved once per seed, steered by the
 seed (on cpsat its own random order and direction over the edges, on the
-PySAT engines its own random first guess for each edge); nothing is sampled
+PySAT engines its own random first guess for each edge, on clingo its seed
+with a random sign for each choice); nothing is sampled
 first and thrown away. The solver is given no outside number. `verify` re-reads every grid
 with `hybrid.py`, which states the rules with no solver.
 
@@ -49,8 +50,7 @@ Conditions are flags:
                                clauses, with a propagator that refuses a
                                network broken apart before the grid is
                                full) or clingo (`hybrid_clingo.py`, an ASP
-                               program with connectivity as reachability;
-                               no Battenberg markings yet).
+                               program with connectivity as reachability).
                                pysat-lazy unless given.
     --timeout SECONDS          the limit on one solve, 60 unless given.
                                `classify` makes up to two solves: on cpsat
@@ -329,12 +329,11 @@ def _conditions(own):
     condition `--engine` does not take."""
     try:
         conditions = parse_conditions(own)
-        for field in conditions.asked():
-            if field not in ENGINES[own.engine].TAKES:
-                raise ValueError(
-                    f"--{field.replace('_', '-')}: --engine {own.engine} does "
-                    f"not take {field}"
-                )
+        for field in conditions.not_taken(ENGINES[own.engine].TAKES):
+            raise ValueError(
+                f"--{field.replace('_', '-')}: --engine {own.engine} does "
+                f"not take {field}"
+            )
     except ValueError as e:
         raise Usage(e) from e
     return conditions
@@ -419,6 +418,8 @@ def _classify(own, rest):
     mine = argparse.ArgumentParser(prog="hybrid_finder classify")
     mine.add_argument("--workers", type=int, default=1)
     workers = mine.parse_args(rest[1:]).workers
+    if workers < 1:
+        raise Usage(f"--workers is 1 or more, got {workers}")
     print("\n".join(classify(conditions, own.engine, own.timeout, workers)))
     return 0
 

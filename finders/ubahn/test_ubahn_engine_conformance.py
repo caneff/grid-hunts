@@ -2,8 +2,9 @@
 
 Every entry of `hybrid_engines.ENGINES` answers the same 4x4 cases through
 both of its calls, a grid for a seed and a classification, and the answers
-are judged by the solver-free rules: `hybrid.failures` for a grid and the
-decision log's word (§ Hybrid, the 4x4 answers) for a classification. A rule
+are judged by the solver-free rules: `hybrid.failures` for a grid, and for a
+classification the decision log's word (§ Hybrid, the 4x4 answers) or, on a
+row the log has no answer for, the word its comment in `CASES` sources. A rule
 change that one engine misses fails here and names that engine. Each engine
 declares the conditions it takes (`TAKES`); a case that asks for a field an
 engine does not take is an expected refusal for it, not a skipped row. `brute.py` stays out of this: it
@@ -69,6 +70,8 @@ CASES = (
         cond(("c1:turn", "c4:turn"), network.Exactly.parse("2:cross:r2")),
         "not_unique",
     ),
+    # Not in the decision log: 1 of brute.py's 18 grids of the 4x4 passes
+    # `hybrid.failures` under it (2026-12-10, spec #218's review).
     ("1 straight in r1", cond(exactly=network.Exactly.parse("1:straight:r1")), "unique"),
     *(
         (f"marking {mark}", cond(marks=(mark,)), "unique")
@@ -127,7 +130,7 @@ def conform(name, engine, label, conditions, word):
     def grid(seed):
         return engine.grid(conditions, random.Random(seed), time_limit=TIME_LIMIT)
 
-    missing = [field for field in conditions.asked() if field not in engine.TAKES]
+    missing = conditions.not_taken(engine.TAKES)
     if missing:
         reason = REFUSAL.format(", ".join(missing))
         for what, call in (("classify", classify), ("grid", lambda: grid(0))):
@@ -168,20 +171,20 @@ def conform(name, engine, label, conditions, word):
 
 def seeded(name, engine):
     """One seed gives one grid on every run, and the seeds between them give
-    more than one grid of the no-condition 4x4, which has many."""
+    more than one grid of the no-condition 4x4, which has many. Each of
+    `VARIETY` seeds is run twice: two seeds can share a grid, so a lone pair
+    lets an engine that ignores its seed pass about one run in ten."""
     plain = cond()
-    first, again = (
-        engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT)
-        for seed in (0, 0)
-    )
+
+    def run(seed):
+        return engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT)
+
+    pairs = [(run(seed), run(seed)) for seed in range(VARIETY)]
     check(
-        f"{name}: seed 0 gives the same grid twice",
-        first.status == "found" and first.network == again.network,
+        f"{name}: each of {VARIETY} seeds gives the same grid twice",
+        all(a.status == "found" and a.network == b.network for a, b in pairs),
     )
-    grids = {
-        engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT).network
-        for seed in range(VARIETY)
-    }
+    grids = {a.network for a, _ in pairs}
     check(
         f"{name}: {VARIETY} seeds give more than one grid ({len(grids)})",
         len(grids) > 1,

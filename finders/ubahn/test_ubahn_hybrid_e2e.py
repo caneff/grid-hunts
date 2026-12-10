@@ -156,6 +156,13 @@ with tempfile.TemporaryDirectory() as d:
             f"classify on {engine} with no time: timeout, never an answer",
             r.returncode == 0 and r.stdout.startswith("timeout:"),
         )
+        r = run_cli(HERE / "hybrid_finder.py", "classify", *BOARD,
+            "--engine", engine, "--workers", "0",
+        )  # fmt: skip
+        check(
+            f"classify on {engine} with --workers 0 is refused, exit 2, naming it",
+            r.returncode == 2 and "--workers is 1 or more" in r.stderr,
+        )
 
     progress = []
     for engine in hybrid_engines.ENGINES:

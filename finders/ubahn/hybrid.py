@@ -87,6 +87,12 @@ class Conditions(NamedTuple):
             if getattr(self, field) != default
         )
 
+    def not_taken(self, takes):
+        """The fields asked for (`asked`) that are not in `takes`, an
+        engine's `TAKES`: the one test of whether an engine takes these
+        conditions."""
+        return [field for field in self.asked() if field not in takes]
+
     def asking(self, number_circles=None, battenberg=None, battenberg_only=None):
         """These conditions with the number of circles on number cells, the
         marked windows (any iterable of them) or the negative constraint
