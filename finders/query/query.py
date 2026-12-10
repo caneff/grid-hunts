@@ -20,7 +20,9 @@ The finder module's `load(board_path)` reads BOARD and returns the finder:
     clues                       the board's clue list
     size                        (rows, columns) of its picture
     build(clues)                a fresh CP-SAT model and its variables by
-                                name, {name: IntVar}
+                                name, {name: IntVar}. A clue only constrains:
+                                leaving one out loses no solution (`drop-one`
+                                relies on it and does not check it)
     cell_of(name)               the (row, column) a variable belongs to
     draw(canvas, solution, marked)
                                 the board's clues and, unless `solution` is
@@ -261,19 +263,19 @@ def climb(finder, key, time_limit):
 
 
 DROP_VERDICT = {"found": "needed", "infeasible": "droppable"}
-NO_VERDICTS = {"not_unique": "not unique", "infeasible": "no solution"}
+NOTHING_TO_DROP = {"not_unique": "not unique", "infeasible": "no solution"}
 
 
 def drop_one(finder, time_limit):
-    """The full board is proved unique once; each clue then costs one solve,
-    for a solution of the rest that differs from the board's own."""
+    """The whole board's `unique` is asked once. Only a unique board has its
+    clues solved, each once, for a solution that differs from the board's."""
     status, found = unique_on(*finder.build(finder.clues), time_limit)
-    if status in NO_VERDICTS:
+    if status in NOTHING_TO_DROP:
         yield Answer(
             status,
             found,
             fields={"droppable": [], "capped": []},
-            caption=f"{NO_VERDICTS[status]}: no clue judged",
+            caption=f"{NOTHING_TO_DROP[status]}: no clue judged",
             summary=True,
         )
         return
