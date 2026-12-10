@@ -1,0 +1,181 @@
+"""The two-stage hunt on the hunt protocol (`isofill_finder.py`): a 5x5 board
+with one opener line is hunted, its records name the whole board, `verify DIR`
+passes them and rejects a record with its added lines gone, and `summary DIR`
+and `links DIR` report them. A link carries the board and no digits.
+
+    uv run finders/isofill_greatest/test_isofill_finder.py
+"""
+
+import itertools
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "hunt"))
+
+# isort: split
+import short_link
+from board import parse_cell
+from cli_checks import read_jsonl, run_cli
+from isofill_finder import IsofillFinder, _parser
+from model import IsofillModel
+
+FINDER = HERE / "isofill_finder.py"
+N = 5
+OPENER = [["r1c1", "r2c1", "r3c1"]]
+
+
+def cells(lines):
+    return [[parse_cell(name) for name in line] for line in lines]
+
+
+def succeed(*args):
+    run = run_cli(FINDER, *args)
+    assert run.returncode == 0, f"{args}: {run.stderr[-2000:]}"
+    return run.stdout
+
+
+def check_records(records):
+    """Each record is a whole board: opener and added lines make its grid the
+    only grid, proved on CP-SAT."""
+    assert records, "the hunt found nothing"
+    for record in records:
+        assert (record["size"], record["opener"]) == (N, OPENER), record
+        grid = tuple(tuple(map(int, row)) for row in record["grid"])
+        lines = cells(record["opener"] + record["lines"])
+        proof = IsofillModel(N, lines).check(60)
+        assert (proof.status, proof.first) == ("unique", grid), proof
+        assert record["independent"] == "unique", record
+
+
+def check_verify(out, records):
+    succeed("verify", out)
+    verdicts = read_jsonl(out / "verified.jsonl")[1:]
+    assert [v["ok"] for v in verdicts] == [True] * len(records), verdicts
+    # The opener alone does not fix the grid, so a record that lost its added
+    # lines is rejected.
+    bare = [{**records[0], "lines": []}, *records[1:]]
+    saved = (out / "examples.jsonl").read_text()
+    (out / "examples.jsonl").write_text("".join(json.dumps(r) + "\n" for r in bare))
+    succeed("verify", out)
+    first = read_jsonl(out / "verified.jsonl")[1]
+    assert not first["ok"] and "not_unique" in first["reason"], first
+    # A grid that breaks the rules is rejected by `rules.py`, which names the
+    # broken one; a line drawn twice keeps the grid unique and breaks the
+    # drawing rules.
+    rows = records[0]["grid"]
+    other = next(d for d in "01234" if d != rows[0][0])
+    broken = {**records[0], "grid": [other + rows[0][1:], *rows[1:]]}
+    doubled = {**records[0], "lines": records[0]["lines"] + records[0]["lines"][:1]}
+    for record, reason in ((broken, "digit "), (doubled, "drawing rules")):
+        (out / "examples.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in [record, *records[1:]])
+        )
+        succeed("verify", out)
+        first = read_jsonl(out / "verified.jsonl")[1]
+        assert not first["ok"] and first["reason"].startswith(reason), first
+    (out / "examples.jsonl").write_text(saved)
+    succeed("verify", out)
+
+
+def check_timeouts(out, records):
+    """CP-SAT out of time leaves a hit standing on the SAT proof, and says so;
+    the SAT proof out of time rejects it."""
+    succeed("verify", out, "--check-time-limit", "0")
+    verdicts = read_jsonl(out / "verified.jsonl")[1:]
+    assert all(v["ok"] and "model.py timed out" in v["reason"] for v in verdicts), (
+        verdicts
+    )
+    succeed("verify", out, "--time-limit", "0")
+    verdicts = read_jsonl(out / "verified.jsonl")[1:]
+    assert [(v["ok"], v["reason"]) for v in verdicts] == [
+        (False, "SAT engine: timeout")
+    ] * len(records), verdicts
+    succeed("verify", out)
+
+
+def check_branch_is_drawn():
+    """A T is one stroke that steps only between neighbours and visits every
+    cell of the line."""
+    tee = [(0, 0), (0, 1), (0, 2), (1, 1), (2, 1)]
+    finder = IsofillFinder(args=_parser().parse_args([]))
+    doc = finder.link_document({"size": N, "opener": [tee], "lines": []})
+    (drawn,) = [c for c in doc["puzzle"]["constraints"] if c["type"] == 2000]
+    points = [(int(p["y"]), int(p["x"])) for p in drawn["lines"][0]]
+    assert set(points) == set(tee), points
+    for a, b in itertools.pairwise(points):
+        assert abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1, points
+
+
+def check_refuses_overlap_any(board, out):
+    run = run_cli(
+        FINDER, "--board", board, "--out", out, "--seeds", "0:1", "--overlap", "any"
+    )
+    assert run.returncode == 2 and "--overlap any" in run.stderr, run.stderr[-500:]
+    assert not out.exists()
+
+
+def check_summary(out, records):
+    text = succeed("summary", out)
+    for record in records:
+        added = " ".join("-".join(line) for line in record["lines"])
+        assert added in text, (added, text)
+    assert text.count("proved on model.py too") == len(records), text
+    assert f"{N}x{N}, 1 opener lines" in text, text
+
+
+def check_links(out, records, fake):
+    succeed("links", out)
+    links = sorted((out / "links").glob("*.txt"))
+    assert len(links) == len(records), links
+    docs = [
+        short_link.fake_doc(fake, link.read_text().strip())["puzzle"] for link in links
+    ]
+    boards = []
+    for doc in docs:
+        assert (doc["width"], doc["height"], doc["maxDigit"]) == (N, N, N - 1), doc
+        assert doc["cells"] == [{}] * N * N, "a link must carry no digits"
+        names = [
+            c["name"]
+            for constraint in doc["constraints"]
+            for c in constraint.get("definition", {}).get("components", [])
+        ]
+        assert names == ["IsofillComponent", "GreatestLineComponent"], names
+        (greatest,) = [c for c in doc["constraints"] if "groups" in c.get("input", {})]
+        (drawn,) = [c for c in doc["constraints"] if c["type"] == 2000]
+        groups = [sorted(g["cells"]) for g in greatest["input"]["groups"]]
+        strokes = [
+            sorted({int(p["y"]) * N + int(p["x"]) for p in line})
+            for line in drawn["lines"]
+        ]
+        assert strokes == groups, (strokes, groups)
+        boards.append(groups)
+    wanted = [
+        [sorted(r * N + c for r, c in line) for line in cells(x["opener"] + x["lines"])]
+        for x in records
+    ]
+    assert sorted(boards) == sorted(wanted), (boards, wanted)
+
+
+def main():
+    check_branch_is_drawn()
+    with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
+        board = Path(tmp) / "board.json"
+        board.write_text(json.dumps({"size": N, "lines": OPENER}))
+        out = Path(tmp) / "hunt"
+        check_refuses_overlap_any(board, out)
+        succeed("--board", board, "--out", out, "--seeds", "0:4")
+        records = read_jsonl(out / "examples.jsonl")
+        check_records(records)
+        check_verify(out, records)
+        check_timeouts(out, records)
+        check_summary(out, records)
+        check_links(out, records, fake)
+    print(f"ok: {len(records)} hits hunted, verified, summarised and linked")
+
+
+if __name__ == "__main__":
+    main()

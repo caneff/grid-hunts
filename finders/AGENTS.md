@@ -93,7 +93,8 @@ README before reusing anything there.
   code reads and writes hunt files only through it (a test may read them with
   `cli_checks.read_jsonl`). `finders/qqrr/hunt/tie_finder.py`, a new finder
   over `chan_big.py`'s model, is the first real one. On the protocol (they
-  call `driver.run`): halver, doppelganger_rank, ubahn, hybrid and qqrr's
-  `tie_finder`. Not on it: counting_shaded and qqrr's checker and sweep
-  scripts. A new finder folder needs a BUILD file before
-  the gate passes: `docs/pants.md`.
+  call `driver.run`): halver, doppelganger_rank, ubahn, hybrid, qqrr's
+  `tie_finder` and `isofill_greatest/isofill_finder.py` (the two-stage
+  hunt). Not on it: counting_shaded and qqrr's checker and sweep scripts. A
+  new finder folder needs a BUILD file before the gate passes:
+  `docs/pants.md`.
