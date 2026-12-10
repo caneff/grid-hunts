@@ -33,7 +33,15 @@ import network
 
 PROGRAM = Path(__file__).with_suffix(".lp")
 TAKES = frozenset(
-    {"rows", "cols", "circles", "exactly", "blank_strip", "min_bananas", "number_circles"}
+    {
+        "rows",
+        "cols",
+        "circles",
+        "exactly",
+        "blank_strip",
+        "min_bananas",
+        "number_circles",
+    }
 )
 # How often clingo picks a variable at random, out of 1, besides its random
 # sign: enough that two seeds give two grids of a small board.
