@@ -1,8 +1,7 @@
 """The isofill board with greatest lines on PySAT with CaDiCaL, after the
 U-Bahn finder's PySAT engines (`finders/ubahn/sat_model.py`). On Chris's
-drawn 10x10 board a full uniqueness answer takes 5.2 s on one core, where
-CP-SAT's flow model found no grid in 300 s (decision log,
-`docs/research/2026-11-28-isofill-greatest-decision-log.md`).
+drawn 10x10 board (`fixtures/`, 2026-11-29) a full uniqueness answer took
+5.2 s on one core, where CP-SAT's flow model found no grid in 300 s.
 
 Variables: `x[p, d]`, cell p holds digit d, exactly one per cell; and the
 order encoding `o[p, v]`, cell p holds at least v (v = 1..n-1), channelled
@@ -27,11 +26,10 @@ cells, or two components that both hold set cells, is refused by a clause:
 not that set cell (or not both), or some cell next to the component takes
 the digit. The propagator forces no literals: forcing them was 2.6 times
 slower over 12 boards. On those boards (10 grids each, one core) the run took
-59.5 s in total, against 304.6 s for the distance encoding it replaced
-(every cell of a digit within n - 1 steps of the digit's first cell) and
-10.6 s for no connectivity at all. Both count every 4x4 and 5x5 grid,
-2,808 and 480,720 (decision log, "A connectivity propagator on PySAT,
-measured" and "The flood in C, forcing, and the interface cost").
+59.5 s in total, against 304.6 s for a distance encoding (every cell of a
+digit within n - 1 steps of the digit's first cell) and 10.6 s for no
+connectivity at all. Both connectivity encodings count every 4x4 and 5x5
+grid, 2,808 and 480,720.
 
 Lazy cuts stay as a safety net: each full assignment is flood filled per
 digit, and a component C of digit d short of n cells gets a cut, not all
@@ -43,8 +41,8 @@ is newer than the build, into the git-ignored `target/` beside this file
 128-bit mask).
 
 The solver is incremental, so learned clauses stay for the next solve.
-`check` is two solves on one solver, the first grid then that grid
-forbidden; `second_to(target)` is one, when the target is already known.
+`second_to(target)` is the uniqueness answer for a known grid: one solve with
+that grid forbidden.
 """
 
 import ctypes
@@ -237,7 +235,11 @@ class SatIsofill:
             if abs(p[0] - q[0]) + abs(p[1] - q[1]) >= n:
                 for d in range(n):
                     add([-x[p, d], -x[q, d]])
-        self._connect(x)
+        # Connectivity in full: the propagator, watching every `x`.
+        self.connectivity = _Connectivity(n, x)
+        self.solver.connect_propagator(self.connectivity)
+        for v in x.values():
+            self.solver.observe(v)
         # `domains` ({cell: possible digits}, from `domains.py`): every other
         # digit of the cell is false. Every grid of the board keeps them.
         for p, possible in (domains or {}).items():
@@ -247,13 +249,6 @@ class SatIsofill:
         self.lines = []
         for line in lines:
             self.add_line(line)
-
-    def _connect(self, x):
-        """Connectivity in full: the propagator, watching every `x`."""
-        self.connectivity = _Connectivity(self.n, x)
-        self.solver.connect_propagator(self.connectivity)
-        for v in x.values():
-            self.solver.observe(v)
 
     def _at_least(self, p, v):
         """The literal `cell p >= v`, or None for v <= 0 (always true)."""
@@ -366,20 +361,3 @@ class SatIsofill:
         if second is False:
             return RuleCheck("unique", target)
         return RuleCheck("not_unique", target, second)
-
-    def check(self, time_limit=10.0):
-        """The five-status uniqueness, as `model.IsofillModel.check` gives
-        it, on this solver: it forbids the first grid it finds."""
-        deadline = time.monotonic() + time_limit
-        first = self.solve(deadline)
-        if first is None:
-            return RuleCheck("timeout")
-        if first is False:
-            return RuleCheck("infeasible")
-        self.forbid(first)
-        second = self.solve(deadline)
-        if second is None:
-            return RuleCheck("timeout", first)
-        if second is False:
-            return RuleCheck("unique", first)
-        return RuleCheck("not_unique", first, second)

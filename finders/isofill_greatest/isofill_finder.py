@@ -10,13 +10,16 @@
 BOARD is the opener (`board.py`). Each seed finds a target the opener plus
 pool lines can make unique with the drawing rules relaxed (`joint.search`,
 overlap `any`, first phases from the seed), then a minimal legal set of pool
-lines for that target (`pack.pack`, `--overlap`). `--trades`, `--min-lines`,
-`--max-short` and `--triangle` steer stage 1 as they do `joint.py`.
+lines for that target (`pack.pack`, `--overlap` `none` or `ends`).
+`--trades`, `--min-lines` and `--triangle` steer which target stage 1 finds;
+`--max-short` also caps the lines stage 2 records.
 
 A record names its whole board: `size`, the `opener` lines, the added
 `lines`, the `grid`. `verify` and `links` read nothing else.
 
-`verify` checks the grid on `rules.py`, then proves the board unique twice: a
+`verify` checks the grid on `rules.py` and the lines against the drawing
+rules (a shared cell an end of both, each line crossed at most once), then
+proves the board unique twice: a
 fresh SAT solve, and CP-SAT (`model.py`), which shares no code with the
 finder. CP-SAT does not finish on some 10x10 boards, so a CP-SAT timeout
 leaves the hit standing on the SAT proof, and the record's `independent` field
@@ -39,11 +42,20 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 
 # isort: split
-from board import board_doc, cell_name, connected, drawn, ends, parse_cell, read_board
+from board import (
+    board_doc,
+    cell_name,
+    check_sharing,
+    connected,
+    drawn,
+    neighbours,
+    parse_cell,
+    read_board,
+)
 from dedupe import IDENTITY
-from domains import read_domains
 from driver import run
-from joint import Joint, build_pool, search, seed_phases, steer
+from joint import Joint, add_pool_args, pool_from, search, seed_phases, steer
+from line_pool import crossed_twice
 from model import IsofillModel
 from pack import pack
 from protocol import Empty, Verdict
@@ -77,8 +89,7 @@ def _stroke(line):
         seen.add(c)
         out.append(c)
         length = len(out)
-        r, col = c
-        for q in ((r + 1, col), (r - 1, col), (r, col + 1), (r, col - 1)):
+        for q in neighbours(c):
             if q in cells and q not in seen:
                 walk(q)
                 out.append(c)
@@ -99,17 +110,7 @@ class IsofillFinder:
         if board is None:
             return
         self.n, self.opener = read_board(board)
-        sizes = {int(v) for v in args.sizes.split(",")} if args.sizes else set()
-        diagonal = (
-            {int(v) for v in args.diagonal.split(",")} if args.diagonal else set()
-        )
-        shared = (
-            sorted({e for line in self.opener for e in ends(line)})
-            if args.share_ends
-            else ()
-        )
-        self.pool, self.diag = build_pool(self.n, self.opener, sizes, diagonal, shared)
-        self.domains = read_domains(args.domains) if args.domains else None
+        self.pool, self.diag, self.domains = pool_from(args, self.n, self.opener)
         self.config = {
             **board_doc(self.n, self.opener),
             **{k: v for k, v in vars(args).items() if k not in ("board", "domains")},
@@ -147,6 +148,7 @@ class IsofillFinder:
             end.grid,
             overlap=a.overlap,
             domains=self.domains,
+            max_short=a.max_short,
             rounds=a.rounds,
             time_limit=self.time_limit,
             log=self._log,
@@ -168,6 +170,16 @@ class IsofillFinder:
         broken = violations(grid, lines)
         if broken:
             return Verdict(False, broken[0])
+        try:
+            check_sharing(lines)
+        except ValueError as e:
+            return Verdict(False, f"drawing rules: {e}")
+        crossed = crossed_twice(lines)
+        if crossed:
+            return Verdict(
+                False,
+                f"drawing rules: the line from {cell_name(crossed[0])} is crossed twice",
+            )
         sat = SatIsofill(n, lines).second_to(grid, self.time_limit).status
         if sat != "unique":
             return Verdict(False, f"SAT engine: {sat}")
@@ -211,10 +223,13 @@ class IsofillFinder:
     def describe_hit(self, record):
         n = record["size"]
         added = " ".join("-".join(line) for line in record["lines"])
+        proof = {
+            "unique": "proved on model.py too",
+            "timeout": "SAT engine only, model.py timed out",
+        }.get(record.get("independent"), "model.py not run")
         return (
             f"{n}x{n}, {len(record['opener'])} opener lines +"
-            f" {len(record['lines'])} added ({added}); model.py:"
-            f" {record.get('independent', 'not run')}"
+            f" {len(record['lines'])} added ({added}); {proof}"
         )
 
     def link_document(self, candidate):
@@ -252,6 +267,12 @@ def main(argv):
     if argv[:1] in (["summary"], ["links"]):
         return run(IsofillFinder(args=_parser().parse_args([])), argv)
     own, rest = _parser().parse_known_args(argv)
+    if own.overlap == "any":
+        print(
+            "isofill_finder: --overlap any draws lines the rules forbid",
+            file=sys.stderr,
+        )
+        return 2
     if rest[:1] == ["verify"]:
         return run(IsofillFinder(args=own), rest)
     if own.board is None:
@@ -263,11 +284,7 @@ def main(argv):
 def _parser():
     p = argparse.ArgumentParser(prog="isofill_finder", add_help=False)
     p.add_argument("--board", type=Path)
-    p.add_argument("--sizes", default="3")
-    p.add_argument("--diagonal", default="3")
-    p.add_argument("--share-ends", action="store_true")
-    p.add_argument("--overlap", choices=["none", "ends", "any"], default="ends")
-    p.add_argument("--domains", type=Path)
+    add_pool_args(p)
     p.add_argument("--trades", action="store_true")
     p.add_argument("--min-lines", type=int)
     p.add_argument("--max-short", type=int)

@@ -33,17 +33,27 @@ def cell_name(cell):
     return f"r{cell[0] + 1}c{cell[1] + 1}"
 
 
-def connected(cells):
-    cells = set(cells)
-    start = next(iter(cells))
-    seen, todo = {start}, [start]
-    while todo:
-        r, c = todo.pop()
-        for q in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+def neighbours(cell):
+    """The four cells orthogonally next to `cell`, on the board or not."""
+    r, c = cell
+    return (r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)
+
+
+def walk(start, cells):
+    """The cells of `cells` reached from `start`, breadth first, so each
+    touches an earlier one."""
+    order, seen = [start], {start}
+    for cell in order:
+        for q in neighbours(cell):
             if q in cells and q not in seen:
                 seen.add(q)
-                todo.append(q)
-    return seen == cells
+                order.append(q)
+    return tuple(order)
+
+
+def connected(cells):
+    cells = set(cells)
+    return len(walk(next(iter(cells)), cells)) == len(cells)
 
 
 def _adjacent(a, b):
@@ -75,21 +85,30 @@ def drawn(line):
     if not connected(line):
         return tuple(line)
     cells = set(line)
-    near = {c: [q for q in sorted(cells) if _adjacent(c, q)] for c in sorted(cells)}
-    start = next((c for c, qs in near.items() if len(qs) == 1), min(cells))
-    order, seen = [start], {start}
-    for c in order:
-        for q in near[c]:
-            if q not in seen:
-                seen.add(q)
-                order.append(q)
-    return tuple(order)
+    leaves = [c for c in sorted(cells) if sum(q in cells for q in neighbours(c)) == 1]
+    return walk(leaves[0] if leaves else min(cells), cells)
+
+
+def check_sharing(lines):
+    """Refuse two lines sharing a cell that is not an end of both. A path
+    with diagonal steps ends at its first and last cell."""
+    line_ends = [
+        ends(line) if connected(line) else {line[0], line[-1]} for line in lines
+    ]
+    used = {}
+    for k, line in enumerate(lines):
+        for cell in line:
+            other = used.setdefault(cell, k)
+            if other != k and not (cell in line_ends[k] and cell in line_ends[other]):
+                raise ValueError(
+                    f"line {k + 1} ({cell_name(line[0])}...): {cell_name(cell)} is on"
+                    f" line {other + 1} too, and not as an end of both"
+                )
 
 
 def check_lines(n, lines):
     """Refuse a line set that breaks the board file's rules (the module
     docstring), naming the line and what is wrong."""
-    used = {}
     for k, line in enumerate(lines):
         label = f"line {k + 1} ({cell_name(line[0])}...)" if line else f"line {k + 1}"
         if len(line) < 3:
@@ -99,16 +118,9 @@ def check_lines(n, lines):
         for cell in line:
             if not all(0 <= v < n for v in cell):
                 raise ValueError(f"{label}: {cell_name(cell)} is off the {n}x{n}")
-            if cell in used and not (
-                cell in ends(line) and cell in ends(lines[used[cell]])
-            ):
-                raise ValueError(
-                    f"{label}: {cell_name(cell)} is on line {used[cell] + 1} too,"
-                    " and not as an end of both"
-                )
-            used.setdefault(cell, k)
         if not connected(line):
             raise ValueError(f"{label} is not orthogonally connected")
+    check_sharing(lines)
 
 
 def read_board(path):

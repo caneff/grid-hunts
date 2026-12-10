@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 # isort: split
-from board import parse_cell, read_board
+from board import cell_name, parse_cell, read_board
 from model import IsofillModel
 
 LINE_COLOR = (235, 90, 90)
@@ -51,7 +51,7 @@ class IsofillQuery:
         if solution is not None:
             for r in range(n):
                 for c in range(n):
-                    canvas.shade_cell(r, c, TINTS[solution[f"r{r + 1}c{c + 1}"] % 10])
+                    canvas.shade_cell(r, c, TINTS[solution[cell_name((r, c))] % 10])
         width = max(2, canvas.cell // 8)
         for k, line in enumerate(self.clues):
             color = DROP_COLOR if k in marked else LINE_COLOR
@@ -63,7 +63,7 @@ class IsofillQuery:
         if solution is not None:
             for r in range(n):
                 for c in range(n):
-                    canvas.digit(r, c, solution[f"r{r + 1}c{c + 1}"])
+                    canvas.digit(r, c, solution[cell_name((r, c))])
 
 
 def load(board_path):

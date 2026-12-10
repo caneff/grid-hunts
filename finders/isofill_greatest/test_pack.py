@@ -16,8 +16,9 @@ sys.path.insert(0, str(HERE))
 # isort: split
 from board import ends
 from joint import Joint, build_pool
+from line_pool import crossed_twice
 from model import IsofillModel
-from pack import pack, saturation
+from pack import pack, read_target, saturation
 from rules import violations
 
 N = 5
@@ -39,6 +40,20 @@ def check_saturation():
     assert saturation(N, [], POOL, SEVERAL, cap=3, time_limit=60) == ("several", 3)
     status, _ = saturation(N, [], POOL, UNIQUE, cap=3, time_limit=0)
     assert status == "timeout", status
+    # A domain map that rules the target out leaves no grid at all.
+    shut = {(0, 0): set()}
+    assert saturation(N, [], POOL, UNIQUE, cap=3, time_limit=60, domains=shut) == (
+        "infeasible",
+        0,
+    )
+    # One grid counted cannot tell unique from several.
+    for cap in (0, 1):
+        try:
+            saturation(N, [], POOL, SEVERAL, cap=cap, time_limit=60)
+        except ValueError as error:
+            assert "takes 2 grids" in str(error), error
+        else:
+            raise AssertionError(f"cap {cap} was accepted")
 
 
 def check_legal_sharing(lines):
@@ -89,6 +104,27 @@ def check_fixed_target():
 def check_no_legal_set():
     out = pack(N, [], POOL, DIAG, SEVERAL, overlap="any", time_limit=60)
     assert out.status == "none", out
+    # The target passes the saturation check (above): here the drawing rules
+    # alone block every set, shared cells under `none` and the three-cell cap.
+    out = pack(N, [], POOL, DIAG, UNIQUE, overlap="none", time_limit=60)
+    assert out.status == "none", out
+    out = pack(N, [], POOL, DIAG, UNIQUE, max_short=0, time_limit=60)
+    assert out.status == "none", out
+
+
+def check_target_is_the_last_grid():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "t.jsonl"
+        records = [{"grid": ["01", "01"]}, {"grid": ["10", "10"]}, {"round": 3}]
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        assert read_target(path) == ((1, 0), (1, 0))
+
+
+def check_crossed_twice():
+    long = ((0, 0), (1, 1), (2, 2))
+    first, second = ((0, 1), (1, 0), (2, 0)), ((1, 2), (2, 1), (3, 1))
+    assert crossed_twice([long, first]) is None
+    assert crossed_twice([long, first, second]) == long
 
 
 def check_refuses_a_bad_target():
@@ -123,9 +159,11 @@ def check_two_stages():
             assert run.returncode == 0, run.stderr
         target = json.loads(first.read_text().splitlines()[-1])
         assert target["hit"], target
+        assert (target["size"], target["opener"]) == (N, []), target
         records = [json.loads(s) for s in second.read_text().splitlines()]
         assert records[0]["saturation"] == "unique", records[0]
         end = records[-1]
+        assert (end["size"], end["opener"]) == (N, []), end
         # Stage 1's own lines are a legal set under `any`, so stage 2 finds one.
         assert (end["status"], end["grid"]) == ("hit", target["grid"]), end
 
@@ -138,6 +176,8 @@ def main():
     check_fixed_target()
     check_no_legal_set()
     check_refuses_a_bad_target()
+    check_target_is_the_last_grid()
+    check_crossed_twice()
     print("ok: two stages, saturation, a minimal legal set or none, bad target refused")
 
 

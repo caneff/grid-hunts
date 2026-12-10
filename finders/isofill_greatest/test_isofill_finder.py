@@ -63,6 +63,20 @@ def check_verify(out, records):
     succeed("verify", out)
     first = read_jsonl(out / "verified.jsonl")[1]
     assert not first["ok"] and "not_unique" in first["reason"], first
+    # A grid that breaks the rules is rejected by `rules.py`, which names the
+    # broken one; a line drawn twice keeps the grid unique and breaks the
+    # drawing rules.
+    rows = records[0]["grid"]
+    other = next(d for d in "01234" if d != rows[0][0])
+    broken = {**records[0], "grid": [other + rows[0][1:], *rows[1:]]}
+    doubled = {**records[0], "lines": records[0]["lines"] + records[0]["lines"][:1]}
+    for record, reason in ((broken, "digit "), (doubled, "drawing rules")):
+        (out / "examples.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in [record, *records[1:]])
+        )
+        succeed("verify", out)
+        first = read_jsonl(out / "verified.jsonl")[1]
+        assert not first["ok"] and first["reason"].startswith(reason), first
     (out / "examples.jsonl").write_text(saved)
     succeed("verify", out)
 
@@ -96,11 +110,20 @@ def check_branch_is_drawn():
         assert abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1, points
 
 
+def check_refuses_overlap_any(board, out):
+    run = run_cli(
+        FINDER, "--board", board, "--out", out, "--seeds", "0:1", "--overlap", "any"
+    )
+    assert run.returncode == 2 and "--overlap any" in run.stderr, run.stderr[-500:]
+    assert not out.exists()
+
+
 def check_summary(out, records):
     text = succeed("summary", out)
     for record in records:
         added = " ".join("-".join(line) for line in record["lines"])
         assert added in text, (added, text)
+    assert text.count("proved on model.py too") == len(records), text
     assert f"{N}x{N}, 1 opener lines" in text, text
 
 
@@ -143,6 +166,7 @@ def main():
         board = Path(tmp) / "board.json"
         board.write_text(json.dumps({"size": N, "lines": OPENER}))
         out = Path(tmp) / "hunt"
+        check_refuses_overlap_any(board, out)
         succeed("--board", board, "--out", out, "--seeds", "0:4")
         records = read_jsonl(out / "examples.jsonl")
         check_records(records)

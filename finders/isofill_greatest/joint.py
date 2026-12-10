@@ -3,19 +3,17 @@ SAT model, so every second grid found constrains every later target.
 
     uv run finders/isofill_greatest/joint.py BOARD OUT.jsonl [--size N]
         [--sizes 3] [--diagonal 3] [--share-ends] [--overlap ends]
-        [--library FILE] [--domains FILE] [--batch 10] [--rounds K]
-        [--time-limit S]
+        [--domains FILE] [--batch 10] [--rounds K] [--time-limit S]
 
 The draw model is the board (`SatIsofill`) plus one switch per candidate
 line: a switched-on line holds on the drawn grid T, and the switched-on lines
-are legal together (`synth.legality_clauses`). Each second grid G a check
+are legal together (`line_pool.legality_clauses`). Each second grid G a check
 finds, and each relabeling of G the base lines allow, adds one clause: some
 switched-on line fails on G. Since a switched-on line holds on T, that clause
 also rules out T = G, so G is never drawn as a target; with G unbreakable by
 every candidate line, the target is forced to G instead (any other target
 would have G as a second grid). The clauses do not depend on T, so nothing
-is thrown away between targets, and grids from earlier hunts (`--library`)
-enter before the first draw.
+is thrown away between targets.
 
 Each round draws (T, lines), then asks the check solver (one for the whole
 run, the lines behind switches) for up to `--batch` grids other than T under
@@ -61,16 +59,15 @@ sys.path.insert(0, str(HERE))
 # isort: split
 from board import cell_name, drawn, ends, read_board
 from domains import read_domains
-from rules import violations
-from sat_model import SatIsofill
-from synth import (
-    Library,
-    _holds,
+from line_pool import (
     class_killers,
     connected_sets,
     diagonal_paths,
+    holds,
     legality_clauses,
 )
+from rules import violations
+from sat_model import SatIsofill
 
 
 class Outcome(NamedTuple):
@@ -233,6 +230,26 @@ def build_pool(n, lines, sizes, diag_sizes, shared):
     return pool, diag
 
 
+def add_pool_args(parser):
+    """The flags `pool_from` reads."""
+    parser.add_argument("--sizes", default="3")
+    parser.add_argument("--diagonal", default="3")
+    parser.add_argument("--share-ends", action="store_true")
+    parser.add_argument("--overlap", choices=["none", "ends", "any"], default="ends")
+    parser.add_argument("--domains", type=Path)
+
+
+def pool_from(args, n, lines):
+    """`(pool, diag, domains)` for the board with `lines`."""
+    sizes = {int(v) for v in args.sizes.split(",")} if args.sizes else set()
+    diag_sizes = {int(v) for v in args.diagonal.split(",")} if args.diagonal else set()
+    shared = (
+        sorted({e for line in lines for e in ends(line)}) if args.share_ends else ()
+    )
+    pool, diag = build_pool(n, lines, sizes, diag_sizes, shared)
+    return pool, diag, read_domains(args.domains) if args.domains else None
+
+
 def steer(joint, min_lines=None, max_short=None, triangle=None):
     """Narrow the draw: at least `min_lines` lines, at most `max_short` of
     three cells, at least `triangle` wholly at row + column <= 7 (1-based)."""
@@ -269,7 +286,6 @@ def search(
     time_limit,
     batch=10,
     log=lambda record: None,
-    library=None,
     relabel=False,
     trade_cuts=False,
     shrink=True,
@@ -294,7 +310,7 @@ def search(
             live = [
                 g
                 for g in local
-                if all(_holds([g[r][c] for r, c in pool[i]]) for i in chosen)
+                if all(holds([g[r][c] for r, c in pool[i]]) for i in chosen)
             ]
             for g in local:
                 joint.add(g, relabel=False)
@@ -330,8 +346,6 @@ def search(
         t0 = time.monotonic()
         for g in found:
             joint.add(g, relabel)
-        if library is not None:
-            library.push(found)
         log(
             {
                 "round": rnd,
@@ -356,12 +370,7 @@ def main(argv):
     p.add_argument("board", type=Path, nargs="?")
     p.add_argument("out", type=Path)
     p.add_argument("--size", type=int, help="an empty board of this size, no BOARD")
-    p.add_argument("--sizes", default="3")
-    p.add_argument("--diagonal", default="3")
-    p.add_argument("--share-ends", action="store_true")
-    p.add_argument("--overlap", choices=["none", "ends", "any"], default="ends")
-    p.add_argument("--library", type=Path)
-    p.add_argument("--domains", type=Path)
+    add_pool_args(p)
     p.add_argument("--batch", type=int, default=10)
     p.add_argument("--rounds", type=int, default=100000)
     p.add_argument("--time-limit", type=float, default=600.0)
@@ -399,11 +408,7 @@ def main(argv):
         n, lines = a.size, []
     else:
         n, lines = read_board(a.board)
-    sizes = {int(v) for v in a.sizes.split(",")} if a.sizes else set()
-    diag_sizes = {int(v) for v in a.diagonal.split(",")} if a.diagonal else set()
-    shared = sorted({e for line in lines for e in ends(line)}) if a.share_ends else ()
-    pool, diag = build_pool(n, lines, sizes, diag_sizes, shared)
-    domains = read_domains(a.domains) if a.domains else None
+    pool, diag, domains = pool_from(a, n, lines)
     out = a.out.open("a")
 
     def log(rec):
@@ -416,16 +421,11 @@ def main(argv):
     steer(joint, a.min_lines, a.max_short, a.triangle)
     if a.seed:
         seed_phases(joint, random.Random(a.seed))
-    library = Library(a.library, n, lines) if a.library else None
-    preload = library.pull() if library else []
-    for g in preload:
-        joint.add(g, relabel=False)
     log(
         {
             "start": True,
             "n": n,
             "pool": len(pool),
-            "library": len(preload),
             "clauses": joint.clauses,
             "build_s": round(time.monotonic() - t0, 1),
         }
@@ -437,7 +437,6 @@ def main(argv):
         time_limit=a.time_limit,
         batch=a.batch,
         log=log,
-        library=library,
         relabel=a.relabel,
         trade_cuts=a.trades,
     )
@@ -446,6 +445,8 @@ def main(argv):
             {
                 "hit": True,
                 "round": end.round,
+                "size": n,
+                "opener": [[cell_name(c) for c in line] for line in lines],
                 "lines": [[cell_name(c) for c in drawn(pool[i])] for i in end.chosen],
                 "drawn_lines": end.drawn,
                 "grid": ["".join(map(str, r)) for r in end.grid],
