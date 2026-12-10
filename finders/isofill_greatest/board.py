@@ -75,9 +75,7 @@ def drawn(line):
     if not connected(line):
         return tuple(line)
     cells = set(line)
-    near = {
-        c: [q for q in sorted(cells) if _adjacent(c, q)] for c in sorted(cells)
-    }
+    near = {c: [q for q in sorted(cells) if _adjacent(c, q)] for c in sorted(cells)}
     start = next((c for c, qs in near.items() if len(qs) == 1), min(cells))
     order, seen = [start], {start}
     for c in order:

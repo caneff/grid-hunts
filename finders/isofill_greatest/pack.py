@@ -113,7 +113,8 @@ def pack(
 
 def read_target(path):
     """The grid of the last record of `path` that has one."""
-    rows = [r["grid"] for r in hunt_files.read_log(path) if "grid" in r]
+    _, records = hunt_files.read_log(path)
+    rows = [r["grid"] for r in records if "grid" in r]
     if not rows:
         raise ValueError(f"{path} holds no record with a grid")
     return tuple(tuple(map(int, row)) for row in rows[-1])

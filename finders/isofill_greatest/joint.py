@@ -239,9 +239,7 @@ def steer(joint, min_lines=None, max_short=None, triangle=None):
     pool = joint.pool
     short = [joint.on[i] for i, line in enumerate(pool) if len(line) == 3]
     northwest = [
-        joint.on[i]
-        for i, line in enumerate(pool)
-        if all(r + c <= 5 for r, c in line)
+        joint.on[i] for i, line in enumerate(pool) if all(r + c <= 5 for r, c in line)
     ]
     for build, lits, bound in (
         (CardEnc.atleast, joint.on, min_lines),
@@ -448,9 +446,7 @@ def main(argv):
             {
                 "hit": True,
                 "round": end.round,
-                "lines": [
-                    [cell_name(c) for c in drawn(pool[i])] for i in end.chosen
-                ],
+                "lines": [[cell_name(c) for c in drawn(pool[i])] for i in end.chosen],
                 "drawn_lines": end.drawn,
                 "grid": ["".join(map(str, r)) for r in end.grid],
             }

@@ -112,7 +112,7 @@ def main():
     check_hit()
     check_no_legal_set()
     check_refuses_a_bad_target()
-    print("ok: two stages, saturation, a minimal legal set, no set, a bad target refused")
+    print("ok: two stages, saturation, a minimal legal set or none, bad target refused")
 
 
 if __name__ == "__main__":
