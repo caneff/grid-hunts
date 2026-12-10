@@ -90,4 +90,14 @@ number_circle(R,C) :- counts(R,C,_), number_circles(_), value(R,C,V),
 % The kind-count condition: exactly N cells of kind K among `exactly_cell`.
 :- exactly(N,K), N != #count { R,C : exactly_cell(R,C), kind(R,C,K) }.
 
+% Battenberg markings (spec #20): a marked window is a checkerboard window,
+% its diagonal cells sharing a parity and its side-by-side cells differing.
+% Under `battenberg_only`, the negative constraint, every checkerboard window
+% wholly on the board carries a marking, the number strips included.
+whole(R,C) :- cell(R,C), cell(R,C+1), cell(R+1,C), cell(R+1,C+1).
+checker(R,C) :- whole(R,C), odd(R,C), odd(R+1,C+1), even(R,C+1), even(R+1,C).
+checker(R,C) :- whole(R,C), even(R,C), even(R+1,C+1), odd(R,C+1), odd(R+1,C).
+:- marked(R,C), not checker(R,C).
+:- battenberg_only, checker(R,C), not marked(R,C).
+
 #show on/4.
