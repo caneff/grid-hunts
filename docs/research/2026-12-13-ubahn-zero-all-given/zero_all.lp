@@ -1,0 +1,107 @@
+% Plain U-Bahn, every 0 given (2026-12-13). The network rules are
+% `finders/ubahn/hybrid_clingo.lp`'s, word for word (its choice, network,
+% kinds and connectivity sections); nothing of Choco-Banana. `zero_all.py`
+% gives the board as `grid/2` and `edge/4` facts and `n/1`.
+
+{ on(R,C,R2,C2) } :- edge(R,C,R2,C2).
+adj(R,C,R2,C2) :- on(R,C,R2,C2).
+adj(R2,C2,R,C) :- on(R,C,R2,C2).
+
+:- not on(_,_,_,_).
+arms(R,C,N) :- grid(R,C), N = #count { R2,C2 : adj(R,C,R2,C2) }.
+:- arms(R,C,1).
+
+straight(R,C) :- adj(R,C,R,C-1), adj(R,C,R,C+1).
+straight(R,C) :- adj(R,C,R-1,C), adj(R,C,R+1,C).
+kind(R,C,0) :- arms(R,C,2), not straight(R,C).
+kind(R,C,1) :- arms(R,C,2), straight(R,C).
+kind(R,C,2) :- arms(R,C,3).
+kind(R,C,3) :- arms(R,C,4).
+kind(R,C,4) :- arms(R,C,0).
+
+track(R,C) :- grid(R,C), not arms(R,C,0).
+after_track(R,C) :- track(R2,C2), grid(R,C), (R2,C2) < (R,C).
+root(R,C) :- track(R,C), not after_track(R,C).
+reached(R,C) :- root(R,C).
+reached(R2,C2) :- reached(R,C), adj(R,C,R2,C2).
+:- track(R,C), not reached(R,C).
+
+% A line's number for piece kind K is not 0: the line holds a cell of kind K.
+% The four piece numbers only; no blank strip.
+has(r,R,K) :- kind(R,C,K), K < 4.
+has(c,C,K) :- kind(R,C,K), K < 4.
+
+#show on/4.
+#show has/3.
+
+% The second network M, nearest the first: `nedge` holds N's edges, M differs
+% from N in at least one edge, and as few as can be. `zero_all.py` adds this
+% part to the checker only.
+#program check.
+#external nedge(R,C,R2,C2) : edge(R,C,R2,C2).
+diff(R,C,R2,C2) :- on(R,C,R2,C2), not nedge(R,C,R2,C2).
+diff(R,C,R2,C2) :- nedge(R,C,R2,C2), not on(R,C,R2,C2).
+:- not diff(_,_,_,_).
+#minimize { 1,R,C,R2,C2 : diff(R,C,R2,C2) }.
+
+% The first network N, under the answer conditions. `zero_all.py` adds this
+% part to the master only.
+#program master.
+line(r,0..N-1) :- n(N).
+line(c,0..N-1) :- n(N).
+piece(0..3).
+border(0).
+border(N-1) :- n(N).
+zero(X,I,K) :- line(X,I), piece(K), not has(X,I,K).
+
+% At most B numbers are 0: every one is a given.
+#external bound(B) : B = 0..64.
+:- bound(B), #count { X,I,K : zero(X,I,K) } > B.
+
+% Every piece kind somewhere in the answer.
+:- all_kinds, piece(K), not kind(_,_,K).
+% No border turn 0. A track cell on a border line has an arm along it, so
+% every stretch there ends in a turn: border turn 0 means an empty line.
+:- no_lame, line(X,I), border(I), not has(X,I,0).
+% At most Z of a line's four numbers are 0.
+:- max_zeros(Z), line(X,I), #count { K : zero(X,I,K) } > Z.
+
+% One-edge flips. Turning edge E on or off changes the kinds of its two end
+% cells only. Two flips always leave a network: adding an edge between two
+% track cells (no dead end, nothing cut off), and removing an edge of a unit
+% square whose four edges are on, when both ends keep two arms (the square's
+% other three edges still join them). If such a flip leaves every line through
+% E holding the same piece kinds, the flipped network has N's 0s and N is no
+% puzzle. `ep(E,R,C,DR,DC)`: (R,C) is an end of E and (DR,DC) points along E.
+dir(0,1). dir(1,0). dir(0,-1). dir(-1,0).
+arm(R,C,DR,DC) :- adj(R,C,R+DR,C+DC), dir(DR,DC).
+ep(e(R,C,R2,C2),R,C,R2-R,C2-C) :- edge(R,C,R2,C2).
+ep(e(R,C,R2,C2),R2,C2,R-R2,C-C2) :- edge(R,C,R2,C2).
+isep(E,R,C) :- ep(E,R,C,_,_).
+add(e(R,C,R2,C2)) :- edge(R,C,R2,C2), not on(R,C,R2,C2).
+rem(e(R,C,R2,C2)) :- on(R,C,R2,C2).
+narm(E,R,C,DR,DC) :- ep(E,R,C,D1,D2), arm(R,C,DR,DC), (DR,DC) != (D1,D2).
+narm(E,R,C,D1,D2) :- ep(E,R,C,D1,D2), add(E).
+nn(E,R,C,N) :- isep(E,R,C), N = #count { DR,DC : narm(E,R,C,DR,DC) }.
+nstraight(E,R,C) :- narm(E,R,C,DR,DC), narm(E,R,C,-DR,-DC).
+nkind(E,R,C,0) :- nn(E,R,C,2), not nstraight(E,R,C).
+nkind(E,R,C,1) :- nn(E,R,C,2), nstraight(E,R,C).
+nkind(E,R,C,2) :- nn(E,R,C,3).
+nkind(E,R,C,3) :- nn(E,R,C,4).
+sq(e(R,C,R,C+1)) :- on(R,C,R,C+1), on(R-1,C,R-1,C+1), on(R-1,C,R,C), on(R-1,C+1,R,C+1).
+sq(e(R,C,R,C+1)) :- on(R,C,R,C+1), on(R+1,C,R+1,C+1), on(R,C,R+1,C), on(R,C+1,R+1,C+1).
+sq(e(R,C,R+1,C)) :- on(R,C,R+1,C), on(R,C-1,R+1,C-1), on(R,C-1,R,C), on(R+1,C-1,R+1,C).
+sq(e(R,C,R+1,C)) :- on(R,C,R+1,C), on(R,C+1,R+1,C+1), on(R,C,R,C+1), on(R+1,C,R+1,C+1).
+badend(E) :- add(E), isep(E,R,C), not track(R,C).
+badend(E) :- rem(E), isep(E,R,C), nn(E,R,C,N), N < 2.
+badend(E) :- rem(E), not sq(E).
+flip(e(R,C,R2,C2)) :- edge(R,C,R2,C2), not badend(e(R,C,R2,C2)).
+eline(E,r,R) :- isep(E,R,C).
+eline(E,c,C) :- isep(E,R,C).
+oncell(r,R,R,C) :- grid(R,C).
+oncell(c,C,R,C) :- grid(R,C).
+after(E,X,I,K) :- eline(E,X,I), oncell(X,I,R,C), not isep(E,R,C), kind(R,C,K), K < 4.
+after(E,X,I,K) :- eline(E,X,I), oncell(X,I,R,C), nkind(E,R,C,K).
+differs(E) :- eline(E,X,I), piece(K), has(X,I,K), not after(E,X,I,K).
+differs(E) :- after(E,X,I,K), not has(X,I,K).
+:- flips, flip(E), not differs(E).

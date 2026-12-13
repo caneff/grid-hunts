@@ -1,0 +1,440 @@
+"""Plain U-Bahn where every 0 is given, on clingo (2026-12-13).
+
+Chris, 2026-12-13: an 8x8 U-Bahn, only 0 givens, with the added rule that
+all 0s are given, so a number not shown is not 0. A network N is then a
+puzzle exactly when no other network has the same zero pattern (which of the
+4n x 4 piece numbers are 0). The givens are N's zero set, so the fewest
+givens is the fewest zeros.
+
+CEGAR on two clingo controls over `zero_all.lp` (the plain rules of
+`finders/ubahn/hybrid_clingo.lp`):
+
+- the master proposes N under the answer conditions with at most K zeros;
+- the checker looks for a network M != N with N's zero pattern, as
+  assumptions on its `has/3` atoms;
+- a second M bars the pattern, in its 8 images, from the master: every
+  network with it has a second answer, so no puzzle is lost;
+- a unique N is logged and its pattern barred in its 8 images, so each
+  puzzle is listed once per symmetry class.
+
+K rises from `--from` to `--to`; a K whose master has no answer is a proof
+that every puzzle with at most K givens is listed (or none exists).
+
+Answer conditions (Chris's interesting filter): `--all-kinds` (turn,
+straight, branch and cross each in the answer), `--asymmetric` (the shape,
+moved to the top-left corner, equals none of its 7 other images; such N are
+barred one by one, since another network may share the zero pattern),
+`--no-lame` (no border turn 0), `--max-zeros Z` (at most Z of a line's four
+numbers are 0).
+
+    uv run zero_all.py --n 8 --log LOG [--from K] [--to K] [--all-kinds]
+        [--asymmetric] [--no-lame] [--max-zeros Z] [--max-found F]
+        [--minutes M]
+"""
+
+import argparse
+import collections
+import json
+import sys
+import time
+from pathlib import Path
+
+import clingo
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "finders" / "ubahn"))
+import network
+
+PROGRAM = (HERE / "zero_all.lp").read_text()
+NAMES = network.KIND_NAMES
+
+
+def cell_maps(n):
+    """The 8 symmetries of the square board."""
+    m = n - 1
+    return [
+        lambda r, c: (r, c),
+        lambda r, c: (c, m - r),
+        lambda r, c: (m - r, m - c),
+        lambda r, c: (m - c, r),
+        lambda r, c: (r, m - c),
+        lambda r, c: (m - r, c),
+        lambda r, c: (c, r),
+        lambda r, c: (m - c, m - r),
+    ]
+
+
+def map_line(f, x, i):
+    """The image of row or column i under the cell map f."""
+    r, c = (i, 0) if x == "r" else (0, i)
+    r2, c2 = f(r, c)
+    r3, _ = f(*((i, 1) if x == "r" else (1, i)))
+    return ("r", r2) if r2 == r3 else ("c", c2)
+
+
+def pattern_images(pattern, n):
+    out = set()
+    for f in cell_maps(n):
+        out.add(frozenset((*map_line(f, x, i), k) for x, i, k in pattern))
+    return out
+
+
+def shape_symmetric(net, n):
+    """`zero_pernet.shape_symmetric`: N moved to the top-left corner equals
+    one of its 7 other images moved there too."""
+
+    def corner(edges):
+        r0 = min(r for e in edges for r, _ in e)
+        c0 = min(c for e in edges for _, c in e)
+        return frozenset(tuple(sorted((r - r0, c - c0) for r, c in e)) for e in edges)
+
+    images = [
+        frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in net) for f in cell_maps(n)
+    ]
+    base = corner(images[0])
+    return any(corner(image) == base for image in images[1:])
+
+
+def nonzero(net, n):
+    """N's pattern: the (axis, line, kind) whose number is not 0."""
+    rows, cols = network.outside_numbers(net, n, n)
+    return frozenset(
+        (x, i, k)
+        for x, nums in (("r", rows), ("c", cols))
+        for i in range(n)
+        for k in range(4)
+        if nums[i][k]
+    )
+
+
+def kind_map(net, n):
+    """The cells row by row and their kinds (`network.kind_grid` is flat)."""
+    return [(r, c) for r in range(n) for c in range(n)], network.kind_grid(net, n, n)
+
+
+def swap_keeps_connected(net, other, n):
+    """Sound test that swapping `net`'s edges at the changed cells for
+    `other`'s keeps any network connected that agrees with `net` there. H is
+    `other`'s edges at the changed cells. Each removed edge's ends are joined
+    in H, so a path through it reroutes; each H component holds a cell with
+    an arm in `net`, so no new track is cut off."""
+    changed = {c for e in net ^ other for c in e}
+    h = [e for e in other if e[0] in changed or e[1] in changed]
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in h:
+        parent[find(a)] = find(b)
+    for a, b in net - other:
+        if find(a) != find(b):
+            return False
+    track = {c for e in net for c in e}
+    roots = {find(c) for e in h for c in e}
+    good = {find(c) for e in h for c in e if c in track}
+    return roots <= good
+
+
+def map_net(f, net):
+    return frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in net)
+
+
+class Engine:
+    """One clingo control over the plain rules, `master` part optional."""
+
+    def __init__(self, n, master_facts=None, nearest_seconds=None):
+        self.n = n
+        self.ctl = clingo.Control(["--warn=none"])
+        facts = [f"n({n})."]
+        facts += [f"grid({r},{c})." for r in range(n) for c in range(n)]
+        self.edges = network.all_edges(n, n)
+        facts += [f"edge({r},{c},{r2},{c2})." for (r, c), (r2, c2) in self.edges]
+        # Facts first: the program ends inside its `#program master.` part.
+        self.ctl.add("base", [], "\n".join(facts) + "\n" + PROGRAM)
+        parts = [("base", [])]
+        if master_facts is not None:
+            self.ctl.add("master", [], "\n".join(master_facts))
+            parts.append(("master", []))
+        self.nearest_seconds = nearest_seconds
+        if nearest_seconds is not None:
+            parts.append(("check", []))
+            self.ctl.configuration.solve.opt_mode = "opt"
+        self.ctl.ground(parts)
+        atoms = self.ctl.symbolic_atoms
+        self.on = {}
+        for (r, c), (r2, c2) in self.edges:
+            sym = clingo.Function("on", [clingo.Number(v) for v in (r, c, r2, c2)])
+            self.on[(r, c), (r2, c2)] = atoms[sym].literal
+        self.has = {}
+        for x in "rc":
+            for i in range(n):
+                for k in range(4):
+                    sym = clingo.Function(
+                        "has", [clingo.Function(x), clingo.Number(i), clingo.Number(k)]
+                    )
+                    a = atoms[sym]
+                    if a is not None:
+                        self.has[x, i, k] = a.literal
+        self.kind = {}
+        for r in range(n):
+            for c in range(n):
+                for k in range(4):
+                    sym = clingo.Function("kind", [clingo.Number(v) for v in (r, c, k)])
+                    a = atoms[sym]
+                    if a is not None:
+                        self.kind[(r, c), k] = a.literal
+        self.aux = {}
+
+    def solve(self, assumptions=()):
+        """The first answer's network, or None."""
+        found = []
+
+        def keep(model):
+            found.append(
+                frozenset(e for e, lit in self.on.items() if model.is_true(lit))
+            )
+            return False
+
+        self.ctl.solve(assumptions=list(assumptions), on_model=keep)
+        return found[0] if found else None
+
+    def forbid(self, body):
+        with self.ctl.backend() as b:
+            b.add_rule([], body)
+
+    def bar_pattern(self, pattern):
+        """No network has exactly this nonzero set. False when some kind it
+        holds cannot occur, so the cut is void."""
+        if not pattern <= set(self.has):
+            return False
+        self.forbid([lit if p in pattern else -lit for p, lit in self.has.items()])
+        return True
+
+    def bar_network(self, net):
+        self.forbid([lit if e in net else -lit for e, lit in self.on.items()])
+
+    def second(self, net, pattern):
+        """The network nearest `net` (fewest edges differ) with `pattern` as
+        its nonzero set, the best found in `nearest_seconds`, or None when
+        there is none. Raises TimeoutError when no answer came in time."""
+        for e in self.edges:
+            sym = clingo.Function("nedge", [clingo.Number(v) for v in (*e[0], *e[1])])
+            self.ctl.assign_external(sym, e in net)
+        assume = [lit if p in pattern else -lit for p, lit in self.has.items()]
+        best = []
+
+        def keep(model):
+            best.append(
+                frozenset(e for e, lit in self.on.items() if model.is_true(lit))
+            )
+
+        with self.ctl.solve(assumptions=assume, on_model=keep, async_=True) as h:
+            if not h.wait(self.nearest_seconds):
+                h.cancel()
+            result = h.get()
+        if best:
+            return best[-1]
+        if result.unsatisfiable:
+            return None
+        raise TimeoutError
+
+    def has_outside(self, line, k, skip):
+        """An atom true when line `line` holds kind k off the cells `skip`;
+        None when no such cell can hold it."""
+        key = (line, k, skip)
+        if key not in self.aux:
+            x, i = line
+            cells = [(i, c) if x == "r" else (c, i) for c in range(self.n)]
+            lits = [
+                self.kind[cell, k]
+                for cell in cells
+                if cell not in skip and (cell, k) in self.kind
+            ]
+            atom = None
+            if lits:
+                with self.ctl.backend() as b:
+                    atom = b.add_atom()
+                    for lit in lits:
+                        b.add_rule([atom], [lit])
+            self.aux[key] = atom
+        return self.aux[key]
+
+    def local_cut(self, net, other):
+        """Bar every network N' that `other` beats the way it beats `net`:
+        N' has `net`'s arms on each cell where the two differ, and each kind
+        the swap adds to or takes from a line is on that line elsewhere. The
+        swap of N' is then a network with N''s 0s, if the swap keeps it
+        connected (`swap_keeps_connected`); returns False when that test
+        fails and no cut is made."""
+        n = self.n
+        if not swap_keeps_connected(net, other, n):
+            return False
+        changed = frozenset(c for e in net ^ other for c in e)
+        kn = dict(zip(*kind_map(net, n), strict=True))
+        km = dict(zip(*kind_map(other, n), strict=True))
+        body = []
+        for e, lit in self.on.items():
+            if e[0] in changed or e[1] in changed:
+                body.append(lit if e in net else -lit)
+        lines = {("r", r) for r, _ in changed} | {("c", c) for _, c in changed}
+        for x, i in lines:
+            on_line = [c for c in changed if (c[0] if x == "r" else c[1]) == i]
+            before = {kn[c] for c in on_line} - {network.BLANK}
+            after = {km[c] for c in on_line} - {network.BLANK}
+            for k in before ^ after:
+                atom = self.has_outside((x, i), k, changed)
+                if atom is None:
+                    return False
+                body.append(atom)
+        self.forbid(body)
+        return True
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=8)
+    ap.add_argument("--log", required=True)
+    ap.add_argument("--from", dest="lo", type=int, default=0)
+    ap.add_argument("--to", type=int, default=64)
+    ap.add_argument("--all-kinds", action="store_true")
+    ap.add_argument("--asymmetric", action="store_true")
+    ap.add_argument("--no-lame", action="store_true")
+    ap.add_argument("--max-zeros", type=int)
+    ap.add_argument(
+        "--max-found",
+        type=int,
+        default=1000,
+        help="stop once this many puzzles are listed",
+    )
+    ap.add_argument("--minutes", type=float, default=60)
+    ap.add_argument(
+        "--no-flips",
+        action="store_true",
+        help="leave out the one-edge flip rules (a control)",
+    )
+    ap.add_argument(
+        "--no-local",
+        action="store_true",
+        help="cut each second network's zero pattern only (a control)",
+    )
+    ap.add_argument("--nearest-seconds", type=float, default=2.0)
+    ap.add_argument(
+        "--descend",
+        action="store_true",
+        help="start at K = --to; after each puzzle drop K below its zeros; "
+        "a K with none proves the minimum, then list every puzzle there",
+    )
+    a = ap.parse_args(argv)
+    n = a.n
+    t0 = time.monotonic()
+    deadline = t0 + 60 * a.minutes
+    config = {k: v for k, v in vars(a).items() if k not in ("log", "minutes")}
+
+    flags = []
+    if a.all_kinds:
+        flags.append("all_kinds.")
+    if a.no_lame:
+        flags.append("no_lame.")
+    if a.max_zeros is not None:
+        flags.append(f"max_zeros({a.max_zeros}).")
+    if not a.no_flips:
+        flags.append("flips.")
+    master = Engine(n, flags)
+    check = Engine(n, nearest_seconds=a.nearest_seconds)
+    counts = {"rounds": 0, "cuts": 0, "local": 0, "symmetric": 0, "found": 0}
+    last = time.monotonic()
+
+    def log(**line):
+        line = {**config, **counts, "seconds": round(time.monotonic() - t0, 1), **line}
+        with Path(a.log).open("a") as f:
+            f.write(json.dumps(line) + "\n")
+        print(json.dumps(line), flush=True)
+
+    def set_bound(k):
+        for b in range(65):
+            master.ctl.assign_external(
+                clingo.Function("bound", [clingo.Number(b)]), b == k
+            )
+
+    # Ascending: K from --from to --to. Descending: K = --to, lowered below
+    # each puzzle found; the first K with none proves the minimum is K + 1,
+    # and K + 1 is then searched again to list every puzzle there (the ones
+    # already found are barred, so each is listed once).
+    plan = iter(range(a.lo, a.to + 1)) if not a.descend else None
+    k = a.to if a.descend else next(plan)
+    listing = False
+    sizes = collections.Counter()
+    while True:
+        set_bound(k)
+        lowered = False
+        while True:
+            if time.monotonic() >= deadline:
+                return log(k=k, verdict="timeout")
+            net = master.solve()
+            if net is None:
+                log(k=k, verdict="none", nearest=sorted(sizes.items()))
+                break
+            counts["rounds"] += 1
+            if a.asymmetric and shape_symmetric(net, n):
+                counts["symmetric"] += 1
+                master.bar_network(net)
+                continue
+            pattern = nonzero(net, n)
+            try:
+                other = check.second(net, pattern)
+            except TimeoutError:
+                return log(k=k, verdict="timeout", where="checker")
+            for image in pattern_images(pattern, n):
+                if master.bar_pattern(image):
+                    counts["cuts"] += 1
+            if other is not None:
+                sizes[len({c for e in net ^ other for c in e})] += 1
+            if time.monotonic() - last >= 60:
+                last = time.monotonic()
+                log(k=k, verdict="running", nearest=sorted(sizes.items()))
+            if other is not None:
+                if not a.no_local:
+                    for f in cell_maps(n):
+                        if master.local_cut(map_net(f, net), map_net(f, other)):
+                            counts["local"] += 1
+                continue
+            counts["found"] += 1
+            zeros = sorted(
+                f"{x}{i + 1}:{NAMES[kd]}=0"
+                for x, i in [("r", i) for i in range(n)] + [("c", i) for i in range(n)]
+                for kd in range(4)
+                if (x, i, kd) not in pattern
+            )
+            log(
+                k=k,
+                verdict="found",
+                givens=zeros,
+                zeros=len(zeros),
+                drawing=network.drawing(net, n, n),
+            )
+            if counts["found"] >= a.max_found:
+                return log(k=k, verdict="max-found")
+            if a.descend and not listing:
+                k, lowered = len(zeros) - 1, True
+                break
+        if not a.descend:
+            k = next(plan, None)
+            if k is None:
+                return log(verdict="done")
+        elif lowered:
+            continue
+        elif listing or k == a.to:
+            return log(verdict="done")
+        else:
+            log(k=k + 1, verdict="minimum", note=f"none at {k}: the fewest is {k + 1}")
+            k, listing = k + 1, True
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

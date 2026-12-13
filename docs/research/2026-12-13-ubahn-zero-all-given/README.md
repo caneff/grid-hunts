@@ -1,0 +1,77 @@
+# U-Bahn, only 0 givens, every 0 given (2026-12-13)
+
+**Question (Chris, 2026-12-13).** Another only-0s U-Bahn hunt on 8x8, with
+the interesting filter kept, plus a new rule: **all 0s are given**, so a
+number not shown is not 0. Engine: clingo ("make sure we are using clingo
+too").
+
+Under the rule a network N is a puzzle exactly when no other network has the
+same zero pattern (which of the 64 piece numbers, 4 kinds by 16 lines, are
+0). The givens are N's zero set, so fewest givens means fewest 0s.
+
+**Filter (Chris's pick, 2026-12-13: items 1 to 5).** Asymmetric shape
+(`--asymmetric`), every piece kind in the answer (`--all-kinds`), no border
+turn 0 (`--no-lame`; under the rule that means every border line is used),
+at most 2 of a line's four numbers 0 (`--max-zeros 2`), no blank strip.
+Dropped from the last hunt: `--max-doubles`, `--cross-branch`,
+`--min-cols`, `--row-turns`/`--col-turns`/`--max-col-turns`,
+`--forced-box`/`--max-boxes`, `--min-turns`.
+
+## Method
+
+`zero_all.py` over `zero_all.lp`, whose network rules are
+`finders/ubahn/hybrid_clingo.lp`'s word for word. CEGAR on two clingo
+controls:
+
+- the master proposes N under the filter with at most K zeros, K rising;
+- the checker finds the network M nearest N (fewest edges differ, best in
+  `--nearest-seconds`) with N's zero pattern;
+- a second M bars the pattern in its 8 images, and a **local cut**: every
+  N' with N's arms on the cells N and M differ on, and each kind the swap
+  adds to or takes from a line present elsewhere on that line, swaps to a
+  network with N''s 0s. Sound only when the swap cannot disconnect, which
+  `swap_keeps_connected` tests (each removed edge's ends joined by M's edges
+  at the changed cells, and every such component touching N's track); when
+  it fails, only the pattern is cut;
+- **one-edge flip rules** in the master, up front: adding an edge between two
+  track cells, or removing an edge of a unit square whose four edges are on
+  with both ends keeping two arms, always leaves a network; if the flip keeps
+  every line's set of kinds, N is no puzzle.
+
+Chris, 2026-12-13, "can we be smarter": the first version cut one zero
+pattern per round and grew about 10 times a K on 6x6 (none at 7 in 3 s,
+timed out at 8 after 4 minutes). On 8x8 (filter on, K = 20) clingo's first M
+changes about 40 of 64 cells; the nearest M changes 2 cells (one edge) in
+24 of 25 candidates and 3 in the last, about 0.01 s each. That is what the
+flip rules and local cuts use.
+
+## Preflight
+
+1. **Known bounds.** None carry over: the earlier zero hunts (`../2026-12-05-ubahn-parity-mirror/`)
+   chose a subset of 0s with no negative rule; here the givens are forced
+   and the hidden numbers carry "not 0".
+2. **Corpus.** None reasoned from; the 6x6 and 8x8 measurements above come
+   from this script with the flags named.
+3. **Orbit vs space.** The master ranges over all networks under the filter;
+   each found puzzle bars its pattern's 8 images, so the list is one per
+   symmetry class.
+4. **Lesson contradicted.** "Cuts only pay when each kills a family": the
+   pattern cut kills one pattern; the local cut and flip rules are the
+   family cuts.
+5. **Artefact control.** `brute_check.py N [flags]` lists every network of
+   an N x N board, groups by zero pattern, and checks `zero_all.py` lists
+   the same classes with every cut, with `--no-flips`, with `--no-local`,
+   and with both off; the switches drop the rules from the program, so the
+   control does change the model.
+6. **Oracle.** A K whose master has no answer is a proof that the list up to
+   K is complete; no bound is read off a sample.
+7. **Cheap necessary conditions.** The one-edge flip rules.
+
+## Decision log
+
+| When | Decision | Rests on | Cost |
+|-|-|-|-|
+| 2026-12-13 | Givens are N's whole zero set; hidden numbers are not 0 | Chris's rule | - |
+| 2026-12-13 | Filter items 1 to 5 | Chris's pick | - |
+| 2026-12-13 | clingo for master and checker | Chris | - |
+| 2026-12-13 | Nearest-M local cuts and one-edge flip rules | 8x8 nearest-M measurement above | - |
