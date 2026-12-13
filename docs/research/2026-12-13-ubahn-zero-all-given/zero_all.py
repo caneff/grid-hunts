@@ -266,34 +266,62 @@ class Engine:
         return self.aux[key]
 
     def local_cut(self, net, other):
-        """Bar every network N' that `other` beats the way it beats `net`:
-        N' has `net`'s arms on each cell where the two differ, and each kind
-        the swap adds to or takes from a line is on that line elsewhere. The
-        swap of N' is then a network with N''s 0s, if the swap keeps it
-        connected (`swap_keeps_connected`); returns False when that test
-        fails and no cut is made."""
+        """Bar every network N' that `other` beats the way it beats `net`,
+        at every offset where the swap fits on the board: N' has `net`'s
+        arms on each cell where the two differ (moved by the offset), and
+        each kind the swap adds to or takes from a line is on that line
+        elsewhere. The swap of N' is then a network with N''s 0s, if the swap
+        keeps it connected (`swap_keeps_connected`, which reads only the arms
+        at the changed cells, so it holds at every offset). Returns how many
+        offsets were cut, or the reason none was: "connected" or "outside"."""
         n = self.n
         if not swap_keeps_connected(net, other, n):
-            return False
+            return "connected"
         changed = frozenset(c for e in net ^ other for c in e)
         kn = dict(zip(*kind_map(net, n), strict=True))
         km = dict(zip(*kind_map(other, n), strict=True))
-        body = []
-        for e, lit in self.on.items():
-            if e[0] in changed or e[1] in changed:
-                body.append(lit if e in net else -lit)
-        lines = {("r", r) for r, _ in changed} | {("c", c) for _, c in changed}
-        for x, i in lines:
+        steps = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        arms = {
+            (c, d): tuple(sorted((c, (c[0] + d[0], c[1] + d[1])))) in net
+            for c in changed
+            for d in steps
+        }
+        toggles = []
+        for x, i in {("r", r) for r, _ in changed} | {("c", c) for _, c in changed}:
             on_line = [c for c in changed if (c[0] if x == "r" else c[1]) == i]
             before = {kn[c] for c in on_line} - {network.BLANK}
             after = {km[c] for c in on_line} - {network.BLANK}
-            for k in before ^ after:
-                atom = self.has_outside((x, i), k, changed)
-                if atom is None:
-                    return False
-                body.append(atom)
-        self.forbid(body)
-        return True
+            toggles += [(x, i, k) for k in before ^ after]
+        rows = [r for r, _ in changed]
+        cols = [c for _, c in changed]
+        cut = 0
+        for dr in range(-min(rows), n - max(rows)):
+            for dc in range(-min(cols), n - max(cols)):
+                body = self._placed(changed, arms, toggles, dr, dc)
+                if body is not None:
+                    self.forbid(body)
+                    cut += 1
+        return cut or "outside"
+
+    def _placed(self, changed, arms, toggles, dr, dc):
+        """The local cut's body with the swap moved by (dr, dc), or None when
+        it cannot occur there (an arm off the board, a kind with no cell)."""
+        moved = frozenset((r + dr, c + dc) for r, c in changed)
+        body = []
+        for ((r, c), (sr, sc)), present in arms.items():
+            a, b = (r + dr, c + dc), (r + dr + sr, c + dc + sc)
+            lit = self.on.get(tuple(sorted((a, b))))
+            if lit is None:
+                if present:
+                    return None
+                continue
+            body.append(lit if present else -lit)
+        for x, i, k in toggles:
+            atom = self.has_outside((x, i + (dr if x == "r" else dc)), k, moved)
+            if atom is None:
+                return None
+            body.append(atom)
+        return body
 
 
 def main(argv):
@@ -370,6 +398,7 @@ def main(argv):
     k = a.to if a.descend else next(plan)
     listing = False
     sizes = collections.Counter()
+    fails = collections.Counter()
     while True:
         set_bound(k)
         lowered = False
@@ -397,12 +426,20 @@ def main(argv):
                 sizes[len({c for e in net ^ other for c in e})] += 1
             if time.monotonic() - last >= 60:
                 last = time.monotonic()
-                log(k=k, verdict="running", nearest=sorted(sizes.items()))
+                log(
+                    k=k,
+                    verdict="running",
+                    nearest=sorted(sizes.items()),
+                    local_fails=dict(fails),
+                )
             if other is not None:
                 if not a.no_local:
                     for f in cell_maps(n):
-                        if master.local_cut(map_net(f, net), map_net(f, other)):
-                            counts["local"] += 1
+                        got = master.local_cut(map_net(f, net), map_net(f, other))
+                        if isinstance(got, int):
+                            counts["local"] += got
+                        else:
+                            fails[got] += 1
                 continue
             counts["found"] += 1
             zeros = sorted(

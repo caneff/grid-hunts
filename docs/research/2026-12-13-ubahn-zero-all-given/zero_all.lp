@@ -68,11 +68,12 @@ zero(X,I,K) :- line(X,I), piece(K), not has(X,I,K).
 
 % One-edge flips. Turning edge E on or off changes the kinds of its two end
 % cells only. Two flips always leave a network: adding an edge between two
-% track cells (no dead end, nothing cut off), and removing an edge of a unit
-% square whose four edges are on, when both ends keep two arms (the square's
-% other three edges still join them). If such a flip leaves every line through
-% E holding the same piece kinds, the flipped network has N's 0s and N is no
-% puzzle. `ep(E,R,C,DR,DC)`: (R,C) is an end of E and (DR,DC) points along E.
+% track cells (no dead end, nothing cut off), and removing an edge that is no
+% bridge, when both ends keep two arms (a path without it still joins its
+% ends; `rr(E,R,C)`: (R,C) is reached from E's first end without E). If such
+% a flip leaves every line through E holding the same piece kinds, the
+% flipped network has N's 0s and N is no puzzle. `ep(E,R,C,DR,DC)`: (R,C) is
+% an end of E and (DR,DC) points along E.
 dir(0,1). dir(1,0). dir(0,-1). dir(-1,0).
 arm(R,C,DR,DC) :- adj(R,C,R+DR,C+DC), dir(DR,DC).
 ep(e(R,C,R2,C2),R,C,R2-R,C2-C) :- edge(R,C,R2,C2).
@@ -88,13 +89,12 @@ nkind(E,R,C,0) :- nn(E,R,C,2), not nstraight(E,R,C).
 nkind(E,R,C,1) :- nn(E,R,C,2), nstraight(E,R,C).
 nkind(E,R,C,2) :- nn(E,R,C,3).
 nkind(E,R,C,3) :- nn(E,R,C,4).
-sq(e(R,C,R,C+1)) :- on(R,C,R,C+1), on(R-1,C,R-1,C+1), on(R-1,C,R,C), on(R-1,C+1,R,C+1).
-sq(e(R,C,R,C+1)) :- on(R,C,R,C+1), on(R+1,C,R+1,C+1), on(R,C,R+1,C), on(R,C+1,R+1,C+1).
-sq(e(R,C,R+1,C)) :- on(R,C,R+1,C), on(R,C-1,R+1,C-1), on(R,C-1,R,C), on(R+1,C-1,R+1,C).
-sq(e(R,C,R+1,C)) :- on(R,C,R+1,C), on(R,C+1,R+1,C+1), on(R,C,R,C+1), on(R+1,C,R+1,C+1).
+rr(e(R,C,R2,C2),R,C) :- on(R,C,R2,C2).
+rr(E,R2,C2) :- rr(E,R,C), adj(R,C,R2,C2), E != e(R,C,R2,C2), E != e(R2,C2,R,C).
+cyc(e(R,C,R2,C2)) :- rr(e(R,C,R2,C2),R2,C2).
 badend(E) :- add(E), isep(E,R,C), not track(R,C).
 badend(E) :- rem(E), isep(E,R,C), nn(E,R,C,N), N < 2.
-badend(E) :- rem(E), not sq(E).
+badend(E) :- rem(E), not cyc(E).
 flip(e(R,C,R2,C2)) :- edge(R,C,R2,C2), not badend(e(R,C,R2,C2)).
 eline(E,r,R) :- isep(E,R,C).
 eline(E,c,C) :- isep(E,R,C).
