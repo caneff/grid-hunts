@@ -9,7 +9,8 @@ link with only the zeros shown and no blank strip, read back.
 
     uv run verify_links.py OUT.txt runs/8x8-descend.jsonl ... [--title T] [--author A]
 
-`--title` and `--author` set the Penpa+ puzzle's title (default "U-Bahn") and
+The rules' paragraphs get a blank line between them. `--title` and
+`--author` set the Penpa+ puzzle's title (default "U-Bahn") and
 author (default none), as for Null-bahn #2: `--title "Null-bahn #2" --author
 ChinStrap`.
 """
@@ -48,18 +49,20 @@ def check(n, net, givens):
     return sat._solve(assume, float("inf")) is False
 
 
-def titled(title, author):
-    """Penpa+'s title and author fields set, by wrapping `penpa.payload`."""
+def styled(title, author):
+    """Penpa+'s title and author fields set and a blank line between the
+    rules' paragraphs, by wrapping `penpa.payload`."""
     plain = penpa.payload
+    newline = penpa._escape("\n")
 
     def payload(*args, **kwargs):
         text = plain(*args, **kwargs)
         head, rest = text.split("\n", 1)
-        head = head.replace(
-            "Title: " + penpa._escape(penpa.TITLE), "Title: " + penpa._escape(title), 1
-        )
-        head = head.replace(",Author: ,", ",Author: " + penpa._escape(author) + ",", 1)
-        return head + "\n" + rest
+        fields = head.split(",")
+        fields[15] = "Title: " + penpa._escape(title)
+        fields[16] = "Author: " + penpa._escape(author)
+        fields[18] = fields[18].replace(newline, newline * 2)
+        return ",".join(fields) + "\n" + rest
 
     penpa.payload = payload
 
@@ -71,8 +74,7 @@ def main(argv):
             at = argv.index(flag)
             opts[flag] = argv[at + 1]
             del argv[at : at + 2]
-    if opts:
-        titled(opts.get("--title", penpa.TITLE), opts.get("--author", ""))
+    styled(opts.get("--title", penpa.TITLE), opts.get("--author", ""))
     out, logs = argv[0], argv[1:]
     lines = []
     for log in logs:
