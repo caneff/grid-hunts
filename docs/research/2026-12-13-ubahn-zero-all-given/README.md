@@ -131,3 +131,4 @@ built. The run with the non-bridge flip rule and moved local cuts
 | 2026-12-13 | Descend from K = 32 instead of ascending | Chris: K is far above 7; ascending took 15 s at K = 6 and over 180 s at 7 | 120 min, K = 26 left open |
 | 2026-12-13 | Link rule text: "Every 0 is given. Empty clues are never 0." | Chris's wording | - |
 | 2026-12-13 | The 27-zero puzzle is Null-bahn #2; faster-search ideas parked under Later | Chris | - |
+| 2026-12-13 | Rule line opens "Negative Constraint on 0s:" (Penpa+ links; Null-bahn #2 SudokuPad v2) | Chris | - |

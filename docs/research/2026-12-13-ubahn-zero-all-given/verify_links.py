@@ -28,7 +28,7 @@ import penpa
 import sat_model
 from sat_check import SatMirror
 
-RULE = "Every 0 is given. Empty clues are never 0."
+RULE = "Negative Constraint on 0s: Every 0 is given. Empty clues are never 0."
 PIECES = range(4)  # turn, straight, branch, cross
 
 
