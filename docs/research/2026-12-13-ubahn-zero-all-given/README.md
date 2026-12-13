@@ -85,7 +85,10 @@ Chris picked the 27-zero puzzle (2026-12-13) as Null-bahn #2, renamed **Null-Bah
 Ideas for a faster search, parked by Chris (2026-12-13) while Null-Bahn #0 is
 built. The run with the non-bridge flip rule and moved local cuts
 (`runs/8x8-descend-v2.jsonl`) shows what is left: its second networks change
-3 cells (70%) or 4 (27%), and 95% of local cuts fail `swap_keeps_connected`.
+3 cells (73%) or 4 (24%), and 95% of local cuts fail `swap_keeps_connected`.
+That run (`--to 26`, 120 minutes) timed out at K = 26 with none found and no
+proof: 37,123 rounds against the first run's 27,000 there, 186 a minute over
+its last ten minutes, so K = 26 stays open.
 
 1. **Pair flip rule.** Remove a non-bridge edge and add a nearby edge between
    two track cells, every line keeping its piece kinds: a master rule like the
