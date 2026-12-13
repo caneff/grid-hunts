@@ -7,7 +7,11 @@ assumed 0 and every other piece count at least 1, and the second solve,
 with the found network barred, must come back unsatisfiable. Then a Penpa+
 link with only the zeros shown and no blank strip, read back.
 
-    uv run verify_links.py OUT.txt runs/8x8-descend.jsonl ...
+    uv run verify_links.py OUT.txt runs/8x8-descend.jsonl ... [--title T] [--author A]
+
+`--title` and `--author` set the Penpa+ puzzle's title (default "U-Bahn") and
+author (default none), as for Null-bahn #2: `--title "Null-bahn #2" --author
+ChinStrap`.
 """
 
 import json
@@ -20,6 +24,7 @@ sys.path.insert(0, str(HERE.parent / "2026-12-05-ubahn-parity-mirror"))
 import hunt  # puts finders/ubahn on the path
 import links
 import network
+import penpa
 import sat_model
 from sat_check import SatMirror
 
@@ -43,7 +48,31 @@ def check(n, net, givens):
     return sat._solve(assume, float("inf")) is False
 
 
+def titled(title, author):
+    """Penpa+'s title and author fields set, by wrapping `penpa.payload`."""
+    plain = penpa.payload
+
+    def payload(*args, **kwargs):
+        text = plain(*args, **kwargs)
+        head, rest = text.split("\n", 1)
+        head = head.replace(
+            "Title: " + penpa._escape(penpa.TITLE), "Title: " + penpa._escape(title), 1
+        )
+        head = head.replace(",Author: ,", ",Author: " + penpa._escape(author) + ",", 1)
+        return head + "\n" + rest
+
+    penpa.payload = payload
+
+
 def main(argv):
+    opts = {}
+    for flag in ("--title", "--author"):
+        if flag in argv:
+            at = argv.index(flag)
+            opts[flag] = argv[at + 1]
+            del argv[at : at + 2]
+    if opts:
+        titled(opts.get("--title", penpa.TITLE), opts.get("--author", ""))
     out, logs = argv[0], argv[1:]
     lines = []
     for log in logs:

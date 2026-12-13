@@ -68,6 +68,36 @@ flip rules and local cuts use.
   assumed at least 1, the found network barred, and the second solve
   unsatisfiable. The link is read back (`links.read_back`). Passed.
 
+## Null-bahn #2
+
+Chris picked the 27-zero puzzle (2026-12-13) as **Null-bahn #2**:
+
+- Penpa+: `null-bahn-2-penpa.txt`, minted by `verify_links.py --title
+  "Null-bahn #2" --author ChinStrap` (the same checks as `links.txt`).
+- SudokuPad: sudokupad-art `puzzles/null_bahn_2/` (v1), Null-bahn #1's look
+  for an 8x8 grid with no blank strip.
+
+## Later
+
+Ideas for a faster search, parked by Chris (2026-12-13) while Null-bahn #2 is
+built. The run with the non-bridge flip rule and moved local cuts
+(`runs/8x8-descend-v2.jsonl`) shows what is left: its second networks change
+3 cells (70%) or 4 (27%), and 95% of local cuts fail `swap_keeps_connected`.
+
+1. **Pair flip rule.** Remove a non-bridge edge and add a nearby edge between
+   two track cells, every line keeping its piece kinds: a master rule like the
+   one-edge flips, covering the 3- and 4-cell second networks.
+2. **Symmetry breaking in the master.** A puzzle stays one under the board's 8
+   symmetries; a tie-allowing order (top-half zeros at least bottom-half, and
+   so on) lets the master propose one orientation, up to 8x fewer rounds.
+3. **Connectivity carried in the local cut.** When a swap reroutes outside the
+   changed cells, add a reachability condition to the cut instead of dropping it.
+4. **Raise the lower bound from below.** An ascending run with the new rules,
+   to narrow 7 to 27 even if K = 26 does not close.
+5. **Multi-threaded clingo** (`--parallel-mode`), within the machine-load rules.
+6. **Domain heuristics** toward few zeros, to find a 26 sooner if one exists
+   (proves nothing).
+
 ## Preflight
 
 1. **Known bounds.** None carry over: the earlier zero hunts (`../2026-12-05-ubahn-parity-mirror/`)
@@ -100,3 +130,4 @@ flip rules and local cuts use.
 | 2026-12-13 | Nearest-M local cuts and one-edge flip rules | 8x8 nearest-M measurement above | - |
 | 2026-12-13 | Descend from K = 32 instead of ascending | Chris: K is far above 7; ascending took 15 s at K = 6 and over 180 s at 7 | 120 min, K = 26 left open |
 | 2026-12-13 | Link rule text: "Every 0 is given. Empty clues are never 0." | Chris's wording | - |
+| 2026-12-13 | The 27-zero puzzle is Null-bahn #2; faster-search ideas parked under Later | Chris | - |
