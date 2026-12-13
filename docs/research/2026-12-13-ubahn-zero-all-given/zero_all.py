@@ -27,9 +27,14 @@ barred one by one, since another network may share the zero pattern),
 `--no-lame` (no border turn 0), `--max-zeros Z` (at most Z of a line's four
 numbers are 0).
 
+`--near LOG --radius D` searches only the networks that differ from LOG's
+first found network in at most D edges (Chris, 2026-12-13: look for a puzzle
+with fewer zeros near Null-Bahn #0). A K with none is then a proof for that
+ball only.
+
     uv run zero_all.py --n 8 --log LOG [--from K] [--to K] [--all-kinds]
         [--asymmetric] [--no-lame] [--max-zeros Z] [--max-found F]
-        [--minutes M]
+        [--minutes M] [--near LOG --radius D]
 """
 
 import argparse
@@ -106,6 +111,12 @@ def nonzero(net, n):
         for k in range(4)
         if nums[i][k]
     )
+
+
+def zeros_of(net, n):
+    """N's zero set: the (axis, line, kind) whose number is 0."""
+    every = {(x, i, k) for x in "rc" for i in range(n) for k in range(4)}
+    return every - nonzero(net, n)
 
 
 def kind_map(net, n):
@@ -358,6 +369,13 @@ def main(argv):
         help="start at K = --to; after each puzzle drop K below its zeros; "
         "a K with none proves the minimum, then list every puzzle there",
     )
+    ap.add_argument("--near", help="a log whose first found network is the centre")
+    ap.add_argument("--radius", type=int, help="edges that may differ from it")
+    ap.add_argument(
+        "--witness",
+        help="a control: a log of known puzzles; each minute, check the master "
+        "still allows each one not yet found, and stop with verdict 'cut' if not",
+    )
     a = ap.parse_args(argv)
     n = a.n
     t0 = time.monotonic()
@@ -373,7 +391,26 @@ def main(argv):
         flags.append(f"max_zeros({a.max_zeros}).")
     if not a.no_flips:
         flags.append("flips.")
+    if a.near:
+        centre = next(
+            json.loads(raw)
+            for raw in Path(a.near).read_text().splitlines()
+            if json.loads(raw).get("verdict") == "found"
+        )
+        seed = network.from_drawing(centre["drawing"])
+        flags += [f"seed({r},{c},{r2},{c2})." for (r, c), (r2, c2) in seed]
+        flags.append(
+            f":- #count {{ R,C,R2,C2 : on(R,C,R2,C2), not seed(R,C,R2,C2) ; "
+            f"R,C,R2,C2 : seed(R,C,R2,C2), not on(R,C,R2,C2) }} > {a.radius}."
+        )
     master = Engine(n, flags)
+    witnesses = []
+    if a.witness:
+        for raw in Path(a.witness).read_text().splitlines():
+            rec = json.loads(raw)
+            if rec.get("verdict") == "found":
+                witnesses.append(network.from_drawing(rec["drawing"]))
+    found_patterns = set()
     check = Engine(n, nearest_seconds=a.nearest_seconds)
     counts = {"rounds": 0, "cuts": 0, "local": 0, "symmetric": 0, "found": 0}
     last = time.monotonic()
@@ -426,6 +463,17 @@ def main(argv):
                 sizes[len({c for e in net ^ other for c in e})] += 1
             if time.monotonic() - last >= 60:
                 last = time.monotonic()
+                for w in witnesses:
+                    if any(
+                        img in found_patterns
+                        for img in pattern_images(nonzero(w, n), n)
+                    ):
+                        continue
+                    if len(zeros_of(w, n)) > k:
+                        continue
+                    lits = [lit if e in w else -lit for e, lit in master.on.items()]
+                    if master.solve(lits) is None:
+                        return log(k=k, verdict="cut", witness=network.drawing(w, n, n))
                 log(
                     k=k,
                     verdict="running",
@@ -442,6 +490,7 @@ def main(argv):
                             fails[got] += 1
                 continue
             counts["found"] += 1
+            found_patterns.add(pattern)
             zeros = sorted(
                 f"{x}{i + 1}:{NAMES[kd]}=0"
                 for x, i in [("r", i) for i in range(n)] + [("c", i) for i in range(n)]

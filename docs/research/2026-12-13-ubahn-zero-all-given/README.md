@@ -80,6 +80,30 @@ Chris picked the 27-zero puzzle (2026-12-13) as Null-bahn #2, renamed **Null-Bah
 - SudokuPad: sudokupad-art `puzzles/null_bahn_0/` (v3), Null-bahn #1's look
   for an 8x8 grid with no blank strip.
 
+## Why the full search missed 24s (2026-12-13)
+
+`zero_all.py --near LOG --radius D` searches only the networks within D edges
+of a known puzzle. Radius 4 around Null-Bahn #0 (27 zeros) gave 27 puzzles
+with 24 to 26 zeros in 6 s (`runs/8x8-near4-r4.jsonl`, all passing
+`verify_links.py`), where the two full runs found none at K = 26 in 3.5 hours.
+
+- **Not a bad cut.** `--witness` checks each minute that the master still
+  allows every known puzzle not yet found. A 20-minute full run at K = 26
+  with the 27 as witnesses (`runs/8x8-witness.jsonl`, 11,621 rounds) never
+  lost one; barring a witness's pattern by hand makes the check fail, so it
+  can.
+- **Search order.** Puzzles are rare and bunched: near one, most small edits
+  keep the network pinned down by its 0s. The master's proposals follow
+  clingo's own search, which wanders the large regions with no puzzle in them.
+- **Lessons.** Finding and proving are separate jobs: climb from cluster to
+  cluster to find low counts (`climb.py`), and run the global search only to
+  prove, with `--witness`. Necessary conditions in the master (flip rules)
+  steer it toward networks with no obvious second network, which is where
+  puzzles are. A short neighbourhood test would have shown the bunching
+  before two 2-hour runs.
+- **Floor.** Proven only that 6 or fewer zeros is impossible (the first
+  ascending run); that is where the run stopped, not a likely minimum.
+
 ## Later
 
 Ideas for a faster search, parked by Chris (2026-12-13) while Null-Bahn #0 is
