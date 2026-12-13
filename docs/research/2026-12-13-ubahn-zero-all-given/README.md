@@ -99,3 +99,4 @@ flip rules and local cuts use.
 | 2026-12-13 | clingo for master and checker | Chris | - |
 | 2026-12-13 | Nearest-M local cuts and one-edge flip rules | 8x8 nearest-M measurement above | - |
 | 2026-12-13 | Descend from K = 32 instead of ascending | Chris: K is far above 7; ascending took 15 s at K = 6 and over 180 s at 7 | 120 min, K = 26 left open |
+| 2026-12-13 | Link rule text: "Every 0 is given. Empty clues are never 0." | Chris's wording | - |

@@ -23,7 +23,7 @@ import network
 import sat_model
 from sat_check import SatMirror
 
-RULE = "Every 0 is given: a number not shown is not 0."
+RULE = "Every 0 is given. Empty clues are never 0."
 PIECES = range(4)  # turn, straight, branch, cross
 
 
