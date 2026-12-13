@@ -45,6 +45,29 @@ changes about 40 of 64 cells; the nearest M changes 2 cells (one edge) in
 24 of 25 candidates and 3 in the last, about 0.01 s each. That is what the
 flip rules and local cuts use.
 
+## Results (8x8, filter items 1 to 5)
+
+`runs/8x8-descend.jsonl`: `zero_all.py --n 8 --descend --to 32 --all-kinds
+--asymmetric --no-lame --max-zeros 2 --minutes 120`.
+
+- **One puzzle with 27 zeros**, found at 881 s (K = 32, 12,938 rounds). Its
+  givens and Penpa+ link are in `links.txt`.
+- **K = 26 is open.** The search ran there from 900 s to the 7,200 s limit,
+  27,000 more rounds, and neither found a 26-zero puzzle nor proved none
+  exists. So the fewest zeros under this filter is somewhere from 7
+  (`timing-8x8.jsonl` proves none at K ≤ 6) to 27.
+- **Nearest second networks are small.** Over the 40,160 rounds the nearest
+  M with the same pattern changed 2 cells 13,598 times, 3 cells 15,064, 4
+  cells 9,974, 5 cells 1,191 and 6 or more 330. The run added 24,408 local
+  cuts in 40,292 rounds; each cut still bars only the networks that match N
+  at the changed cells, so the master keeps proposing near neighbours of
+  networks already refuted.
+- **Second engine.** `verify_links.py` checks the found network
+  (`network.why_not_network`), that its givens are exactly its zeros, and its
+  uniqueness on PySAT/CaDiCaL: every given assumed 0, every other piece count
+  assumed at least 1, the found network barred, and the second solve
+  unsatisfiable. The link is read back (`links.read_back`). Passed.
+
 ## Preflight
 
 1. **Known bounds.** None carry over: the earlier zero hunts (`../2026-12-05-ubahn-parity-mirror/`)
@@ -75,3 +98,4 @@ flip rules and local cuts use.
 | 2026-12-13 | Filter items 1 to 5 | Chris's pick | - |
 | 2026-12-13 | clingo for master and checker | Chris | - |
 | 2026-12-13 | Nearest-M local cuts and one-edge flip rules | 8x8 nearest-M measurement above | - |
+| 2026-12-13 | Descend from K = 32 instead of ascending | Chris: K is far above 7; ascending took 15 s at K = 6 and over 180 s at 7 | 120 min, K = 26 left open |
