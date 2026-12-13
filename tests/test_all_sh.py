@@ -314,8 +314,8 @@ def changed(script, *args, path=None):
 
 
 LINT = [
-    "uvx ruff check finders tests",
-    "uvx ruff format --check finders tests",
+    "uv run ruff check finders tests",
+    "uv run ruff format --check finders tests",
     "uv lock --check",
 ]
 ALWAYS = ["uv run tests/test_all_sh.py", "uv run tests/test_pants_edges.py"]

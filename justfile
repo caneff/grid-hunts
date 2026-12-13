@@ -7,8 +7,8 @@ lint:
 
 [doc("Auto-fix and format the finders in place.")]
 fmt:
-    uvx ruff check --fix finders tests
-    uvx ruff format finders tests
+    uv run ruff check --fix finders tests
+    uv run ruff format finders tests
 
 [doc("Every finder test except the slow ones, found by glob.")]
 test:
