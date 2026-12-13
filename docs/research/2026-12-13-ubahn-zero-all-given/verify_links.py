@@ -11,7 +11,7 @@ link with only the zeros shown and no blank strip, read back.
 
 The rules' paragraphs get a blank line between them. `--title` and
 `--author` set the Penpa+ puzzle's title (default "U-Bahn") and
-author (default none), as for Null-bahn #2: `--title "Null-bahn #2" --author
+author (default none), as for Null-Bahn #0: `--title "Null-Bahn #0" --author
 ChinStrap`.
 """
 

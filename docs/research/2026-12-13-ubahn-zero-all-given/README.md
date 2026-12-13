@@ -68,20 +68,21 @@ flip rules and local cuts use.
   assumed at least 1, the found network barred, and the second solve
   unsatisfiable. The link is read back (`links.read_back`). Passed.
 
-## Null-bahn #2
+## Null-Bahn #0
 
-Chris picked the 27-zero puzzle (2026-12-13) as **Null-bahn #2**:
+Chris picked the 27-zero puzzle (2026-12-13) as Null-bahn #2, renamed **Null-Bahn #0** the same day:
 
-- Penpa+ short link (Chris, 2026-12-13): https://tinyurl.com/5yrv4vf8, which
-  redirects to the link in `null-bahn-2-penpa.txt` (checked 2026-12-13).
-- Penpa+: `null-bahn-2-penpa.txt`, minted by `verify_links.py --title
-  "Null-bahn #2" --author ChinStrap` (the same checks as `links.txt`).
-- SudokuPad: sudokupad-art `puzzles/null_bahn_2/` (v1), Null-bahn #1's look
+- Penpa+ short link (Chris, 2026-12-13): https://tinyurl.com/5yrv4vf8 redirects
+  to the link titled Null-bahn #2, from before the rename; the current link,
+  titled Null-Bahn #0, has no short link yet.
+- Penpa+: `null-bahn-0-penpa.txt`, minted by `verify_links.py --title
+  "Null-Bahn #0" --author ChinStrap` (the same checks as `links.txt`).
+- SudokuPad: sudokupad-art `puzzles/null_bahn_0/` (v3), Null-bahn #1's look
   for an 8x8 grid with no blank strip.
 
 ## Later
 
-Ideas for a faster search, parked by Chris (2026-12-13) while Null-bahn #2 is
+Ideas for a faster search, parked by Chris (2026-12-13) while Null-Bahn #0 is
 built. The run with the non-bridge flip rule and moved local cuts
 (`runs/8x8-descend-v2.jsonl`) shows what is left: its second networks change
 3 cells (70%) or 4 (27%), and 95% of local cuts fail `swap_keeps_connected`.
@@ -134,3 +135,4 @@ built. The run with the non-bridge flip rule and moved local cuts
 | 2026-12-13 | Link rule text: "Every 0 is given. Empty clues are never 0." | Chris's wording | - |
 | 2026-12-13 | The 27-zero puzzle is Null-bahn #2; faster-search ideas parked under Later | Chris | - |
 | 2026-12-13 | Rule line opens "Negative Constraint on 0s:" (Penpa+ links; Null-bahn #2 SudokuPad v2) | Chris | - |
+| 2026-12-13 | Renamed Null-Bahn #0 (Penpa+ title; SudokuPad v3 in `puzzles/null_bahn_0/`) | Chris | - |
