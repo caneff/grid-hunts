@@ -72,6 +72,8 @@ flip rules and local cuts use.
 
 Chris picked the 27-zero puzzle (2026-12-13) as **Null-bahn #2**:
 
+- Penpa+ short link (Chris, 2026-12-13): https://tinyurl.com/5yrv4vf8, which
+  redirects to the link in `null-bahn-2-penpa.txt` (checked 2026-12-13).
 - Penpa+: `null-bahn-2-penpa.txt`, minted by `verify_links.py --title
   "Null-bahn #2" --author ChinStrap` (the same checks as `links.txt`).
 - SudokuPad: sudokupad-art `puzzles/null_bahn_2/` (v1), Null-bahn #1's look
