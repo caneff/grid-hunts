@@ -101,6 +101,10 @@ with 24 to 26 zeros in 6 s (`runs/8x8-near4-r4.jsonl`, all passing
   steer it toward networks with no obvious second network, which is where
   puzzles are. A short neighbourhood test would have shown the bunching
   before two 2-hour runs.
+- **Climb result.** `climb.py` from the 24s (`runs/8x8-climb.jsonl`, 20
+  minutes) went 23, 22, 21, 20, 19: one puzzle at each, every one passing
+  `verify_links.py`. Around the 19 there is none with 18 within 6 edges
+  (proved in that ball); radius 8 timed out at 10 minutes. Best found: **19**.
 - **Floor.** Proven only that 6 or fewer zeros is impossible (the first
   ascending run); that is where the run stopped, not a likely minimum.
 
