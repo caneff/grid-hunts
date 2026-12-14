@@ -91,6 +91,8 @@ c4:straight, c6:branch and r2:turn. Unique on PySAT and CP-SAT.
 - Record: `null-bahn-00.jsonl`.
 - Penpa+: `null-bahn-00-penpa.txt`, minted by `verify_links.py --title
   "Null-Bahn #00" --author ChinStrap`.
+- Penpa+ short link: https://tinyurl.com/23w3onhl (made 2026-12-14; its
+  redirect checked equal to the link in `null-bahn-00-penpa.txt`).
 - SudokuPad: sudokupad-art `puzzles/null_bahn_00/` (v1, Null-Bahn #0's look),
   short link https://sudokupad.app/xciikgcfdd?setting-nogrid=true
 
