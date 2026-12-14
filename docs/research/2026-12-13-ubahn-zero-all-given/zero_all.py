@@ -38,7 +38,7 @@ ball only.
 
     uv run zero_all.py --n 8 --log LOG [--from K] [--to K] [--all-kinds]
         [--asymmetric] [--no-lame] [--max-zeros Z] [--max-found F]
-        [--cross-rows R] [--cross-cols C]
+        [--cross-rows R] [--cross-cols C] [--cascade L]
         [--minutes M] [--near LOG --radius D]
 """
 
@@ -370,6 +370,9 @@ def main(argv):
     ap.add_argument("--cross-rows", type=int, help="crosses on at most R rows")
     ap.add_argument("--cross-cols", type=int, help="crosses on at most C columns")
     ap.add_argument(
+        "--cascade", type=int, help="a clash cell with a blank cascade of length L"
+    )
+    ap.add_argument(
         "--max-found",
         type=int,
         default=1000,
@@ -430,6 +433,8 @@ def main(argv):
         flags.append(f"cross_rows({a.cross_rows}).")
     if a.cross_cols is not None:
         flags.append(f"cross_cols({a.cross_cols}).")
+    if a.cascade is not None:
+        flags.append(f"cascade({a.cascade}).")
     if not a.no_flips:
         flags.append("flips.")
     if a.near:

@@ -69,6 +69,23 @@ zero(X,I,K) :- line(X,I), piece(K), not has(X,I,K).
 % cross 0, so a line that needs a cross must place it in that band.
 :- cross_rows(R), #count { I : has(r,I,3) } > R.
 :- cross_cols(C), #count { I : has(c,I,3) } > C.
+% A clash cascade of length L (Chris, the 13's column 5): a cell whose row
+% and column zeros together cover all four kinds is blank from two clues; on
+% a line with turn 0 and straight 0 (branches and crosses only), each of the
+% next L cells along it whose crossing line has branch 0 can only be a cross,
+% whose arm would reach the blank, so it is blank too.
+open(R,C,K) :- grid(R,C), piece(K), not zero(r,R,K), not zero(c,C,K).
+clash(R,C) :- grid(R,C), not open(R,C,K) : piece(K).
+jline(X,I) :- line(X,I), zero(X,I,0), zero(X,I,1).
+cascade_at(R,C) :- cascade(L), clash(R,C), jline(c,C), n(N), R+L < N,
+    zero(r,R+D,2) : D = 1..L.
+cascade_at(R,C) :- cascade(L), clash(R,C), jline(c,C), R-L >= 0,
+    zero(r,R-D,2) : D = 1..L.
+cascade_at(R,C) :- cascade(L), clash(R,C), jline(r,R), n(N), C+L < N,
+    zero(c,C+D,2) : D = 1..L.
+cascade_at(R,C) :- cascade(L), clash(R,C), jline(r,R), C-L >= 0,
+    zero(c,C-D,2) : D = 1..L.
+:- cascade(L), not cascade_at(_,_).
 
 % One-edge flips. Turning edge E on or off changes the kinds of its two end
 % cells only. Two flips always leave a network: adding an edge between two
