@@ -225,6 +225,14 @@ Chris: "i really like a lot of this 13 can you find ones that are nearby".
 - Zero-swap moves from the 13 (`runs/8x8-near13-patterns.jsonl`): exhausted
   after 78,018 checks, so no 12 is one swap from the 13 and no other 13 two.
 
+## Crosses on few lines (2026-12-14)
+
+Chris liked deductions where crosses are limited to a few rows. `zero_all.py
+--cross-rows R [--cross-cols C]`: crosses on at most R rows (C columns), up to
+26 zeros, 120 minutes a worker. R = 3 and R = 2 alone found nothing; R = 3
+with C = 3 found a 25 and a 24 (`runs/8x8-cr3cc3.jsonl`), both unique on
+PySAT and CP-SAT. Two finds in six worker-hours: a poor lever.
+
 ## Finding a solving hint (2026-12-14)
 
 To find the next easy step from a solver's marks, probe on the SAT model
