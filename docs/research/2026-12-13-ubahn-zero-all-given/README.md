@@ -111,6 +111,13 @@ with 24 to 26 zeros in 6 s (`runs/8x8-near4-r4.jsonl`, all passing
   the 19, 30 minutes each, all timed out with no 18 (5,244, 2,685 and 1,034
   rounds). Rounds per ball fall as the radius grows, so wider balls approach
   the full search's cost; an 18 is neither found nor ruled out.
+- **Other 19s near Null-Bahn #0** (`runs/8x8-near19-r{5,6,8,10}.jsonl`,
+  `--from 19 --to 19`, 30 minutes a radius): three more 19s, all passing
+  `verify_links.py`. Within 6 edges there is exactly one (radius 5 and 6
+  both finished): 2 cells differ, and the zero r5 straight becomes r5 cross.
+  Radius 8 timed out after two more, 9 and 10 cells different, each
+  trading the zeros r5 turn and c6 (or c5) straight for c1 branch and r1
+  branch. Radius 10 timed out with none new.
 - **Floor.** Proven only that 6 or fewer zeros is impossible (the first
   ascending run); that is where the run stopped, not a likely minimum.
 
