@@ -1,0 +1,20 @@
+{"verdict": "running", "samples": 11644, "unique": 0, "multi": 11574, "none": 147, "timeout": 0, "symmetric": 0, "repeat": 70, "mode": "network", "k": 14, "seconds": 30.0}
+{"verdict": "running", "samples": 19572, "unique": 0, "multi": 19441, "none": 259, "timeout": 0, "symmetric": 0, "repeat": 131, "mode": "network", "k": 14, "seconds": 60.0}
+{"verdict": "running", "samples": 25919, "unique": 0, "multi": 25762, "none": 332, "timeout": 0, "symmetric": 0, "repeat": 157, "mode": "network", "k": 14, "seconds": 90.0}
+{"verdict": "running", "samples": 31330, "unique": 0, "multi": 31139, "none": 409, "timeout": 0, "symmetric": 0, "repeat": 191, "mode": "network", "k": 14, "seconds": 120.0}
+{"verdict": "running", "samples": 36134, "unique": 0, "multi": 35912, "none": 466, "timeout": 0, "symmetric": 0, "repeat": 222, "mode": "network", "k": 14, "seconds": 150.0}
+{"verdict": "running", "samples": 40246, "unique": 0, "multi": 39989, "none": 510, "timeout": 0, "symmetric": 0, "repeat": 257, "mode": "network", "k": 14, "seconds": 180.0}
+{"verdict": "running", "samples": 43318, "unique": 0, "multi": 43035, "none": 557, "timeout": 0, "symmetric": 0, "repeat": 283, "mode": "network", "k": 14, "seconds": 210.0}
+{"verdict": "running", "samples": 46610, "unique": 0, "multi": 46291, "none": 610, "timeout": 0, "symmetric": 0, "repeat": 319, "mode": "network", "k": 14, "seconds": 240.0}
+{"verdict": "running", "samples": 49627, "unique": 0, "multi": 49288, "none": 658, "timeout": 0, "symmetric": 0, "repeat": 339, "mode": "network", "k": 14, "seconds": 270.0}
+{"verdict": "running", "samples": 52413, "unique": 0, "multi": 52049, "none": 689, "timeout": 0, "symmetric": 0, "repeat": 364, "mode": "network", "k": 14, "seconds": 300.0}
+{"verdict": "running", "samples": 55642, "unique": 0, "multi": 55252, "none": 728, "timeout": 0, "symmetric": 0, "repeat": 390, "mode": "network", "k": 14, "seconds": 330.0}
+{"verdict": "running", "samples": 58592, "unique": 0, "multi": 58174, "none": 764, "timeout": 0, "symmetric": 0, "repeat": 418, "mode": "network", "k": 14, "seconds": 360.1}
+{"verdict": "running", "samples": 61353, "unique": 0, "multi": 60903, "none": 796, "timeout": 0, "symmetric": 0, "repeat": 450, "mode": "network", "k": 14, "seconds": 390.1}
+{"verdict": "running", "samples": 64004, "unique": 0, "multi": 63525, "none": 832, "timeout": 0, "symmetric": 0, "repeat": 479, "mode": "network", "k": 14, "seconds": 420.1}
+{"verdict": "running", "samples": 65950, "unique": 0, "multi": 65453, "none": 861, "timeout": 0, "symmetric": 0, "repeat": 497, "mode": "network", "k": 14, "seconds": 450.1}
+{"verdict": "running", "samples": 68191, "unique": 0, "multi": 67667, "none": 888, "timeout": 0, "symmetric": 0, "repeat": 524, "mode": "network", "k": 14, "seconds": 480.1}
+{"verdict": "running", "samples": 70237, "unique": 0, "multi": 69687, "none": 911, "timeout": 0, "symmetric": 0, "repeat": 550, "mode": "network", "k": 14, "seconds": 510.1}
+{"verdict": "running", "samples": 72067, "unique": 0, "multi": 71495, "none": 936, "timeout": 0, "symmetric": 0, "repeat": 572, "mode": "network", "k": 14, "seconds": 540.1}
+{"verdict": "running", "samples": 74544, "unique": 0, "multi": 73942, "none": 973, "timeout": 0, "symmetric": 0, "repeat": 602, "mode": "network", "k": 14, "seconds": 570.1}
+{"verdict": "done", "distinct": 76165, "samples": 76791, "unique": 0, "multi": 76165, "none": 1005, "timeout": 0, "symmetric": 0, "repeat": 626, "mode": "network", "k": 14, "seconds": 600.0}

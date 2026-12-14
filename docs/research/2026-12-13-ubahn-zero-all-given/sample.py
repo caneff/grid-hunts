@@ -106,10 +106,13 @@ def main(argv):
             if not pattern_ok(pattern, a.max_zeros):
                 continue
         counts["samples"] += 1
-        if pattern in seen:
-            counts["repeat"] += 1
-            continue
-        seen.add(pattern)
+        # Only network draws repeat often enough to track; remembering every
+        # random pattern (18,000 a second) filled 4 GB in 3 minutes.
+        if a.mode == "network":
+            if pattern in seen:
+                counts["repeat"] += 1
+                continue
+            seen.add(pattern)
         got = checker.unique(pattern, a.check_seconds)
         if isinstance(got, str):
             counts[got] += 1

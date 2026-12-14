@@ -154,7 +154,13 @@ K zeros (8 random edges forced a draw, since phases alone repeat the same
 network) gave 6,643 distinct zero sets at K = 14 and 5,769 at K = 22, none
 unique; random zero sets of size 16 gave 275,000 checks, 99.7% with no
 network, none unique. Puzzles are rarer than 1 in 6,000 random networks even
-at 22 zeros.
+at 22 zeros. The 10-minute measurement at K = 14
+(`runs/8x8-sample-{network,pattern}-k14.jsonl`): random networks gave 76,165
+distinct zero sets, all with more than one network; random zero sets gave
+4,598,466 in 180 s (99.81% no network, 0.19% more than one) before the job
+hit its 4 GB cap (the pattern mode kept every set to catch repeats; fixed),
+none unique. Against six 14s from the pattern search in 13 minutes, random
+sampling is the wrong tool here.
 
 **Sorter page.** `sorter_data.py` builds the puzzle list for the sorter
 artifact (every found puzzle, deduplicated by zero set, PySAT-checked, with
