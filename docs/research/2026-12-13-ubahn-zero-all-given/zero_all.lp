@@ -65,6 +65,10 @@ zero(X,I,K) :- line(X,I), piece(K), not has(X,I,K).
 :- no_lame, line(X,I), border(I), not has(X,I,0).
 % At most Z of a line's four numbers are 0.
 :- max_zeros(Z), line(X,I), #count { K : zero(X,I,K) } > Z.
+% Crosses on at most R rows (and at most C columns): every other row shows
+% cross 0, so a line that needs a cross must place it in that band.
+:- cross_rows(R), #count { I : has(r,I,3) } > R.
+:- cross_cols(C), #count { I : has(c,I,3) } > C.
 
 % One-edge flips. Turning edge E on or off changes the kinds of its two end
 % cells only. Two flips always leave a network: adding an edge between two

@@ -38,6 +38,7 @@ ball only.
 
     uv run zero_all.py --n 8 --log LOG [--from K] [--to K] [--all-kinds]
         [--asymmetric] [--no-lame] [--max-zeros Z] [--max-found F]
+        [--cross-rows R] [--cross-cols C]
         [--minutes M] [--near LOG --radius D]
 """
 
@@ -366,6 +367,8 @@ def main(argv):
     ap.add_argument("--asymmetric", action="store_true")
     ap.add_argument("--no-lame", action="store_true")
     ap.add_argument("--max-zeros", type=int)
+    ap.add_argument("--cross-rows", type=int, help="crosses on at most R rows")
+    ap.add_argument("--cross-cols", type=int, help="crosses on at most C columns")
     ap.add_argument(
         "--max-found",
         type=int,
@@ -423,6 +426,10 @@ def main(argv):
         flags.append("no_lame.")
     if a.max_zeros is not None:
         flags.append(f"max_zeros({a.max_zeros}).")
+    if a.cross_rows is not None:
+        flags.append(f"cross_rows({a.cross_rows}).")
+    if a.cross_cols is not None:
+        flags.append(f"cross_cols({a.cross_cols}).")
     if not a.no_flips:
         flags.append("flips.")
     if a.near:
