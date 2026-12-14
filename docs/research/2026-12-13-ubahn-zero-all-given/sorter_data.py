@@ -28,6 +28,9 @@ SOURCES = {
     "8x8-near19": "Near the 19",
     "8x8-patterns": "Zero-pattern search",
     "8x8-sample": "Sampled",
+    "8x8-fast3": "Three-swap search",
+    "8x8-13": "Three-swap search",
+    "8x8-far20": "Far hunt",
     "null-bahn-0": "Cluster climb",
 }
 
