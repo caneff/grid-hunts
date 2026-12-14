@@ -86,6 +86,18 @@ cascade_at(R,C) :- cascade(L), clash(R,C), jline(r,R), n(N), C+L < N,
 cascade_at(R,C) :- cascade(L), clash(R,C), jline(r,R), C-L >= 0,
     zero(c,C-D,2) : D = 1..L.
 :- cascade(L), not cascade_at(_,_).
+% Squeezed runs (Chris, the 13's columns 5 and 7): a cell whose row and
+% column zeros rule out turn and branch is a straight, a cross or blank, so
+% along either line it has both arms or neither. On the border it cannot
+% have both, so it has none, and the squeezed cell next to it inward has none
+% either, and so on. At least M lines (a line counted once from each end)
+% hold a run of at least L squeezed cells from a border.
+sq(R,C) :- grid(R,C), not open(R,C,0), not open(R,C,2).
+srun(c,C,up) :- squeeze(L,_), line(c,C), n(N), sq(N-1-D,C) : D = 0..L-1.
+srun(c,C,down) :- squeeze(L,_), line(c,C), sq(D,C) : D = 0..L-1.
+srun(r,R,left) :- squeeze(L,_), line(r,R), n(N), sq(R,N-1-D) : D = 0..L-1.
+srun(r,R,right) :- squeeze(L,_), line(r,R), sq(R,D) : D = 0..L-1.
+:- squeeze(_,M), #count { X,I,S : srun(X,I,S) } < M.
 
 % One-edge flips. Turning edge E on or off changes the kinds of its two end
 % cells only. Two flips always leave a network: adding an edge between two
