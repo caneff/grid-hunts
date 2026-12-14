@@ -27,6 +27,10 @@ barred one by one, since another network may share the zero pattern),
 `--no-lame` (no border turn 0), `--max-zeros Z` (at most Z of a line's four
 numbers are 0).
 
+`--far LOG... --far-cells D` keeps every answer at least D cells away from
+each puzzle in the logs, in all 8 images, and from each puzzle found since
+(Chris, 2026-12-14: radically different puzzles, not edits of the known).
+
 `--near LOG --radius D` searches only the networks that differ from LOG's
 first found network in at most D edges (Chris, 2026-12-13: look for a puzzle
 with fewer zeros near Null-Bahn #0). A K with none is then a proof for that
@@ -227,6 +231,23 @@ class Engine:
         self.forbid([lit if p in pattern else -lit for p, lit in self.has.items()])
         return True
 
+    def keep_away(self, net, cells):
+        """Bar every network that differs from `net` in fewer than `cells`
+        cells (a cell differs when one of its arms does)."""
+        n = self.n
+        with self.ctl.backend() as b:
+            differ = []
+            for r in range(n):
+                for c in range(n):
+                    atom = b.add_atom()
+                    for e, lit in self.on.items():
+                        if (r, c) in e:
+                            b.add_rule([atom], [-lit if e in net else lit])
+                    differ.append(atom)
+            near = b.add_atom()
+            b.add_weight_rule([near], n * n - cells + 1, [(-d, 1) for d in differ])
+            b.add_rule([], [near])
+
     def bar_network(self, net):
         self.forbid([lit if e in net else -lit for e, lit in self.on.items()])
 
@@ -372,6 +393,13 @@ def main(argv):
     ap.add_argument("--near", help="a log whose first found network is the centre")
     ap.add_argument("--radius", type=int, help="edges that may differ from it")
     ap.add_argument(
+        "--far",
+        nargs="+",
+        help="logs of known puzzles: every answer differs from each, in all 8 "
+        "images, in at least --far-cells cells; each new find joins them",
+    )
+    ap.add_argument("--far-cells", type=int, default=20)
+    ap.add_argument(
         "--witness",
         help="a control: a log of known puzzles; each minute, check the master "
         "still allows each one not yet found, and stop with verdict 'cut' if not",
@@ -404,6 +432,18 @@ def main(argv):
             f"R,C,R2,C2 : seed(R,C,R2,C2), not on(R,C,R2,C2) }} > {a.radius}."
         )
     master = Engine(n, flags)
+    away = []
+
+    def push_away(net):
+        for f in cell_maps(n):
+            master.keep_away(map_net(f, net), a.far_cells)
+        away.append(net)
+
+    for log_path in a.far or ():
+        for raw in Path(log_path).read_text().splitlines():
+            rec = json.loads(raw)
+            if rec.get("verdict") == "found":
+                push_away(network.from_drawing(rec["drawing"]))
     witnesses = []
     if a.witness:
         for raw in Path(a.witness).read_text().splitlines():
@@ -504,6 +544,8 @@ def main(argv):
                 zeros=len(zeros),
                 drawing=network.drawing(net, n, n),
             )
+            if a.far:
+                push_away(net)
             if counts["found"] >= a.max_found:
                 return log(k=k, verdict="max-found")
             if a.descend and not listing:
