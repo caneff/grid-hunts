@@ -177,6 +177,27 @@ moves (drop 4, add 3) from the six 14s run on 4 shards for up to 8 hours
 artifact (every found puzzle, deduplicated by zero set, PySAT-checked, with
 its Penpa+ link); the page itself is a private artifact.
 
+## Far hunts (2026-12-14)
+
+**25 puzzles with 21 to 27 zeros, all far from the known ones**; every one
+is unique on PySAT (`verify_links.py`) and on CP-SAT (`cpsat_check.py`).
+
+Chris asked for "radically different higher clue count ones (not just
+slight edits to the found ones)". `zero_all.py --far LOG... --far-cells 20`
+bars every network within 20 cells of a known puzzle, in all 8 images, and
+adds each new find to that set. Five workers, each with its own
+`--clingo-seed` and one zero count (26, 28, 30, 32, 34), ran for 120 minutes
+(`runs/8x8-far20-rand{1..5}.jsonl`). The count is a start: a CEGAR find can
+land below it. Finds: rand1 one (26), rand2 one (24), rand3 two (23, 27),
+rand4 21 (21 to 26), rand5 none. An earlier 8-minute pair
+(`runs/8x8-far20-k26.jsonl`, `k32`) found none.
+
+**How different.** On piece kind per cell (empty, turn, straight, branch,
+cross; the best of the 8 images), each find is 35 to 48 cells from the 13
+and 38 to 47 from Null-Bahn #0. Between finds the nearest pair is 15 cells;
+most are 20 to 36. The workers did not share finds, so two of them could
+land near each other; only rand4's own finds kept apart from one another.
+
 ## Finding a solving hint (2026-12-14)
 
 To find the next easy step from a solver's marks, probe on the SAT model
@@ -254,3 +275,4 @@ its last ten minutes, so K = 26 stays open.
 | 2026-12-14 | Sample at lower counts: random networks with exactly K zeros, measured before a long run | Chris ("y") | - |
 | 2026-12-14 | Sorter artifact for every found puzzle, as for the 7x7 zero-clue hunt | Chris | - |
 | 2026-12-14 | Three-swap down search on 4 workers, 8 hours | Chris ("do all those speedups") | 4 cores |
+| 2026-12-14 | Far hunts: `--far` 20 cells, 5 seeded clingo workers, 120 min | Chris ("radically different higher clue count ones") | 5 cores, 25 finds |
