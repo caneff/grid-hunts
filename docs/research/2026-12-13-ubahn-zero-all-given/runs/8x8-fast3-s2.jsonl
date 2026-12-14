@@ -1,0 +1,285 @@
+{"verdict": "seed", "seed": ["c1:cross=0", "c2:turn=0", "c4:turn=0", "c5:turn=0", "c6:turn=0", "c8:cross=0", "r1:branch=0", "r1:cross=0", "r2:branch=0", "r3:branch=0", "r5:branch=0", "r7:branch=0", "r7:straight=0", "r8:cross=0"], "checks": 0, "none": 0, "multi": 0, "timeout": 0, "filtered": 0, "skipped": 0, "cores": 0, "best": 14, "shard": 2, "seconds": 0.0}
+{"verdict": "running", "checks": 27613, "none": 150, "multi": 27463, "timeout": 0, "filtered": 0, "skipped": 899642, "cores": 150, "best": 14, "shard": 2, "seconds": 60.0}
+{"verdict": "running", "checks": 42137, "none": 211, "multi": 41926, "timeout": 0, "filtered": 0, "skipped": 908279, "cores": 211, "best": 14, "shard": 2, "seconds": 120.0}
+{"verdict": "running", "checks": 52302, "none": 233, "multi": 52069, "timeout": 0, "filtered": 0, "skipped": 913128, "cores": 233, "best": 14, "shard": 2, "seconds": 180.0}
+{"verdict": "running", "checks": 59576, "none": 254, "multi": 59322, "timeout": 0, "filtered": 0, "skipped": 929677, "cores": 254, "best": 14, "shard": 2, "seconds": 240.0}
+{"verdict": "running", "checks": 65323, "none": 272, "multi": 65051, "timeout": 0, "filtered": 0, "skipped": 933093, "cores": 272, "best": 14, "shard": 2, "seconds": 300.0}
+{"verdict": "running", "checks": 70507, "none": 274, "multi": 70233, "timeout": 0, "filtered": 0, "skipped": 935884, "cores": 274, "best": 14, "shard": 2, "seconds": 360.0}
+{"verdict": "running", "checks": 75526, "none": 275, "multi": 75251, "timeout": 0, "filtered": 0, "skipped": 937557, "cores": 275, "best": 14, "shard": 2, "seconds": 420.0}
+{"verdict": "running", "checks": 80051, "none": 286, "multi": 79765, "timeout": 0, "filtered": 0, "skipped": 965121, "cores": 286, "best": 14, "shard": 2, "seconds": 480.0}
+{"verdict": "running", "checks": 84561, "none": 291, "multi": 84270, "timeout": 0, "filtered": 0, "skipped": 967276, "cores": 291, "best": 14, "shard": 2, "seconds": 540.1}
+{"verdict": "running", "checks": 88503, "none": 302, "multi": 88201, "timeout": 0, "filtered": 0, "skipped": 969973, "cores": 302, "best": 14, "shard": 2, "seconds": 600.1}
+{"verdict": "running", "checks": 92262, "none": 305, "multi": 91957, "timeout": 0, "filtered": 0, "skipped": 972421, "cores": 305, "best": 14, "shard": 2, "seconds": 660.1}
+{"verdict": "running", "checks": 95591, "none": 305, "multi": 95286, "timeout": 0, "filtered": 0, "skipped": 974342, "cores": 305, "best": 14, "shard": 2, "seconds": 720.1}
+{"verdict": "running", "checks": 97879, "none": 305, "multi": 97574, "timeout": 0, "filtered": 0, "skipped": 975086, "cores": 305, "best": 14, "shard": 2, "seconds": 780.1}
+{"verdict": "running", "checks": 100263, "none": 306, "multi": 99957, "timeout": 0, "filtered": 0, "skipped": 976373, "cores": 306, "best": 14, "shard": 2, "seconds": 840.1}
+{"verdict": "running", "checks": 102899, "none": 306, "multi": 102593, "timeout": 0, "filtered": 0, "skipped": 977671, "cores": 306, "best": 14, "shard": 2, "seconds": 900.1}
+{"verdict": "running", "checks": 105598, "none": 306, "multi": 105292, "timeout": 0, "filtered": 0, "skipped": 979252, "cores": 306, "best": 14, "shard": 2, "seconds": 960.1}
+{"verdict": "running", "checks": 108250, "none": 308, "multi": 107942, "timeout": 0, "filtered": 0, "skipped": 980603, "cores": 308, "best": 14, "shard": 2, "seconds": 1020.1}
+{"verdict": "running", "checks": 111104, "none": 309, "multi": 110795, "timeout": 0, "filtered": 0, "skipped": 994515, "cores": 309, "best": 14, "shard": 2, "seconds": 1080.2}
+{"verdict": "running", "checks": 113494, "none": 311, "multi": 113183, "timeout": 0, "filtered": 0, "skipped": 996102, "cores": 311, "best": 14, "shard": 2, "seconds": 1140.2}
+{"verdict": "running", "checks": 115790, "none": 313, "multi": 115477, "timeout": 0, "filtered": 0, "skipped": 997402, "cores": 313, "best": 14, "shard": 2, "seconds": 1200.2}
+{"verdict": "running", "checks": 118040, "none": 314, "multi": 117726, "timeout": 0, "filtered": 0, "skipped": 998483, "cores": 314, "best": 14, "shard": 2, "seconds": 1260.2}
+{"verdict": "running", "checks": 119742, "none": 316, "multi": 119426, "timeout": 0, "filtered": 0, "skipped": 1027755, "cores": 316, "best": 14, "shard": 2, "seconds": 1320.2}
+{"verdict": "running", "checks": 121417, "none": 316, "multi": 121101, "timeout": 0, "filtered": 0, "skipped": 1029083, "cores": 316, "best": 14, "shard": 2, "seconds": 1380.2}
+{"verdict": "running", "checks": 123263, "none": 318, "multi": 122945, "timeout": 0, "filtered": 0, "skipped": 1029799, "cores": 318, "best": 14, "shard": 2, "seconds": 1440.2}
+{"verdict": "running", "checks": 125117, "none": 323, "multi": 124794, "timeout": 0, "filtered": 0, "skipped": 1030965, "cores": 323, "best": 14, "shard": 2, "seconds": 1500.3}
+{"verdict": "running", "checks": 127046, "none": 325, "multi": 126721, "timeout": 0, "filtered": 0, "skipped": 1032127, "cores": 325, "best": 14, "shard": 2, "seconds": 1560.3}
+{"verdict": "running", "checks": 128826, "none": 325, "multi": 128501, "timeout": 0, "filtered": 0, "skipped": 1032941, "cores": 325, "best": 14, "shard": 2, "seconds": 1620.3}
+{"verdict": "running", "checks": 130507, "none": 327, "multi": 130180, "timeout": 0, "filtered": 0, "skipped": 1034249, "cores": 327, "best": 14, "shard": 2, "seconds": 1680.3}
+{"verdict": "running", "checks": 132107, "none": 334, "multi": 131773, "timeout": 0, "filtered": 0, "skipped": 1034807, "cores": 334, "best": 14, "shard": 2, "seconds": 1740.4}
+{"verdict": "running", "checks": 133638, "none": 339, "multi": 133299, "timeout": 0, "filtered": 0, "skipped": 1035823, "cores": 339, "best": 14, "shard": 2, "seconds": 1800.4}
+{"verdict": "running", "checks": 134907, "none": 344, "multi": 134563, "timeout": 0, "filtered": 0, "skipped": 1036278, "cores": 344, "best": 14, "shard": 2, "seconds": 1860.4}
+{"verdict": "running", "checks": 136119, "none": 352, "multi": 135767, "timeout": 0, "filtered": 0, "skipped": 1036974, "cores": 352, "best": 14, "shard": 2, "seconds": 1920.5}
+{"verdict": "running", "checks": 137422, "none": 352, "multi": 137070, "timeout": 0, "filtered": 0, "skipped": 1037602, "cores": 352, "best": 14, "shard": 2, "seconds": 1980.5}
+{"verdict": "running", "checks": 138635, "none": 352, "multi": 138283, "timeout": 0, "filtered": 0, "skipped": 1038015, "cores": 352, "best": 14, "shard": 2, "seconds": 2040.5}
+{"verdict": "running", "checks": 139944, "none": 352, "multi": 139592, "timeout": 0, "filtered": 0, "skipped": 1039198, "cores": 352, "best": 14, "shard": 2, "seconds": 2100.6}
+{"verdict": "running", "checks": 141256, "none": 353, "multi": 140903, "timeout": 0, "filtered": 0, "skipped": 1039678, "cores": 353, "best": 14, "shard": 2, "seconds": 2160.6}
+{"verdict": "running", "checks": 142592, "none": 353, "multi": 142239, "timeout": 0, "filtered": 0, "skipped": 1040160, "cores": 353, "best": 14, "shard": 2, "seconds": 2220.6}
+{"verdict": "running", "checks": 143898, "none": 355, "multi": 143543, "timeout": 0, "filtered": 0, "skipped": 1041097, "cores": 355, "best": 14, "shard": 2, "seconds": 2280.6}
+{"verdict": "running", "checks": 145150, "none": 362, "multi": 144788, "timeout": 0, "filtered": 0, "skipped": 1041809, "cores": 362, "best": 14, "shard": 2, "seconds": 2340.7}
+{"verdict": "running", "checks": 146435, "none": 363, "multi": 146072, "timeout": 0, "filtered": 0, "skipped": 1042423, "cores": 363, "best": 14, "shard": 2, "seconds": 2400.7}
+{"verdict": "running", "checks": 147552, "none": 364, "multi": 147188, "timeout": 0, "filtered": 0, "skipped": 1042800, "cores": 364, "best": 14, "shard": 2, "seconds": 2460.8}
+{"verdict": "running", "checks": 148659, "none": 364, "multi": 148295, "timeout": 0, "filtered": 0, "skipped": 1043197, "cores": 364, "best": 14, "shard": 2, "seconds": 2520.8}
+{"verdict": "running", "checks": 149865, "none": 364, "multi": 149501, "timeout": 0, "filtered": 0, "skipped": 1044333, "cores": 364, "best": 14, "shard": 2, "seconds": 2580.8}
+{"verdict": "running", "checks": 151026, "none": 364, "multi": 150662, "timeout": 0, "filtered": 0, "skipped": 1044777, "cores": 364, "best": 14, "shard": 2, "seconds": 2640.8}
+{"verdict": "running", "checks": 152241, "none": 364, "multi": 151877, "timeout": 0, "filtered": 0, "skipped": 1045673, "cores": 364, "best": 14, "shard": 2, "seconds": 2700.9}
+{"verdict": "running", "checks": 153454, "none": 364, "multi": 153090, "timeout": 0, "filtered": 0, "skipped": 1046129, "cores": 364, "best": 14, "shard": 2, "seconds": 2760.9}
+{"verdict": "running", "checks": 154577, "none": 385, "multi": 154192, "timeout": 0, "filtered": 0, "skipped": 1046802, "cores": 385, "best": 14, "shard": 2, "seconds": 2820.9}
+{"verdict": "running", "checks": 155758, "none": 385, "multi": 155373, "timeout": 0, "filtered": 0, "skipped": 1047405, "cores": 385, "best": 14, "shard": 2, "seconds": 2881.0}
+{"verdict": "running", "checks": 156902, "none": 385, "multi": 156517, "timeout": 0, "filtered": 0, "skipped": 1090482, "cores": 385, "best": 14, "shard": 2, "seconds": 2941.0}
+{"verdict": "running", "checks": 158039, "none": 385, "multi": 157654, "timeout": 0, "filtered": 0, "skipped": 1090812, "cores": 385, "best": 14, "shard": 2, "seconds": 3001.0}
+{"verdict": "running", "checks": 159191, "none": 385, "multi": 158806, "timeout": 0, "filtered": 0, "skipped": 1091829, "cores": 385, "best": 14, "shard": 2, "seconds": 3061.1}
+{"verdict": "running", "checks": 160341, "none": 385, "multi": 159956, "timeout": 0, "filtered": 0, "skipped": 1092177, "cores": 385, "best": 14, "shard": 2, "seconds": 3121.1}
+{"verdict": "running", "checks": 161488, "none": 385, "multi": 161103, "timeout": 0, "filtered": 0, "skipped": 1092462, "cores": 385, "best": 14, "shard": 2, "seconds": 3181.2}
+{"verdict": "running", "checks": 162610, "none": 385, "multi": 162225, "timeout": 0, "filtered": 0, "skipped": 1093237, "cores": 385, "best": 14, "shard": 2, "seconds": 3241.2}
+{"verdict": "running", "checks": 163719, "none": 385, "multi": 163334, "timeout": 0, "filtered": 0, "skipped": 1093502, "cores": 385, "best": 14, "shard": 2, "seconds": 3301.2}
+{"verdict": "running", "checks": 164837, "none": 388, "multi": 164449, "timeout": 0, "filtered": 0, "skipped": 1093883, "cores": 388, "best": 14, "shard": 2, "seconds": 3361.2}
+{"verdict": "running", "checks": 165940, "none": 388, "multi": 165552, "timeout": 0, "filtered": 0, "skipped": 1094424, "cores": 388, "best": 14, "shard": 2, "seconds": 3421.2}
+{"verdict": "running", "checks": 167033, "none": 388, "multi": 166645, "timeout": 0, "filtered": 0, "skipped": 1094738, "cores": 388, "best": 14, "shard": 2, "seconds": 3481.3}
+{"verdict": "running", "checks": 168052, "none": 388, "multi": 167664, "timeout": 0, "filtered": 0, "skipped": 1095049, "cores": 388, "best": 14, "shard": 2, "seconds": 3541.3}
+{"verdict": "running", "checks": 169004, "none": 388, "multi": 168616, "timeout": 0, "filtered": 0, "skipped": 1095995, "cores": 388, "best": 14, "shard": 2, "seconds": 3601.3}
+{"verdict": "running", "checks": 169979, "none": 389, "multi": 169590, "timeout": 0, "filtered": 0, "skipped": 1096292, "cores": 389, "best": 14, "shard": 2, "seconds": 3661.3}
+{"verdict": "running", "checks": 170982, "none": 389, "multi": 170593, "timeout": 0, "filtered": 0, "skipped": 1096554, "cores": 389, "best": 14, "shard": 2, "seconds": 3721.4}
+{"verdict": "running", "checks": 171986, "none": 389, "multi": 171597, "timeout": 0, "filtered": 0, "skipped": 1097270, "cores": 389, "best": 14, "shard": 2, "seconds": 3781.4}
+{"verdict": "running", "checks": 172992, "none": 389, "multi": 172603, "timeout": 0, "filtered": 0, "skipped": 1097538, "cores": 389, "best": 14, "shard": 2, "seconds": 3841.4}
+{"verdict": "running", "checks": 174009, "none": 393, "multi": 173616, "timeout": 0, "filtered": 0, "skipped": 1097799, "cores": 393, "best": 14, "shard": 2, "seconds": 3901.4}
+{"verdict": "running", "checks": 175000, "none": 394, "multi": 174606, "timeout": 0, "filtered": 0, "skipped": 1098106, "cores": 394, "best": 14, "shard": 2, "seconds": 3961.5}
+{"verdict": "running", "checks": 175991, "none": 394, "multi": 175597, "timeout": 0, "filtered": 0, "skipped": 1098613, "cores": 394, "best": 14, "shard": 2, "seconds": 4021.5}
+{"verdict": "running", "checks": 176987, "none": 394, "multi": 176593, "timeout": 0, "filtered": 0, "skipped": 1098885, "cores": 394, "best": 14, "shard": 2, "seconds": 4081.5}
+{"verdict": "running", "checks": 177991, "none": 394, "multi": 177597, "timeout": 0, "filtered": 0, "skipped": 1099151, "cores": 394, "best": 14, "shard": 2, "seconds": 4141.5}
+{"verdict": "running", "checks": 178974, "none": 394, "multi": 178580, "timeout": 0, "filtered": 0, "skipped": 1100175, "cores": 394, "best": 14, "shard": 2, "seconds": 4201.6}
+{"verdict": "running", "checks": 179948, "none": 394, "multi": 179554, "timeout": 0, "filtered": 0, "skipped": 1100400, "cores": 394, "best": 14, "shard": 2, "seconds": 4261.6}
+{"verdict": "running", "checks": 180930, "none": 394, "multi": 180536, "timeout": 0, "filtered": 0, "skipped": 1100684, "cores": 394, "best": 14, "shard": 2, "seconds": 4321.6}
+{"verdict": "running", "checks": 181895, "none": 394, "multi": 181501, "timeout": 0, "filtered": 0, "skipped": 1100954, "cores": 394, "best": 14, "shard": 2, "seconds": 4381.7}
+{"verdict": "running", "checks": 182853, "none": 394, "multi": 182459, "timeout": 0, "filtered": 0, "skipped": 1101664, "cores": 394, "best": 14, "shard": 2, "seconds": 4441.7}
+{"verdict": "running", "checks": 183806, "none": 394, "multi": 183412, "timeout": 0, "filtered": 0, "skipped": 1101895, "cores": 394, "best": 14, "shard": 2, "seconds": 4501.7}
+{"verdict": "running", "checks": 184767, "none": 395, "multi": 184372, "timeout": 0, "filtered": 0, "skipped": 1102164, "cores": 395, "best": 14, "shard": 2, "seconds": 4561.7}
+{"verdict": "running", "checks": 185711, "none": 395, "multi": 185316, "timeout": 0, "filtered": 0, "skipped": 1102633, "cores": 395, "best": 14, "shard": 2, "seconds": 4621.8}
+{"verdict": "running", "checks": 186660, "none": 395, "multi": 186265, "timeout": 0, "filtered": 0, "skipped": 1102946, "cores": 395, "best": 14, "shard": 2, "seconds": 4681.8}
+{"verdict": "running", "checks": 187597, "none": 395, "multi": 187202, "timeout": 0, "filtered": 0, "skipped": 1103209, "cores": 395, "best": 14, "shard": 2, "seconds": 4741.8}
+{"verdict": "running", "checks": 188536, "none": 395, "multi": 188141, "timeout": 0, "filtered": 0, "skipped": 1103503, "cores": 395, "best": 14, "shard": 2, "seconds": 4801.9}
+{"verdict": "running", "checks": 189468, "none": 395, "multi": 189073, "timeout": 0, "filtered": 0, "skipped": 1104438, "cores": 395, "best": 14, "shard": 2, "seconds": 4861.9}
+{"verdict": "running", "checks": 190389, "none": 395, "multi": 189994, "timeout": 0, "filtered": 0, "skipped": 1104704, "cores": 395, "best": 14, "shard": 2, "seconds": 4921.9}
+{"verdict": "running", "checks": 191301, "none": 395, "multi": 190906, "timeout": 0, "filtered": 0, "skipped": 1104954, "cores": 395, "best": 14, "shard": 2, "seconds": 4982.0}
+{"verdict": "running", "checks": 192212, "none": 395, "multi": 191817, "timeout": 0, "filtered": 0, "skipped": 1105659, "cores": 395, "best": 14, "shard": 2, "seconds": 5042.0}
+{"verdict": "running", "checks": 193098, "none": 395, "multi": 192703, "timeout": 0, "filtered": 0, "skipped": 1105895, "cores": 395, "best": 14, "shard": 2, "seconds": 5102.0}
+{"verdict": "running", "checks": 193946, "none": 395, "multi": 193551, "timeout": 0, "filtered": 0, "skipped": 1106091, "cores": 395, "best": 14, "shard": 2, "seconds": 5162.0}
+{"verdict": "running", "checks": 194840, "none": 396, "multi": 194444, "timeout": 0, "filtered": 0, "skipped": 1106355, "cores": 396, "best": 14, "shard": 2, "seconds": 5222.1}
+{"verdict": "running", "checks": 195726, "none": 396, "multi": 195330, "timeout": 0, "filtered": 0, "skipped": 1106802, "cores": 396, "best": 14, "shard": 2, "seconds": 5282.1}
+{"verdict": "running", "checks": 196624, "none": 396, "multi": 196228, "timeout": 0, "filtered": 0, "skipped": 1258858, "cores": 396, "best": 14, "shard": 2, "seconds": 5342.2}
+{"verdict": "running", "checks": 197500, "none": 405, "multi": 197095, "timeout": 0, "filtered": 0, "skipped": 1259033, "cores": 405, "best": 14, "shard": 2, "seconds": 5402.3}
+{"verdict": "running", "checks": 198384, "none": 405, "multi": 197979, "timeout": 0, "filtered": 0, "skipped": 1259278, "cores": 405, "best": 14, "shard": 2, "seconds": 5462.3}
+{"verdict": "running", "checks": 199195, "none": 413, "multi": 198782, "timeout": 0, "filtered": 0, "skipped": 1260107, "cores": 413, "best": 14, "shard": 2, "seconds": 5522.3}
+{"verdict": "running", "checks": 199994, "none": 415, "multi": 199579, "timeout": 0, "filtered": 0, "skipped": 1260275, "cores": 415, "best": 14, "shard": 2, "seconds": 5582.4}
+{"verdict": "running", "checks": 200799, "none": 415, "multi": 200384, "timeout": 0, "filtered": 0, "skipped": 1260478, "cores": 415, "best": 14, "shard": 2, "seconds": 5642.4}
+{"verdict": "running", "checks": 201626, "none": 421, "multi": 201205, "timeout": 0, "filtered": 0, "skipped": 1260675, "cores": 421, "best": 14, "shard": 2, "seconds": 5702.4}
+{"verdict": "running", "checks": 202466, "none": 423, "multi": 202043, "timeout": 0, "filtered": 0, "skipped": 1261248, "cores": 423, "best": 14, "shard": 2, "seconds": 5762.5}
+{"verdict": "running", "checks": 203341, "none": 425, "multi": 202916, "timeout": 0, "filtered": 0, "skipped": 1261448, "cores": 425, "best": 14, "shard": 2, "seconds": 5822.5}
+{"verdict": "running", "checks": 204206, "none": 427, "multi": 203779, "timeout": 0, "filtered": 0, "skipped": 1261716, "cores": 427, "best": 14, "shard": 2, "seconds": 5882.5}
+{"verdict": "running", "checks": 205058, "none": 435, "multi": 204623, "timeout": 0, "filtered": 0, "skipped": 1261987, "cores": 435, "best": 14, "shard": 2, "seconds": 5942.5}
+{"verdict": "running", "checks": 205909, "none": 438, "multi": 205471, "timeout": 0, "filtered": 0, "skipped": 1262331, "cores": 438, "best": 14, "shard": 2, "seconds": 6002.6}
+{"verdict": "running", "checks": 206744, "none": 438, "multi": 206306, "timeout": 0, "filtered": 0, "skipped": 1262510, "cores": 438, "best": 14, "shard": 2, "seconds": 6062.6}
+{"verdict": "running", "checks": 207600, "none": 438, "multi": 207162, "timeout": 0, "filtered": 0, "skipped": 1262741, "cores": 438, "best": 14, "shard": 2, "seconds": 6122.6}
+{"verdict": "running", "checks": 208444, "none": 440, "multi": 208004, "timeout": 0, "filtered": 0, "skipped": 1263569, "cores": 440, "best": 14, "shard": 2, "seconds": 6182.6}
+{"verdict": "running", "checks": 209171, "none": 442, "multi": 208729, "timeout": 0, "filtered": 0, "skipped": 1263717, "cores": 442, "best": 14, "shard": 2, "seconds": 6242.7}
+{"verdict": "running", "checks": 209933, "none": 442, "multi": 209491, "timeout": 0, "filtered": 0, "skipped": 1263914, "cores": 442, "best": 14, "shard": 2, "seconds": 6302.8}
+{"verdict": "running", "checks": 210756, "none": 445, "multi": 210311, "timeout": 0, "filtered": 0, "skipped": 1264098, "cores": 445, "best": 14, "shard": 2, "seconds": 6362.8}
+{"verdict": "running", "checks": 211564, "none": 445, "multi": 211119, "timeout": 0, "filtered": 0, "skipped": 1264664, "cores": 445, "best": 14, "shard": 2, "seconds": 6422.9}
+{"verdict": "running", "checks": 212412, "none": 445, "multi": 211967, "timeout": 0, "filtered": 0, "skipped": 1264855, "cores": 445, "best": 14, "shard": 2, "seconds": 6482.9}
+{"verdict": "running", "checks": 213261, "none": 445, "multi": 212816, "timeout": 0, "filtered": 0, "skipped": 1265146, "cores": 445, "best": 14, "shard": 2, "seconds": 6543.0}
+{"verdict": "running", "checks": 214072, "none": 450, "multi": 213622, "timeout": 0, "filtered": 0, "skipped": 1265346, "cores": 450, "best": 14, "shard": 2, "seconds": 6603.0}
+{"verdict": "running", "checks": 214890, "none": 459, "multi": 214431, "timeout": 0, "filtered": 0, "skipped": 1265636, "cores": 459, "best": 14, "shard": 2, "seconds": 6663.0}
+{"verdict": "running", "checks": 215704, "none": 461, "multi": 215243, "timeout": 0, "filtered": 0, "skipped": 1265833, "cores": 461, "best": 14, "shard": 2, "seconds": 6723.0}
+{"verdict": "running", "checks": 216507, "none": 461, "multi": 216046, "timeout": 0, "filtered": 0, "skipped": 1266005, "cores": 461, "best": 14, "shard": 2, "seconds": 6783.1}
+{"verdict": "running", "checks": 217329, "none": 461, "multi": 216868, "timeout": 0, "filtered": 0, "skipped": 1266855, "cores": 461, "best": 14, "shard": 2, "seconds": 6843.1}
+{"verdict": "running", "checks": 218083, "none": 468, "multi": 217615, "timeout": 0, "filtered": 0, "skipped": 1267020, "cores": 468, "best": 14, "shard": 2, "seconds": 6903.1}
+{"verdict": "running", "checks": 218852, "none": 468, "multi": 218384, "timeout": 0, "filtered": 0, "skipped": 1267210, "cores": 468, "best": 14, "shard": 2, "seconds": 6963.2}
+{"verdict": "running", "checks": 219604, "none": 472, "multi": 219132, "timeout": 0, "filtered": 0, "skipped": 1267370, "cores": 472, "best": 14, "shard": 2, "seconds": 7023.2}
+{"verdict": "running", "checks": 220363, "none": 472, "multi": 219891, "timeout": 0, "filtered": 0, "skipped": 1267945, "cores": 472, "best": 14, "shard": 2, "seconds": 7083.3}
+{"verdict": "running", "checks": 221109, "none": 473, "multi": 220636, "timeout": 0, "filtered": 0, "skipped": 1268100, "cores": 473, "best": 14, "shard": 2, "seconds": 7143.3}
+{"verdict": "running", "checks": 221874, "none": 474, "multi": 221400, "timeout": 0, "filtered": 0, "skipped": 1268250, "cores": 474, "best": 14, "shard": 2, "seconds": 7203.3}
+{"verdict": "running", "checks": 222638, "none": 476, "multi": 222162, "timeout": 0, "filtered": 0, "skipped": 1268461, "cores": 476, "best": 14, "shard": 2, "seconds": 7263.4}
+{"verdict": "running", "checks": 223352, "none": 481, "multi": 222871, "timeout": 0, "filtered": 0, "skipped": 1268660, "cores": 481, "best": 14, "shard": 2, "seconds": 7323.4}
+{"verdict": "running", "checks": 224077, "none": 491, "multi": 223586, "timeout": 0, "filtered": 0, "skipped": 1281490, "cores": 491, "best": 14, "shard": 2, "seconds": 7383.4}
+{"verdict": "running", "checks": 224803, "none": 496, "multi": 224307, "timeout": 0, "filtered": 0, "skipped": 1281654, "cores": 496, "best": 14, "shard": 2, "seconds": 7443.5}
+{"verdict": "running", "checks": 225529, "none": 496, "multi": 225033, "timeout": 0, "filtered": 0, "skipped": 1281821, "cores": 496, "best": 14, "shard": 2, "seconds": 7503.5}
+{"verdict": "running", "checks": 226256, "none": 497, "multi": 225759, "timeout": 0, "filtered": 0, "skipped": 1282016, "cores": 497, "best": 14, "shard": 2, "seconds": 7563.5}
+{"verdict": "running", "checks": 226992, "none": 501, "multi": 226491, "timeout": 0, "filtered": 0, "skipped": 1282917, "cores": 501, "best": 14, "shard": 2, "seconds": 7623.5}
+{"verdict": "running", "checks": 227740, "none": 503, "multi": 227237, "timeout": 0, "filtered": 0, "skipped": 1283117, "cores": 503, "best": 14, "shard": 2, "seconds": 7683.6}
+{"verdict": "running", "checks": 228522, "none": 503, "multi": 228019, "timeout": 0, "filtered": 0, "skipped": 1283280, "cores": 503, "best": 14, "shard": 2, "seconds": 7743.7}
+{"verdict": "running", "checks": 229280, "none": 504, "multi": 228776, "timeout": 0, "filtered": 0, "skipped": 1283465, "cores": 504, "best": 14, "shard": 2, "seconds": 7803.7}
+{"verdict": "running", "checks": 230036, "none": 506, "multi": 229530, "timeout": 0, "filtered": 0, "skipped": 1284022, "cores": 506, "best": 14, "shard": 2, "seconds": 7863.8}
+{"verdict": "running", "checks": 230783, "none": 508, "multi": 230275, "timeout": 0, "filtered": 0, "skipped": 1284184, "cores": 508, "best": 14, "shard": 2, "seconds": 7923.8}
+{"verdict": "running", "checks": 231533, "none": 508, "multi": 231025, "timeout": 0, "filtered": 0, "skipped": 1284338, "cores": 508, "best": 14, "shard": 2, "seconds": 7983.8}
+{"verdict": "running", "checks": 232257, "none": 509, "multi": 231748, "timeout": 0, "filtered": 0, "skipped": 1284740, "cores": 509, "best": 14, "shard": 2, "seconds": 8043.9}
+{"verdict": "running", "checks": 232947, "none": 513, "multi": 232434, "timeout": 0, "filtered": 0, "skipped": 1284878, "cores": 513, "best": 14, "shard": 2, "seconds": 8103.9}
+{"verdict": "running", "checks": 233650, "none": 516, "multi": 233134, "timeout": 0, "filtered": 0, "skipped": 1285057, "cores": 516, "best": 14, "shard": 2, "seconds": 8164.0}
+{"verdict": "running", "checks": 234368, "none": 516, "multi": 233852, "timeout": 0, "filtered": 0, "skipped": 1285222, "cores": 516, "best": 14, "shard": 2, "seconds": 8224.0}
+{"verdict": "running", "checks": 235086, "none": 516, "multi": 234570, "timeout": 0, "filtered": 0, "skipped": 1285391, "cores": 516, "best": 14, "shard": 2, "seconds": 8284.0}
+{"verdict": "running", "checks": 235808, "none": 516, "multi": 235292, "timeout": 0, "filtered": 0, "skipped": 1286226, "cores": 516, "best": 14, "shard": 2, "seconds": 8344.1}
+{"verdict": "running", "checks": 236554, "none": 517, "multi": 236037, "timeout": 0, "filtered": 0, "skipped": 1286491, "cores": 517, "best": 14, "shard": 2, "seconds": 8404.2}
+{"verdict": "running", "checks": 237314, "none": 517, "multi": 236797, "timeout": 0, "filtered": 0, "skipped": 1286691, "cores": 517, "best": 14, "shard": 2, "seconds": 8464.2}
+{"verdict": "running", "checks": 238054, "none": 517, "multi": 237537, "timeout": 0, "filtered": 0, "skipped": 1286841, "cores": 517, "best": 14, "shard": 2, "seconds": 8524.3}
+{"verdict": "running", "checks": 238773, "none": 517, "multi": 238256, "timeout": 0, "filtered": 0, "skipped": 1287416, "cores": 517, "best": 14, "shard": 2, "seconds": 8584.4}
+{"verdict": "running", "checks": 239476, "none": 518, "multi": 238958, "timeout": 0, "filtered": 0, "skipped": 1287565, "cores": 518, "best": 14, "shard": 2, "seconds": 8644.5}
+{"verdict": "running", "checks": 240206, "none": 518, "multi": 239688, "timeout": 0, "filtered": 0, "skipped": 1287697, "cores": 518, "best": 14, "shard": 2, "seconds": 8704.5}
+{"verdict": "running", "checks": 240923, "none": 518, "multi": 240405, "timeout": 0, "filtered": 0, "skipped": 1287929, "cores": 518, "best": 14, "shard": 2, "seconds": 8764.5}
+{"verdict": "running", "checks": 241615, "none": 527, "multi": 241088, "timeout": 0, "filtered": 0, "skipped": 1288214, "cores": 527, "best": 14, "shard": 2, "seconds": 8824.6}
+{"verdict": "running", "checks": 242332, "none": 528, "multi": 241804, "timeout": 0, "filtered": 0, "skipped": 1300903, "cores": 528, "best": 14, "shard": 2, "seconds": 8884.6}
+{"verdict": "running", "checks": 243061, "none": 528, "multi": 242533, "timeout": 0, "filtered": 0, "skipped": 1301117, "cores": 528, "best": 14, "shard": 2, "seconds": 8944.7}
+{"verdict": "running", "checks": 243751, "none": 528, "multi": 243223, "timeout": 0, "filtered": 0, "skipped": 1301319, "cores": 528, "best": 14, "shard": 2, "seconds": 9004.8}
+{"verdict": "running", "checks": 244405, "none": 528, "multi": 243877, "timeout": 0, "filtered": 0, "skipped": 1301544, "cores": 528, "best": 14, "shard": 2, "seconds": 9064.8}
+{"verdict": "running", "checks": 245060, "none": 529, "multi": 244531, "timeout": 0, "filtered": 0, "skipped": 1302495, "cores": 529, "best": 14, "shard": 2, "seconds": 9124.9}
+{"verdict": "running", "checks": 245741, "none": 529, "multi": 245212, "timeout": 0, "filtered": 0, "skipped": 1302692, "cores": 529, "best": 14, "shard": 2, "seconds": 9184.9}
+{"verdict": "running", "checks": 246418, "none": 529, "multi": 245889, "timeout": 0, "filtered": 0, "skipped": 1302906, "cores": 529, "best": 14, "shard": 2, "seconds": 9244.9}
+{"verdict": "running", "checks": 247084, "none": 531, "multi": 246553, "timeout": 0, "filtered": 0, "skipped": 1303117, "cores": 531, "best": 14, "shard": 2, "seconds": 9304.9}
+{"verdict": "running", "checks": 247777, "none": 532, "multi": 247245, "timeout": 0, "filtered": 0, "skipped": 1303719, "cores": 532, "best": 14, "shard": 2, "seconds": 9365.0}
+{"verdict": "running", "checks": 248477, "none": 533, "multi": 247944, "timeout": 0, "filtered": 0, "skipped": 1303941, "cores": 533, "best": 14, "shard": 2, "seconds": 9425.1}
+{"verdict": "running", "checks": 249186, "none": 533, "multi": 248653, "timeout": 0, "filtered": 0, "skipped": 1304137, "cores": 533, "best": 14, "shard": 2, "seconds": 9485.1}
+{"verdict": "running", "checks": 249889, "none": 533, "multi": 249356, "timeout": 0, "filtered": 0, "skipped": 1304551, "cores": 533, "best": 14, "shard": 2, "seconds": 9545.1}
+{"verdict": "running", "checks": 250577, "none": 537, "multi": 250040, "timeout": 0, "filtered": 0, "skipped": 1304933, "cores": 537, "best": 14, "shard": 2, "seconds": 9605.2}
+{"verdict": "running", "checks": 251241, "none": 543, "multi": 250698, "timeout": 0, "filtered": 0, "skipped": 1330141, "cores": 543, "best": 14, "shard": 2, "seconds": 9665.2}
+{"verdict": "running", "checks": 251826, "none": 559, "multi": 251267, "timeout": 0, "filtered": 0, "skipped": 1331282, "cores": 559, "best": 14, "shard": 2, "seconds": 9725.2}
+{"verdict": "running", "checks": 252455, "none": 570, "multi": 251885, "timeout": 0, "filtered": 0, "skipped": 1331736, "cores": 570, "best": 14, "shard": 2, "seconds": 9785.2}
+{"verdict": "running", "checks": 253093, "none": 577, "multi": 252516, "timeout": 0, "filtered": 0, "skipped": 1332012, "cores": 577, "best": 14, "shard": 2, "seconds": 9845.3}
+{"verdict": "running", "checks": 253723, "none": 578, "multi": 253145, "timeout": 0, "filtered": 0, "skipped": 1332212, "cores": 578, "best": 14, "shard": 2, "seconds": 9905.3}
+{"verdict": "running", "checks": 254393, "none": 578, "multi": 253815, "timeout": 0, "filtered": 0, "skipped": 1332491, "cores": 578, "best": 14, "shard": 2, "seconds": 9965.3}
+{"verdict": "running", "checks": 255054, "none": 582, "multi": 254472, "timeout": 0, "filtered": 0, "skipped": 1332739, "cores": 582, "best": 14, "shard": 2, "seconds": 10025.3}
+{"verdict": "running", "checks": 255733, "none": 584, "multi": 255149, "timeout": 0, "filtered": 0, "skipped": 1333021, "cores": 584, "best": 14, "shard": 2, "seconds": 10085.4}
+{"verdict": "running", "checks": 256416, "none": 585, "multi": 255831, "timeout": 0, "filtered": 0, "skipped": 1333289, "cores": 585, "best": 14, "shard": 2, "seconds": 10145.5}
+{"verdict": "running", "checks": 257083, "none": 585, "multi": 256498, "timeout": 0, "filtered": 0, "skipped": 1333649, "cores": 585, "best": 14, "shard": 2, "seconds": 10205.5}
+{"verdict": "running", "checks": 257760, "none": 594, "multi": 257166, "timeout": 0, "filtered": 0, "skipped": 1334022, "cores": 594, "best": 14, "shard": 2, "seconds": 10265.5}
+{"verdict": "running", "checks": 258452, "none": 594, "multi": 257858, "timeout": 0, "filtered": 0, "skipped": 1334782, "cores": 594, "best": 14, "shard": 2, "seconds": 10325.6}
+{"verdict": "running", "checks": 259125, "none": 597, "multi": 258528, "timeout": 0, "filtered": 0, "skipped": 1335337, "cores": 597, "best": 14, "shard": 2, "seconds": 10385.6}
+{"verdict": "running", "checks": 259784, "none": 597, "multi": 259187, "timeout": 0, "filtered": 0, "skipped": 1335664, "cores": 597, "best": 14, "shard": 2, "seconds": 10445.7}
+{"verdict": "running", "checks": 260461, "none": 597, "multi": 259864, "timeout": 0, "filtered": 0, "skipped": 1336733, "cores": 597, "best": 14, "shard": 2, "seconds": 10505.7}
+{"verdict": "running", "checks": 261144, "none": 597, "multi": 260547, "timeout": 0, "filtered": 0, "skipped": 1337124, "cores": 597, "best": 14, "shard": 2, "seconds": 10565.7}
+{"verdict": "running", "checks": 261813, "none": 598, "multi": 261215, "timeout": 0, "filtered": 0, "skipped": 1337351, "cores": 598, "best": 14, "shard": 2, "seconds": 10625.7}
+{"verdict": "running", "checks": 262462, "none": 599, "multi": 261863, "timeout": 0, "filtered": 0, "skipped": 1337524, "cores": 599, "best": 14, "shard": 2, "seconds": 10685.8}
+{"verdict": "running", "checks": 263119, "none": 599, "multi": 262520, "timeout": 0, "filtered": 0, "skipped": 1337703, "cores": 599, "best": 14, "shard": 2, "seconds": 10745.8}
+{"verdict": "running", "checks": 263771, "none": 599, "multi": 263172, "timeout": 0, "filtered": 0, "skipped": 1337894, "cores": 599, "best": 14, "shard": 2, "seconds": 10805.9}
+{"verdict": "running", "checks": 264429, "none": 600, "multi": 263829, "timeout": 0, "filtered": 0, "skipped": 1338055, "cores": 600, "best": 14, "shard": 2, "seconds": 10866.0}
+{"verdict": "running", "checks": 265061, "none": 601, "multi": 264460, "timeout": 0, "filtered": 0, "skipped": 1338250, "cores": 601, "best": 14, "shard": 2, "seconds": 10926.0}
+{"verdict": "running", "checks": 265663, "none": 601, "multi": 265062, "timeout": 0, "filtered": 0, "skipped": 1338412, "cores": 601, "best": 14, "shard": 2, "seconds": 10986.1}
+{"verdict": "running", "checks": 266287, "none": 601, "multi": 265686, "timeout": 0, "filtered": 0, "skipped": 1338623, "cores": 601, "best": 14, "shard": 2, "seconds": 11046.2}
+{"verdict": "running", "checks": 266898, "none": 603, "multi": 266295, "timeout": 0, "filtered": 0, "skipped": 1338854, "cores": 603, "best": 14, "shard": 2, "seconds": 11106.2}
+{"verdict": "running", "checks": 267503, "none": 604, "multi": 266899, "timeout": 0, "filtered": 0, "skipped": 1339072, "cores": 604, "best": 14, "shard": 2, "seconds": 11166.2}
+{"verdict": "running", "checks": 268121, "none": 604, "multi": 267517, "timeout": 0, "filtered": 0, "skipped": 1339377, "cores": 604, "best": 14, "shard": 2, "seconds": 11226.2}
+{"verdict": "running", "checks": 268741, "none": 604, "multi": 268137, "timeout": 0, "filtered": 0, "skipped": 1339833, "cores": 604, "best": 14, "shard": 2, "seconds": 11286.3}
+{"verdict": "running", "checks": 269391, "none": 604, "multi": 268787, "timeout": 0, "filtered": 0, "skipped": 1365260, "cores": 604, "best": 14, "shard": 2, "seconds": 11346.4}
+{"verdict": "running", "checks": 270045, "none": 605, "multi": 269440, "timeout": 0, "filtered": 0, "skipped": 1366201, "cores": 605, "best": 14, "shard": 2, "seconds": 11406.4}
+{"verdict": "running", "checks": 270686, "none": 607, "multi": 270079, "timeout": 0, "filtered": 0, "skipped": 1366392, "cores": 607, "best": 14, "shard": 2, "seconds": 11466.4}
+{"verdict": "running", "checks": 271332, "none": 607, "multi": 270725, "timeout": 0, "filtered": 0, "skipped": 1366651, "cores": 607, "best": 14, "shard": 2, "seconds": 11526.5}
+{"verdict": "running", "checks": 271967, "none": 607, "multi": 271360, "timeout": 0, "filtered": 0, "skipped": 1366837, "cores": 607, "best": 14, "shard": 2, "seconds": 11586.5}
+{"verdict": "running", "checks": 272610, "none": 607, "multi": 272003, "timeout": 0, "filtered": 0, "skipped": 1367081, "cores": 607, "best": 14, "shard": 2, "seconds": 11646.6}
+{"verdict": "running", "checks": 273222, "none": 607, "multi": 272615, "timeout": 0, "filtered": 0, "skipped": 1367283, "cores": 607, "best": 14, "shard": 2, "seconds": 11706.6}
+{"verdict": "running", "checks": 273791, "none": 607, "multi": 273184, "timeout": 0, "filtered": 0, "skipped": 1367460, "cores": 607, "best": 14, "shard": 2, "seconds": 11766.6}
+{"verdict": "running", "checks": 274378, "none": 607, "multi": 273771, "timeout": 0, "filtered": 0, "skipped": 1367696, "cores": 607, "best": 14, "shard": 2, "seconds": 11826.7}
+{"verdict": "running", "checks": 274971, "none": 607, "multi": 274364, "timeout": 0, "filtered": 0, "skipped": 1367941, "cores": 607, "best": 14, "shard": 2, "seconds": 11886.8}
+{"verdict": "running", "checks": 275561, "none": 607, "multi": 274954, "timeout": 0, "filtered": 0, "skipped": 1368221, "cores": 607, "best": 14, "shard": 2, "seconds": 11946.8}
+{"verdict": "running", "checks": 276169, "none": 607, "multi": 275562, "timeout": 0, "filtered": 0, "skipped": 1368543, "cores": 607, "best": 14, "shard": 2, "seconds": 12006.9}
+{"verdict": "running", "checks": 276776, "none": 607, "multi": 276169, "timeout": 0, "filtered": 0, "skipped": 1368988, "cores": 607, "best": 14, "shard": 2, "seconds": 12066.9}
+{"verdict": "running", "checks": 277336, "none": 609, "multi": 276727, "timeout": 0, "filtered": 0, "skipped": 1369778, "cores": 609, "best": 14, "shard": 2, "seconds": 12127.0}
+{"verdict": "running", "checks": 277914, "none": 609, "multi": 277305, "timeout": 0, "filtered": 0, "skipped": 1369951, "cores": 609, "best": 14, "shard": 2, "seconds": 12187.0}
+{"verdict": "running", "checks": 278487, "none": 614, "multi": 277873, "timeout": 0, "filtered": 0, "skipped": 1370997, "cores": 614, "best": 14, "shard": 2, "seconds": 12247.1}
+{"verdict": "running", "checks": 279074, "none": 616, "multi": 278458, "timeout": 0, "filtered": 0, "skipped": 1371191, "cores": 616, "best": 14, "shard": 2, "seconds": 12307.1}
+{"verdict": "running", "checks": 279682, "none": 617, "multi": 279065, "timeout": 0, "filtered": 0, "skipped": 1371424, "cores": 617, "best": 14, "shard": 2, "seconds": 12367.2}
+{"verdict": "running", "checks": 280277, "none": 617, "multi": 279660, "timeout": 0, "filtered": 0, "skipped": 1371626, "cores": 617, "best": 14, "shard": 2, "seconds": 12427.2}
+{"verdict": "running", "checks": 280893, "none": 617, "multi": 280276, "timeout": 0, "filtered": 0, "skipped": 1371927, "cores": 617, "best": 14, "shard": 2, "seconds": 12487.2}
+{"verdict": "running", "checks": 281514, "none": 618, "multi": 280896, "timeout": 0, "filtered": 0, "skipped": 1372152, "cores": 618, "best": 14, "shard": 2, "seconds": 12547.3}
+{"verdict": "running", "checks": 282133, "none": 618, "multi": 281515, "timeout": 0, "filtered": 0, "skipped": 1372435, "cores": 618, "best": 14, "shard": 2, "seconds": 12607.3}
+{"verdict": "running", "checks": 282744, "none": 619, "multi": 282125, "timeout": 0, "filtered": 0, "skipped": 1372718, "cores": 619, "best": 14, "shard": 2, "seconds": 12667.4}
+{"verdict": "running", "checks": 283354, "none": 620, "multi": 282734, "timeout": 0, "filtered": 0, "skipped": 1373089, "cores": 620, "best": 14, "shard": 2, "seconds": 12727.4}
+{"verdict": "running", "checks": 283948, "none": 620, "multi": 283328, "timeout": 0, "filtered": 0, "skipped": 1373421, "cores": 620, "best": 14, "shard": 2, "seconds": 12787.5}
+{"verdict": "running", "checks": 284511, "none": 620, "multi": 283891, "timeout": 0, "filtered": 0, "skipped": 1373950, "cores": 620, "best": 14, "shard": 2, "seconds": 12847.5}
+{"verdict": "running", "checks": 285089, "none": 620, "multi": 284469, "timeout": 0, "filtered": 0, "skipped": 1374691, "cores": 620, "best": 14, "shard": 2, "seconds": 12907.6}
+{"verdict": "running", "checks": 285659, "none": 620, "multi": 285039, "timeout": 0, "filtered": 0, "skipped": 1374841, "cores": 620, "best": 14, "shard": 2, "seconds": 12967.6}
+{"verdict": "running", "checks": 286227, "none": 621, "multi": 285606, "timeout": 0, "filtered": 0, "skipped": 1375844, "cores": 621, "best": 14, "shard": 2, "seconds": 13027.6}
+{"verdict": "running", "checks": 286820, "none": 621, "multi": 286199, "timeout": 0, "filtered": 0, "skipped": 1376008, "cores": 621, "best": 14, "shard": 2, "seconds": 13087.6}
+{"verdict": "running", "checks": 287401, "none": 622, "multi": 286779, "timeout": 0, "filtered": 0, "skipped": 1376203, "cores": 622, "best": 14, "shard": 2, "seconds": 13147.7}
+{"verdict": "running", "checks": 288011, "none": 622, "multi": 287389, "timeout": 0, "filtered": 0, "skipped": 1376367, "cores": 622, "best": 14, "shard": 2, "seconds": 13207.7}
+{"verdict": "running", "checks": 288616, "none": 622, "multi": 287994, "timeout": 0, "filtered": 0, "skipped": 1376569, "cores": 622, "best": 14, "shard": 2, "seconds": 13267.7}
+{"verdict": "running", "checks": 289218, "none": 622, "multi": 288596, "timeout": 0, "filtered": 0, "skipped": 1376788, "cores": 622, "best": 14, "shard": 2, "seconds": 13327.8}
+{"verdict": "running", "checks": 289813, "none": 622, "multi": 289191, "timeout": 0, "filtered": 0, "skipped": 1376973, "cores": 622, "best": 14, "shard": 2, "seconds": 13387.8}
+{"verdict": "running", "checks": 290413, "none": 622, "multi": 289791, "timeout": 0, "filtered": 0, "skipped": 1377204, "cores": 622, "best": 14, "shard": 2, "seconds": 13447.9}
+{"verdict": "running", "checks": 290986, "none": 622, "multi": 290364, "timeout": 0, "filtered": 0, "skipped": 1377426, "cores": 622, "best": 14, "shard": 2, "seconds": 13508.0}
+{"verdict": "running", "checks": 291490, "none": 623, "multi": 290867, "timeout": 0, "filtered": 0, "skipped": 1377702, "cores": 623, "best": 14, "shard": 2, "seconds": 13568.1}
+{"verdict": "running", "checks": 292005, "none": 623, "multi": 291382, "timeout": 0, "filtered": 0, "skipped": 1377941, "cores": 623, "best": 14, "shard": 2, "seconds": 13628.2}
+{"verdict": "running", "checks": 292584, "none": 623, "multi": 291961, "timeout": 0, "filtered": 0, "skipped": 1378435, "cores": 623, "best": 14, "shard": 2, "seconds": 13688.3}
+{"verdict": "running", "checks": 293164, "none": 623, "multi": 292541, "timeout": 0, "filtered": 0, "skipped": 1379026, "cores": 623, "best": 14, "shard": 2, "seconds": 13748.3}
+{"verdict": "running", "checks": 293760, "none": 623, "multi": 293137, "timeout": 0, "filtered": 0, "skipped": 1379228, "cores": 623, "best": 14, "shard": 2, "seconds": 13808.3}
+{"verdict": "running", "checks": 294348, "none": 624, "multi": 293724, "timeout": 0, "filtered": 0, "skipped": 1380231, "cores": 624, "best": 14, "shard": 2, "seconds": 13868.3}
+{"verdict": "running", "checks": 294924, "none": 631, "multi": 294293, "timeout": 0, "filtered": 0, "skipped": 1380392, "cores": 631, "best": 14, "shard": 2, "seconds": 13928.4}
+{"verdict": "running", "checks": 295504, "none": 633, "multi": 294871, "timeout": 0, "filtered": 0, "skipped": 1380600, "cores": 633, "best": 14, "shard": 2, "seconds": 13988.5}
+{"verdict": "running", "checks": 296094, "none": 633, "multi": 295461, "timeout": 0, "filtered": 0, "skipped": 1380767, "cores": 633, "best": 14, "shard": 2, "seconds": 14048.5}
+{"verdict": "running", "checks": 296689, "none": 633, "multi": 296056, "timeout": 0, "filtered": 0, "skipped": 1380963, "cores": 633, "best": 14, "shard": 2, "seconds": 14108.6}
+{"verdict": "running", "checks": 297252, "none": 633, "multi": 296619, "timeout": 0, "filtered": 0, "skipped": 1381129, "cores": 633, "best": 14, "shard": 2, "seconds": 14168.6}
+{"verdict": "running", "checks": 297794, "none": 634, "multi": 297160, "timeout": 0, "filtered": 0, "skipped": 1381336, "cores": 634, "best": 14, "shard": 2, "seconds": 14228.7}
+{"verdict": "running", "checks": 298340, "none": 634, "multi": 297706, "timeout": 0, "filtered": 0, "skipped": 1381514, "cores": 634, "best": 14, "shard": 2, "seconds": 14288.8}
+{"verdict": "running", "checks": 298890, "none": 634, "multi": 298256, "timeout": 0, "filtered": 0, "skipped": 1381726, "cores": 634, "best": 14, "shard": 2, "seconds": 14348.9}
+{"verdict": "running", "checks": 299446, "none": 636, "multi": 298810, "timeout": 0, "filtered": 0, "skipped": 1382020, "cores": 636, "best": 14, "shard": 2, "seconds": 14408.9}
+{"verdict": "running", "checks": 299982, "none": 636, "multi": 299346, "timeout": 0, "filtered": 0, "skipped": 1382254, "cores": 636, "best": 14, "shard": 2, "seconds": 14469.0}
+{"verdict": "running", "checks": 300576, "none": 636, "multi": 299940, "timeout": 0, "filtered": 0, "skipped": 1382784, "cores": 636, "best": 14, "shard": 2, "seconds": 14529.1}
+{"verdict": "running", "checks": 301182, "none": 636, "multi": 300546, "timeout": 0, "filtered": 0, "skipped": 1383301, "cores": 636, "best": 14, "shard": 2, "seconds": 14589.2}
+{"verdict": "running", "checks": 301785, "none": 636, "multi": 301149, "timeout": 0, "filtered": 0, "skipped": 1396129, "cores": 636, "best": 14, "shard": 2, "seconds": 14649.3}
+{"verdict": "seed", "seed": ["c1:cross=0", "c2:turn=0", "c4:turn=0", "c5:turn=0", "c6:turn=0", "c8:cross=0", "r1:branch=0", "r1:cross=0", "r2:branch=0", "r3:branch=0", "r5:branch=0", "r7:branch=0", "r7:straight=0", "r8:cross=0"], "skip": 1697914, "checks": 0, "none": 0, "multi": 0, "timeout": 0, "filtered": 0, "skipped": 0, "cores": 0, "best": 14, "shard": 2, "seconds": 0.0}
+{"verdict": "running", "checks": 52980, "none": 290, "multi": 52690, "timeout": 0, "filtered": 0, "handled": 1851610, "skipped": 100716, "cores": 290, "best": 14, "shard": 2, "seconds": 60.0}
+{"verdict": "running", "checks": 106591, "none": 383, "multi": 106208, "timeout": 0, "filtered": 0, "handled": 2078692, "skipped": 274187, "cores": 383, "best": 14, "shard": 2, "seconds": 120.0}
+{"verdict": "running", "checks": 159456, "none": 562, "multi": 158894, "timeout": 0, "filtered": 0, "handled": 2236792, "skipped": 379422, "cores": 562, "best": 14, "shard": 2, "seconds": 180.0}
+{"verdict": "running", "checks": 213038, "none": 630, "multi": 212408, "timeout": 0, "filtered": 0, "handled": 2358315, "skipped": 447363, "cores": 630, "best": 14, "shard": 2, "seconds": 240.0}
+{"verdict": "running", "checks": 261803, "none": 693, "multi": 261110, "timeout": 0, "filtered": 0, "handled": 2590376, "skipped": 630659, "cores": 693, "best": 14, "shard": 2, "seconds": 300.0}
+{"verdict": "running", "checks": 310884, "none": 754, "multi": 310130, "timeout": 0, "filtered": 0, "handled": 2731273, "skipped": 722475, "cores": 754, "best": 14, "shard": 2, "seconds": 360.0}
+{"verdict": "running", "checks": 357405, "none": 981, "multi": 356424, "timeout": 0, "filtered": 0, "handled": 2988215, "skipped": 932896, "cores": 981, "best": 14, "shard": 2, "seconds": 420.0}
+{"verdict": "running", "checks": 405573, "none": 1010, "multi": 404563, "timeout": 0, "filtered": 0, "handled": 3272641, "skipped": 1169154, "cores": 1010, "best": 14, "shard": 2, "seconds": 480.0}
+{"verdict": "running", "checks": 453525, "none": 1060, "multi": 452465, "timeout": 0, "filtered": 0, "handled": 3706659, "skipped": 1555220, "cores": 1060, "best": 14, "shard": 2, "seconds": 540.0}
+{"verdict": "running", "checks": 496793, "none": 1184, "multi": 495609, "timeout": 0, "filtered": 0, "handled": 6786453, "skipped": 4591746, "cores": 1184, "best": 14, "shard": 2, "seconds": 600.0}
+{"verdict": "running", "checks": 549345, "none": 1334, "multi": 548011, "timeout": 0, "filtered": 0, "handled": 6902042, "skipped": 4654783, "cores": 1334, "best": 14, "shard": 2, "seconds": 660.0}
+{"verdict": "running", "checks": 599026, "none": 1366, "multi": 597660, "timeout": 0, "filtered": 0, "handled": 7010715, "skipped": 4713775, "cores": 1366, "best": 14, "shard": 2, "seconds": 720.0}
+{"verdict": "running", "checks": 648982, "none": 1412, "multi": 647570, "timeout": 0, "filtered": 0, "handled": 7229720, "skipped": 4882824, "cores": 1412, "best": 14, "shard": 2, "seconds": 780.0}
+{"verdict": "running", "checks": 697184, "none": 1544, "multi": 695640, "timeout": 0, "filtered": 0, "handled": 7364514, "skipped": 4969416, "cores": 1544, "best": 14, "shard": 2, "seconds": 840.0}
+{"verdict": "running", "checks": 745901, "none": 1560, "multi": 744341, "timeout": 0, "filtered": 0, "handled": 7614079, "skipped": 5170264, "cores": 1560, "best": 14, "shard": 2, "seconds": 900.0}
+{"verdict": "running", "checks": 792893, "none": 1574, "multi": 791319, "timeout": 0, "filtered": 0, "handled": 7700534, "skipped": 5209727, "cores": 1574, "best": 14, "shard": 2, "seconds": 960.0}
+{"verdict": "running", "checks": 836545, "none": 1650, "multi": 834895, "timeout": 0, "filtered": 0, "handled": 7975195, "skipped": 5440736, "cores": 1650, "best": 14, "shard": 2, "seconds": 1020.0}
+{"verdict": "running", "checks": 883252, "none": 1793, "multi": 881459, "timeout": 0, "filtered": 0, "handled": 8072119, "skipped": 5490953, "cores": 1793, "best": 14, "shard": 2, "seconds": 1080.0}
+{"verdict": "running", "checks": 930338, "none": 1806, "multi": 928532, "timeout": 0, "filtered": 0, "handled": 8323199, "skipped": 5694947, "cores": 1806, "best": 14, "shard": 2, "seconds": 1140.0}
+{"verdict": "running", "checks": 976684, "none": 1845, "multi": 974839, "timeout": 0, "filtered": 0, "handled": 8751493, "skipped": 6076895, "cores": 1845, "best": 14, "shard": 2, "seconds": 1200.0}
+{"verdict": "running", "checks": 1022921, "none": 2054, "multi": 1020867, "timeout": 0, "filtered": 0, "handled": 8931543, "skipped": 6210708, "cores": 2054, "best": 14, "shard": 2, "seconds": 1260.0}
+{"verdict": "running", "checks": 1068094, "none": 2096, "multi": 1065998, "timeout": 0, "filtered": 0, "handled": 9140546, "skipped": 6374538, "cores": 2096, "best": 14, "shard": 2, "seconds": 1320.0}
+{"verdict": "running", "checks": 1111984, "none": 2165, "multi": 1109819, "timeout": 0, "filtered": 0, "handled": 9273552, "skipped": 6463654, "cores": 2165, "best": 14, "shard": 2, "seconds": 1380.0}
+{"verdict": "running", "checks": 1155154, "none": 2273, "multi": 1152881, "timeout": 0, "filtered": 0, "handled": 9503139, "skipped": 6650071, "cores": 2273, "best": 14, "shard": 2, "seconds": 1440.0}
+{"verdict": "running", "checks": 1198772, "none": 2356, "multi": 1196416, "timeout": 0, "filtered": 0, "handled": 9769923, "skipped": 6873237, "cores": 2356, "best": 14, "shard": 2, "seconds": 1500.0}
+{"verdict": "running", "checks": 1242675, "none": 2366, "multi": 1240309, "timeout": 0, "filtered": 0, "handled": 9842781, "skipped": 6902192, "cores": 2366, "best": 14, "shard": 2, "seconds": 1560.0}
+{"verdict": "running", "checks": 1275468, "none": 2394, "multi": 1273074, "timeout": 0, "filtered": 0, "handled": 10231255, "skipped": 7257873, "cores": 2394, "best": 14, "shard": 2, "seconds": 1620.0}
+{"verdict": "running", "checks": 1309828, "none": 2516, "multi": 1307312, "timeout": 0, "filtered": 0, "handled": 10370718, "skipped": 7362976, "cores": 2516, "best": 14, "shard": 2, "seconds": 1680.0}
+{"verdict": "running", "checks": 1341358, "none": 2645, "multi": 1338713, "timeout": 0, "filtered": 0, "handled": 10579012, "skipped": 7539740, "cores": 2645, "best": 14, "shard": 2, "seconds": 1740.0}
+{"verdict": "running", "checks": 1374211, "none": 2748, "multi": 1371463, "timeout": 0, "filtered": 0, "handled": 10658625, "skipped": 7586500, "cores": 2748, "best": 14, "shard": 2, "seconds": 1800.0}
+{"verdict": "running", "checks": 1408027, "none": 2767, "multi": 1405260, "timeout": 0, "filtered": 0, "handled": 10893573, "skipped": 7787632, "cores": 2767, "best": 14, "shard": 2, "seconds": 1860.0}
+{"verdict": "running", "checks": 1440987, "none": 2799, "multi": 1438188, "timeout": 0, "filtered": 0, "handled": 11271056, "skipped": 8132155, "cores": 2799, "best": 14, "shard": 2, "seconds": 1920.0}
+{"verdict": "running", "checks": 1473395, "none": 2856, "multi": 1470539, "timeout": 0, "filtered": 0, "handled": 11532386, "skipped": 8361077, "cores": 2856, "best": 14, "shard": 2, "seconds": 1980.0}
+{"verdict": "running", "checks": 1505539, "none": 2946, "multi": 1502593, "timeout": 0, "filtered": 0, "handled": 11595095, "skipped": 8391642, "cores": 2946, "best": 14, "shard": 2, "seconds": 2040.0}
+{"verdict": "running", "checks": 1539127, "none": 3069, "multi": 1536058, "timeout": 0, "filtered": 0, "handled": 12021067, "skipped": 8784026, "cores": 3069, "best": 14, "shard": 2, "seconds": 2100.0}
+{"verdict": "running", "checks": 1574229, "none": 3140, "multi": 1571089, "timeout": 0, "filtered": 0, "handled": 12487655, "skipped": 9215512, "cores": 3140, "best": 14, "shard": 2, "seconds": 2160.0}
+{"verdict": "running", "checks": 1603686, "none": 3177, "multi": 1600509, "timeout": 0, "filtered": 0, "handled": 12958816, "skipped": 9657216, "cores": 3177, "best": 14, "shard": 2, "seconds": 2220.0}
+{"verdict": "seed-done", "checks": 1604487, "none": 3177, "multi": 1601310, "timeout": 0, "filtered": 0, "handled": 13006671, "skipped": 9704271, "cores": 3177, "best": 14, "shard": 2, "seconds": 2221.6}
+{"verdict": "exhausted", "checks": 1604487, "none": 3177, "multi": 1601310, "timeout": 0, "filtered": 0, "handled": 13006671, "skipped": 9704271, "cores": 3177, "best": 14, "shard": 2, "seconds": 2221.6}

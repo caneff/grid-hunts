@@ -144,7 +144,10 @@ def main(argv):
 
     def test(pattern):
         """The network if this pattern is a puzzle that passes the filter."""
+        nonlocal checker
         counts["checks"] += 1
+        if counts["checks"] % 5000 == 0:  # each check leaves a dead bar clause
+            checker = Checker()
         got = checker.unique(pattern, a.check_seconds)
         if isinstance(got, str):
             counts[got] += 1
