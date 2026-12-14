@@ -163,9 +163,9 @@ def map_net(f, net):
 class Engine:
     """One clingo control over the plain rules, `master` part optional."""
 
-    def __init__(self, n, master_facts=None, nearest_seconds=None):
+    def __init__(self, n, master_facts=None, nearest_seconds=None, args=()):
         self.n = n
-        self.ctl = clingo.Control(["--warn=none"])
+        self.ctl = clingo.Control(["--warn=none", *args])
         facts = [f"n({n})."]
         facts += [f"grid({r},{c})." for r in range(n) for c in range(n)]
         self.edges = network.all_edges(n, n)
@@ -400,6 +400,12 @@ def main(argv):
     )
     ap.add_argument("--far-cells", type=int, default=20)
     ap.add_argument(
+        "--clingo-seed",
+        type=int,
+        help="the master's random seed, so parallel runs propose different networks",
+    )
+    ap.add_argument("--rand-freq", type=float, default=0.05)
+    ap.add_argument(
         "--witness",
         help="a control: a log of known puzzles; each minute, check the master "
         "still allows each one not yet found, and stop with verdict 'cut' if not",
@@ -431,7 +437,10 @@ def main(argv):
             f":- #count {{ R,C,R2,C2 : on(R,C,R2,C2), not seed(R,C,R2,C2) ; "
             f"R,C,R2,C2 : seed(R,C,R2,C2), not on(R,C,R2,C2) }} > {a.radius}."
         )
-    master = Engine(n, flags)
+    rand = []
+    if a.clingo_seed is not None:
+        rand = [f"--seed={a.clingo_seed}", f"--rand-freq={a.rand_freq}"]
+    master = Engine(n, flags, args=rand)
     away = []
 
     def push_away(net):
