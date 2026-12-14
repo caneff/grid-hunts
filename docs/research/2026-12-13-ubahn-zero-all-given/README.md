@@ -82,6 +82,18 @@ Chris picked the 27-zero puzzle (2026-12-13) as Null-bahn #2, renamed **Null-Bah
 - SudokuPad: sudokupad-art `puzzles/null_bahn_0/` (v4; v1 to v3 the 27), Null-bahn #1's look
   for an 8x8 grid with no blank strip.
 
+## Null-Bahn #00
+
+Chris picked E (2026-12-14), the 16-zero puzzle the near-13 search found
+(`zero_all.py --near runs/8x8-13.jsonl --radius 8`): the 13's zeros plus
+c4:straight, c6:branch and r2:turn. Unique on PySAT and CP-SAT.
+
+- Record: `null-bahn-00.jsonl`.
+- Penpa+: `null-bahn-00-penpa.txt`, minted by `verify_links.py --title
+  "Null-Bahn #00" --author ChinStrap`.
+- SudokuPad: sudokupad-art `puzzles/null_bahn_00/` (v1, Null-Bahn #0's look),
+  short link https://sudokupad.app/xciikgcfdd?setting-nogrid=true
+
 ## Why the full search missed 24s (2026-12-13)
 
 `zero_all.py --near LOG --radius D` searches only the networks within D edges
@@ -276,3 +288,4 @@ its last ten minutes, so K = 26 stays open.
 | 2026-12-14 | Sorter artifact for every found puzzle, as for the 7x7 zero-clue hunt | Chris | - |
 | 2026-12-14 | Three-swap down search on 4 workers, 8 hours | Chris ("do all those speedups") | 4 cores |
 | 2026-12-14 | Far hunts: `--far` 20 cells, 5 seeded clingo workers, 120 min | Chris ("radically different higher clue count ones") | 5 cores, 25 finds |
+| 2026-12-14 | E is Null-Bahn #00 (Penpa+ and SudokuPad v1) | Chris | - |
