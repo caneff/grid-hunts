@@ -107,6 +107,10 @@ with 24 to 26 zeros in 6 s (`runs/8x8-near4-r4.jsonl`, all passing
   minutes) went 23, 22, 21, 20, 19: one puzzle at each, every one passing
   `verify_links.py`. Around the 19 there is none with 18 within 6 edges
   (proved in that ball); radius 8 timed out at 10 minutes. Best found: **19**.
+- **Extended climb.** `runs/8x8-climb2.jsonl`: radius 8, 10 and 12 around
+  the 19, 30 minutes each, all timed out with no 18 (5,244, 2,685 and 1,034
+  rounds). Rounds per ball fall as the radius grows, so wider balls approach
+  the full search's cost; an 18 is neither found nor ruled out.
 - **Floor.** Proven only that 6 or fewer zeros is impossible (the first
   ascending run); that is where the run stopped, not a likely minimum.
 
