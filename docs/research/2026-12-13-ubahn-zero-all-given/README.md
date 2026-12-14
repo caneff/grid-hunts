@@ -114,6 +114,19 @@ with 24 to 26 zeros in 6 s (`runs/8x8-near4-r4.jsonl`, all passing
 - **Floor.** Proven only that 6 or fewer zeros is impossible (the first
   ascending run); that is where the run stopped, not a likely minimum.
 
+## Finding a solving hint (2026-12-14)
+
+To find the next easy step from a solver's marks, probe on the SAT model
+with the solver's marks held fixed, and rank each contradiction by the
+number of clues in its shrunk core (only clues count; the marks are not
+re-derived). Probe whole cells, empty and not empty, and not only single
+edges: an edge-only probe misses the overlap step Chris named. A piece that
+must sit on a line, such as the straight or branch a clue needs, spans its
+cell and the neighbours it reaches, so a cell that every placement covers is
+not empty. On Null-Bahn #0 the edge-only probe's best reason took 10 clues;
+the cell probe found a 1-clue overlap step. The probe holds a solve state, so
+it stays in the git-ignored `.scratch/`.
+
 ## Later
 
 Ideas for a faster search, parked by Chris (2026-12-13) while Null-Bahn #0 is
