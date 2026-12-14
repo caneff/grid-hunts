@@ -121,6 +121,45 @@ with 24 to 26 zeros in 6 s (`runs/8x8-near4-r4.jsonl`, all passing
 - **Floor.** Proven only that 6 or fewer zeros is impossible (the first
   ascending run); that is where the run stopped, not a likely minimum.
 
+## Zero-pattern search (2026-12-14)
+
+**Best found: 14 zeros**, six of them; every puzzle the search found is
+unique on PySAT and on the finder's CP-SAT model (`cpsat_check.py`).
+
+`pattern_search.py` edits the zero set instead of the network: a puzzle is
+its zero set, and the 19s near Null-Bahn #0 move only 1 or 2 zeros. One
+check asks whether exactly one network has exactly these zeros (a PySAT
+solve, a bar, a second solve) and takes about 1 ms, against about 0.3 s a
+round for the edge-radius searches. Moves: down (drop d+1 zeros, add d) and
+plateau (drop p, add p); every plateau puzzle found is queued; patterns are
+deduplicated under the 8 board symmetries.
+
+- **One-swap trial** (from Null-Bahn #0, A, B and C): 19, 18, 17, 16, 15 in
+  7 s and 12,353 checks, then no one-swap move from the 15.
+- **Two-swap run** (`runs/8x8-patterns.jsonl`, `--down-swap 2
+  --plateau-swap 2`, 90 minutes): 14 at 805 s, then five more 14s on the
+  plateau and no 13 in 956,536 checks (701,840 with no network, 254,686 with
+  more than one).
+- **What it cannot do.** A dead end proves nothing about lower counts; only
+  the cut search proves a floor, which stays at 7. It also reaches only zero
+  sets near ones it has found.
+
+**Lesson.** When the puzzle is a clue set, search the clue sets. The
+network-space search spent its rounds on networks whose zero sets were
+already ruled out; one SAT call per zero set answers the scoring question
+directly.
+
+**Sampling** (`sample.py`, measured 15 s each): random networks with exactly
+K zeros (8 random edges forced a draw, since phases alone repeat the same
+network) gave 6,643 distinct zero sets at K = 14 and 5,769 at K = 22, none
+unique; random zero sets of size 16 gave 275,000 checks, 99.7% with no
+network, none unique. Puzzles are rarer than 1 in 6,000 random networks even
+at 22 zeros.
+
+**Sorter page.** `sorter_data.py` builds the puzzle list for the sorter
+artifact (every found puzzle, deduplicated by zero set, PySAT-checked, with
+its Penpa+ link); the page itself is a private artifact.
+
 ## Finding a solving hint (2026-12-14)
 
 To find the next easy step from a solver's marks, probe on the SAT model
@@ -194,3 +233,6 @@ its last ten minutes, so K = 26 stays open.
 | 2026-12-13 | Rule line opens "Negative Constraint on 0s:" (Penpa+ links; Null-bahn #2 SudokuPad v2) | Chris | - |
 | 2026-12-13 | Renamed Null-Bahn #0 (Penpa+ title; SudokuPad v3 in `puzzles/null_bahn_0/`) | Chris | - |
 | 2026-12-13 | Null-Bahn #0 is the 19-zero puzzle (Penpa+ reminted; SudokuPad v4) | Chris | - |
+| 2026-12-14 | Search zero patterns, not networks | Chris ("y"); 1 ms a check | 90 min, best 14 |
+| 2026-12-14 | Sample at lower counts: random networks with exactly K zeros, measured before a long run | Chris ("y") | - |
+| 2026-12-14 | Sorter artifact for every found puzzle, as for the 7x7 zero-clue hunt | Chris | - |
