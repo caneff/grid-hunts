@@ -72,12 +72,14 @@ flip rules and local cuts use.
 
 Chris picked the 27-zero puzzle (2026-12-13) as Null-bahn #2, renamed **Null-Bahn #0** the same day:
 
+- Now the 19-zero puzzle from the cluster climb (Chris, 2026-12-13), its
+  record in `null-bahn-0.jsonl`; the 27 was Null-Bahn #0 before it.
 - Penpa+ short link (Chris, 2026-12-13): https://tinyurl.com/5yrv4vf8 redirects
-  to the link titled Null-bahn #2, from before the rename; the current link,
-  titled Null-Bahn #0, has no short link yet.
+  to the 27-zero link titled Null-bahn #2; the current link has no short link
+  yet.
 - Penpa+: `null-bahn-0-penpa.txt`, minted by `verify_links.py --title
   "Null-Bahn #0" --author ChinStrap` (the same checks as `links.txt`).
-- SudokuPad: sudokupad-art `puzzles/null_bahn_0/` (v3), Null-bahn #1's look
+- SudokuPad: sudokupad-art `puzzles/null_bahn_0/` (v4; v1 to v3 the 27), Null-bahn #1's look
   for an 8x8 grid with no blank strip.
 
 ## Why the full search missed 24s (2026-12-13)
@@ -167,3 +169,4 @@ its last ten minutes, so K = 26 stays open.
 | 2026-12-13 | The 27-zero puzzle is Null-bahn #2; faster-search ideas parked under Later | Chris | - |
 | 2026-12-13 | Rule line opens "Negative Constraint on 0s:" (Penpa+ links; Null-bahn #2 SudokuPad v2) | Chris | - |
 | 2026-12-13 | Renamed Null-Bahn #0 (Penpa+ title; SudokuPad v3 in `puzzles/null_bahn_0/`) | Chris | - |
+| 2026-12-13 | Null-Bahn #0 is the 19-zero puzzle (Penpa+ reminted; SudokuPad v4) | Chris | - |
