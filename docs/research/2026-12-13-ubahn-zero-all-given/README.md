@@ -162,6 +162,17 @@ hit its 4 GB cap (the pattern mode kept every set to catch repeats; fixed),
 none unique. Against six 14s from the pattern search in 13 minutes, random
 sampling is the wrong tool here.
 
+**Faster search** (`pattern_fast.py`, Chris: "do all those speedups"): zero
+sets as 64-bit masks, the filter applied while moves are built, no symmetry
+dedupe of down moves, a memory of shrunk no-network cores, and shards over
+the seeds. Two minutes of two-swap down moves from a 14: 165,630 candidates
+with the core memory (303 cores skipped 118,872, 99.7% of the no-network
+ones) and 166,577 without, against about 177 a second in the old run. So
+the masks gave the 8x; the core memory saves nothing, because the time goes
+to candidates with more than one network (two solves each). Three-swap down
+moves (drop 4, add 3) from the six 14s run on 4 shards for up to 8 hours
+(`runs/8x8-fast3-s*.jsonl`).
+
 **Sorter page.** `sorter_data.py` builds the puzzle list for the sorter
 artifact (every found puzzle, deduplicated by zero set, PySAT-checked, with
 its Penpa+ link); the page itself is a private artifact.
@@ -242,3 +253,4 @@ its last ten minutes, so K = 26 stays open.
 | 2026-12-14 | Search zero patterns, not networks | Chris ("y"); 1 ms a check | 90 min, best 14 |
 | 2026-12-14 | Sample at lower counts: random networks with exactly K zeros, measured before a long run | Chris ("y") | - |
 | 2026-12-14 | Sorter artifact for every found puzzle, as for the 7x7 zero-clue hunt | Chris | - |
+| 2026-12-14 | Three-swap down search on 4 workers, 8 hours | Chris ("do all those speedups") | 4 cores |
