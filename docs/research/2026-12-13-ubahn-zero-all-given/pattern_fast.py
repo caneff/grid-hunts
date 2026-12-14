@@ -28,7 +28,7 @@ import argparse
 import json
 import sys
 import time
-from itertools import combinations
+from itertools import combinations, islice
 from pathlib import Path
 
 from pattern_search import EVERY, TURN, Checker, N, label
@@ -80,12 +80,16 @@ class Clashes:
     """Shrunk cores of zero sets with no network, as (must-be-0, must-be-nonzero) masks."""
 
     def __init__(self, checker):
+        self.cores = []
+        self.skipped = 0
+        self.rebind(checker)
+
+    def rebind(self, checker):
+        """Point at a fresh solver; the cores are masks and carry over."""
         sat = checker.sat
         self.sat = sat
         self.lit = [sat.at[g][1] for g in EVERY]  # true: at least 1
         self.index = {v: i for i, v in enumerate(self.lit)}
-        self.cores = []
-        self.skipped = 0
 
     def assume(self, mask):
         return [-v if mask >> i & 1 else v for i, v in enumerate(self.lit)]
@@ -122,6 +126,15 @@ def main(argv):
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--shards", type=int, default=1)
     ap.add_argument("--no-clashes", action="store_true", help="a control")
+    ap.add_argument(
+        "--skip", type=int, default=0, help="moves of the first seed already handled"
+    )
+    ap.add_argument(
+        "--fresh-every",
+        type=int,
+        default=5000,
+        help="checks between fresh solvers (each check leaves a dead bar clause)",
+    )
     a = ap.parse_args(argv)
 
     seeds = []
@@ -153,8 +166,12 @@ def main(argv):
             out.write(json.dumps(line) + "\n")
 
     def test(mask):
+        nonlocal checker
         pattern = pattern_of(mask)
         counts["checks"] += 1
+        if counts["checks"] % a.fresh_every == 0:
+            checker = Checker()
+            clashes.rebind(checker)
         deadline = time.monotonic() + a.check_seconds
         got = checker.unique(pattern, a.check_seconds)
         if got == "none" and not a.no_clashes:
@@ -168,16 +185,20 @@ def main(argv):
         return got
 
     queue = list(seeds)
+    skip = a.skip
     while queue:
         seed = queue.pop(0)
-        log(verdict="seed", seed=label(pattern_of(seed)))
-        for m in downs(seed, a.down_min, a.down_swap, a.max_zeros):
+        log(verdict="seed", seed=label(pattern_of(seed)), skip=skip)
+        handled = skip
+        for m in islice(downs(seed, a.down_min, a.down_swap, a.max_zeros), skip, None):
+            counts["handled"] = handled  # moves of this seed fully dealt with
             now = time.monotonic()
             if now > stop:
                 return log(verdict="timeout") or 0
             if now - last > 60:
                 last = now
                 log(verdict="running")
+            handled += 1
             if not a.no_clashes and clashes.known(m):
                 continue
             net = test(m)
@@ -195,8 +216,10 @@ def main(argv):
                     drawing=network.drawing(net, N, N),
                 )
                 queue = [m]
+                skip = 0
                 break
         else:
+            skip = 0
             log(verdict="seed-done")
     log(verdict="exhausted")
     return 0
