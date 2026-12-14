@@ -212,6 +212,19 @@ and 38 to 47 from Null-Bahn #0. Between finds the nearest pair is 15 cells;
 most are 20 to 36. The workers did not share finds, so two of them could
 land near each other; only rand4's own finds kept apart from one another.
 
+## Near the 13 (2026-12-14)
+
+Chris: "i really like a lot of this 13 can you find ones that are nearby".
+`zero_all.py --near runs/8x8-13.jsonl --radius R`, 120 minutes a worker.
+
+- Starting at 13 zeros (`runs/8x8-near13-k13-r{8,12}.jsonl`, stopped at 75
+  minutes): nothing; the search stays at 13 until it is ruled out.
+- Starting at 15 and 16 (`runs/8x8-near13-r{8,12}-k{15,16}.jsonl`): radius 8
+  found 12 distinct puzzles (three 14s, two 15s, seven 16s, every one unique
+  on PySAT and CP-SAT); radius 12 found none.
+- Zero-swap moves from the 13 (`runs/8x8-near13-patterns.jsonl`): exhausted
+  after 78,018 checks, so no 12 is one swap from the 13 and no other 13 two.
+
 ## Finding a solving hint (2026-12-14)
 
 To find the next easy step from a solver's marks, probe on the SAT model

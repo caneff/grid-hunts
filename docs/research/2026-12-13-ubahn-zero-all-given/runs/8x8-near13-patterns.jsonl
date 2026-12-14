@@ -1,0 +1,2 @@
+{"verdict": "expanded", "level": 1, "queue": 0, "checks": 78018, "none": 52231, "multi": 25787, "timeout": 0, "filtered": 0, "best": 13, "seconds": 32.8}
+{"verdict": "exhausted", "level": 1, "checks": 78018, "none": 52231, "multi": 25787, "timeout": 0, "filtered": 0, "best": 13, "seconds": 32.8}
