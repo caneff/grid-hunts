@@ -252,6 +252,10 @@ and column zeros alone, and blanks (or cross-straights) run up from there.
   22) 73, lowest 17. Every find unique on PySAT and CP-SAT. A condition the
   answer must meet narrows the master, and these finds come at a minute or
   two each, against an hour for the unconditioned far hunts.
+- Squeezed-run runs, 120 minutes each, at least 14 cells from the 13's
+  family: 4 runs of 3 (up to 19 zeros) 74 finds, lowest 15 and a 16; 3 runs
+  of 4 (up to 19) 17, lowest 17; 2 runs of 4 (up to 17) none. Every find
+  unique on PySAT and CP-SAT.
 
 ## Finding a solving hint (2026-12-14)
 

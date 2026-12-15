@@ -6,7 +6,7 @@ checked unique on PySAT (`verify_links.check`) and given its Penpa+ link.
 
 Writes OUT_DIR/puzzles.json: one record per puzzle, with `net` the answer
 as one digit a cell (1 = edge to the right, 2 = edge down, 3 = both), and
-`name` on a puzzle that has one (Null-Bahn #0).
+`name` on a puzzle that has one (Null-Bahn #0, Null-Bahn #00).
 """
 
 import json
@@ -31,6 +31,10 @@ SOURCES = {
     "8x8-fast3": "Three-swap search",
     "8x8-13": "Three-swap search",
     "8x8-far20": "Far hunt",
+    "8x8-near13": "Near the 13",
+    "8x8-cr": "Crosses on few lines",
+    "8x8-casc": "Clash cascade",
+    "8x8-sq": "Squeezed runs",
     "null-bahn-0": "Cluster climb",
 }
 
@@ -51,10 +55,14 @@ def digits(net):
 
 def named():
     """Zero set to name, for the puzzles that have one."""
-    rec = json.loads((v.HERE / "null-bahn-0.jsonl").read_text().splitlines()[0])
-    return {
-        frozenset(zeros_of(network.from_drawing(rec["drawing"]), N)): "Null-Bahn #0"
-    }
+    out = {}
+    for log, name in (
+        ("null-bahn-0.jsonl", "Null-Bahn #0"),
+        ("null-bahn-00.jsonl", "Null-Bahn #00"),
+    ):
+        rec = json.loads((v.HERE / log).read_text().splitlines()[0])
+        out[frozenset(zeros_of(network.from_drawing(rec["drawing"]), N))] = name
+    return out
 
 
 def main(out_dir, logs):
