@@ -35,6 +35,7 @@ SOURCES = {
     "8x8-cr": "Crosses on few lines",
     "8x8-casc": "Clash cascade",
     "8x8-sq": "Squeezed runs",
+    "8x8-zs": "Zero-layout spread",
     "null-bahn-0": "Cluster climb",
 }
 

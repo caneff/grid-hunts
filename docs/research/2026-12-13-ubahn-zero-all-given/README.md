@@ -395,3 +395,26 @@ Five workers ran with `--no-clash --ban-run 2 --far-cells 20` for 120 minutes, e
 
 - `--zero-share 50` at zero counts 20, 24 and 28.
 - `--zero-share 60` at zero counts 26 and 32.
+
+**Result: 25 puzzles** (ten with 24 zeros, fifteen with 26), every one unique on PySAT (`verify_links.py`) and CP-SAT (`cpsat_check.py`).
+
+By hunt:
+
+- zs50-k24: 5.
+- zs50-k28: 5. It was killed by `job-run`'s outer timeout while in a long solve; its last line is from minute 98.
+- zs60-k26: 15.
+- zs50-k20 and zs60-k32: none.
+
+The cascade bans stayed on (Chris: "if this isnt fruitful drop the cascade ban"; it was fruitful).
+
+Zero overlap is the Jaccard overlap of the zero sets, border cross 0s included:
+
+- Each new find against its nearest old puzzle: 0.45 to 0.55.
+- Each new find against its nearest other new find: median 0.52.
+- Among the old puzzles, each against its nearest neighbour: median 0.83.
+
+Clustering the 299 by zero set into 10 clusters puts 22 of the 25 outside the four old zero families. They form new small groups of 7, 6, 5, 4, 4 and 1, mixed with only a few old puzzles.
+
+By shape the picture is weaker: 13 join "dense mesh" and 8 join "empty corner", but those two families are loose (spread 0.36 to 0.40).
+
+The sorter page now lists 299 puzzles.
