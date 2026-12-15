@@ -41,6 +41,7 @@ ball only.
         [--cross-rows R] [--cross-cols C] [--cascade L]
         [--squeeze L --squeeze-lines M] [--no-clash] [--ban-run L]
         [--minutes M] [--near LOG --radius D]
+        [--far LOG... --far-cells D [--zero-share P]]
 """
 
 import argparse
@@ -250,6 +251,23 @@ class Engine:
             b.add_weight_rule([near], n * n - cells + 1, [(-d, 1) for d in differ])
             b.add_rule([], [near])
 
+    def share_cap(self, zeros, pct):
+        """Bar every answer that shares more than pct% of its zeros with
+        `zeros`. The border lines' cross 0s, true of every network, are left
+        out on both sides (Chris, 2026-12-14). With a = shared zeros and
+        b = the answer's other zeros, 100a <= pct(a + b) is
+        (100 - pct)a + pct * (nonzero numbers outside `zeros`) <= pct * |outside|."""
+        n = self.n
+        forced = {(x, i, 3) for x in "rc" for i in (0, n - 1)}
+        inside = [q for q in self.has if q in zeros and q not in forced]
+        outside = [q for q in self.has if q not in zeros and q not in forced]
+        with self.ctl.backend() as b:
+            bad = b.add_atom()
+            terms = [(-self.has[q], 100 - pct) for q in inside]
+            terms += [(self.has[q], pct) for q in outside]
+            b.add_weight_rule([bad], pct * len(outside) + 1, terms)
+            b.add_rule([], [bad])
+
     def bar_network(self, net):
         self.forbid([lit if e in net else -lit for e, lit in self.on.items()])
 
@@ -415,6 +433,12 @@ def main(argv):
     )
     ap.add_argument("--far-cells", type=int, default=20)
     ap.add_argument(
+        "--zero-share",
+        type=int,
+        help="with --far: share at most P%% of the zeros (border cross 0s left "
+        "out) with each puzzle in the logs, in all 8 images, and each found since",
+    )
+    ap.add_argument(
         "--clingo-seed",
         type=int,
         help="the master's random seed, so parallel runs propose different networks",
@@ -473,6 +497,9 @@ def main(argv):
     def push_away(net):
         for f in cell_maps(n):
             master.keep_away(map_net(f, net), a.far_cells)
+        if a.zero_share is not None:
+            for img in pattern_images(zeros_of(net, n), n):
+                master.share_cap(img, a.zero_share)
         away.append(net)
 
     for log_path in a.far or ():

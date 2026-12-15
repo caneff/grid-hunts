@@ -378,4 +378,20 @@ There are two new bans:
 Of the 274, only 11 pass both with L = 2.
 A test with a centre radius of 0 on the 13 checked the bans: `--no-clash` and `--ban-run 4` give none, and `--ban-run 5` gives the 13.
 
-Five workers ran with `--no-clash --ban-run 2 --far-cells 20`, away from all 274, at zero counts 20, 23, 26, 29 and 32, each for 120 minutes: `runs/8x8-ban-k*.jsonl`.
+The first five workers (`--no-clash --ban-run 2 --far-cells 20`, at zero counts 20 to 32) were stopped after 3 minutes with no finds, to add the cap below.
+
+**Zero-share cap.** Chris wants "more types of 0 layout patterns", so `--zero-share P` was added.
+An answer may share at most P% of its zeros with each puzzle in the `--far` logs, in all 8 images, and with each puzzle found since.
+The border lines' cross 0s are true of every network, so they are left out on both sides (Chris: "edge crosses being 0 are always true don't penalize for that").
+
+Among the 274, a puzzle's nearest neighbour holds at least 60% of its other zeros, with a median of 89%.
+
+A test with a centre radius of 0 checked the cap:
+
+- The 13 against itself: a cap of 100 finds it, and a cap of 99 does not.
+- The 13 against Null-Bahn #0: they share 44.4%. A cap of 45 finds it, and a cap of 44 does not.
+
+Five workers ran with `--no-clash --ban-run 2 --far-cells 20` for 120 minutes, each with a different zero count and cap (`runs/8x8-zs{P}-k{K}.jsonl`):
+
+- `--zero-share 50` at zero counts 20, 24 and 28.
+- `--zero-share 60` at zero counts 26 and 32.
