@@ -336,3 +336,23 @@ its last ten minutes, so K = 26 stays open.
 | 2026-12-14 | Three-swap down search on 4 workers, 8 hours | Chris ("do all those speedups") | 4 cores |
 | 2026-12-14 | Far hunts: `--far` 20 cells, 5 seeded clingo workers, 120 min | Chris ("radically different higher clue count ones") | 5 cores, 25 finds |
 | 2026-12-14 | E is Null-Bahn #00 (Penpa+ and SudokuPad v1) | Chris | - |
+
+## Shape families (2026-12-14)
+
+Chris asked for the 274 sorter puzzles grouped by how their answers look.
+`families.py` sets the distance between two answers to 1 minus the Jaccard overlap of their
+edges, taking the best of the 8 board images, and runs average-linkage clustering on it.
+`looks.py` makes the input and also gives a "dense mesh" score.
+That score ranks the 13 183rd and Null-Bahn #00 244th, both of which Chris likes, so it is not his taste and is not used.
+
+The cut at 8 and the cut at 14 agree on five families. Medoids are sorter ids.
+
+| Family | Size | Zeros | Medoid | Shape |
+|---|---|---|---|---|
+| Empty corner | 100 | 13–26 | 22-4 | a 4x4 or larger blank block, a dense ladder along two sides; holds the 13 and Null-Bahn #00 |
+| Dense mesh | 83 | 14–24 | 19-25 | about 54 cells used, a band of crosses through the middle, small holes |
+| Twin pockets | 41 | 18–27 | 25-4 | two blank pockets with a cross column between them; holds Null-Bahn #0; tight (spread 0.11) |
+| Clash-cascade ring | 14 | 18–20 | 19-1 | a ring around a central hole, all from the cascade hunt |
+| Split corners | 13 | 18–25 | 21-10 | two blank areas on one side with a cross spine down the other |
+
+The other 23 are small Far-hunt groups of 2 to 9.
