@@ -98,6 +98,14 @@ srun(c,C,down) :- squeeze(L,_), line(c,C), sq(D,C) : D = 0..L-1.
 srun(r,R,left) :- squeeze(L,_), line(r,R), n(N), sq(R,N-1-D) : D = 0..L-1.
 srun(r,R,right) :- squeeze(L,_), line(r,R), sq(R,D) : D = 0..L-1.
 :- squeeze(_,M), #count { X,I,S : srun(X,I,S) } < M.
+% The bans (Chris, 2026-12-14: "different from that" cascade): no clash cell,
+% and no run of L squeezed cells from a border.
+:- no_clash, clash(_,_).
+brun :- ban_run(L), line(c,C), n(N), sq(N-1-D,C) : D = 0..L-1.
+brun :- ban_run(L), line(c,C), sq(D,C) : D = 0..L-1.
+brun :- ban_run(L), line(r,R), n(N), sq(R,N-1-D) : D = 0..L-1.
+brun :- ban_run(L), line(r,R), sq(R,D) : D = 0..L-1.
+:- brun.
 
 % One-edge flips. Turning edge E on or off changes the kinds of its two end
 % cells only. Two flips always leave a network: adding an edge between two

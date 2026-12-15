@@ -39,7 +39,7 @@ ball only.
     uv run zero_all.py --n 8 --log LOG [--from K] [--to K] [--all-kinds]
         [--asymmetric] [--no-lame] [--max-zeros Z] [--max-found F]
         [--cross-rows R] [--cross-cols C] [--cascade L]
-        [--squeeze L --squeeze-lines M]
+        [--squeeze L --squeeze-lines M] [--no-clash] [--ban-run L]
         [--minutes M] [--near LOG --radius D]
 """
 
@@ -377,6 +377,10 @@ def main(argv):
         "--squeeze", type=int, help="squeezed runs of at least L cells from a border"
     )
     ap.add_argument("--squeeze-lines", type=int, default=1, help="on at least M lines")
+    ap.add_argument("--no-clash", action="store_true", help="no clash cell")
+    ap.add_argument(
+        "--ban-run", type=int, help="no run of L squeezed cells from a border"
+    )
     ap.add_argument(
         "--max-found",
         type=int,
@@ -442,6 +446,10 @@ def main(argv):
         flags.append(f"cascade({a.cascade}).")
     if a.squeeze is not None:
         flags.append(f"squeeze({a.squeeze},{a.squeeze_lines}).")
+    if a.no_clash:
+        flags.append("no_clash.")
+    if a.ban_run is not None:
+        flags.append(f"ban_run({a.ban_run}).")
     if not a.no_flips:
         flags.append("flips.")
     if a.near:

@@ -356,3 +356,26 @@ The cut at 8 and the cut at 14 agree on five families. Medoids are sorter ids.
 | Split corners | 13 | 18–25 | 21-10 | two blank areas on one side with a cross spine down the other |
 
 The other 23 are small Far-hunt groups of 2 to 9.
+
+Clustering by zero set (`zfam.py`, Chris's suggestion) uses the distance 1 minus the Jaccard overlap of the zero sets, taking the best of the 8 images, with average linkage and 8 clusters.
+It mostly finds the same families:
+
+- 118 puzzles, 13 to 22 zeros, holding the 13 and Null-Bahn #00: a block of rows with turn 0 and straight 0, and columns with branch 0 or cross 0. 95 of them are shape family "empty corner".
+- 72 puzzles, 15 to 19 zeros: turn 0 on most columns and branch 0 on most rows. 68 are "dense mesh".
+- 51 puzzles, 15 to 27 zeros, holding Null-Bahn #0: turn-and-straight pairs on middle columns and rows. 41 are "twin pockets".
+- 14 puzzles, 18 to 20 zeros: the ring.
+- 14 puzzles, 21 to 26 zeros: mixed straight zeros.
+- The rest are 1 or 2 each.
+
+## Cascade-free hunt (2026-12-14)
+
+Chris is already publishing a cascade puzzle and wants new families.
+There are two new bans:
+
+- `--no-clash` allows no cell whose row and column zeros rule out all four kinds.
+- `--ban-run L` allows no run of L squeezed cells from a border.
+
+Of the 274, only 11 pass both with L = 2.
+A test with a centre radius of 0 on the 13 checked the bans: `--no-clash` and `--ban-run 4` give none, and `--ban-run 5` gives the 13.
+
+Five workers ran with `--no-clash --ban-run 2 --far-cells 20`, away from all 274, at zero counts 20, 23, 26, 29 and 32, each for 120 minutes: `runs/8x8-ban-k*.jsonl`.
