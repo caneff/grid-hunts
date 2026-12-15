@@ -233,6 +233,26 @@ Chris liked deductions where crosses are limited to a few rows. `zero_all.py
 with C = 3 found a 25 and a 24 (`runs/8x8-cr3cc3.jsonl`), both unique on
 PySAT and CP-SAT. Two finds in six worker-hours: a poor lever.
 
+## Clash cascades and squeezed runs (2026-12-14)
+
+Chris liked how columns 5 and 7 of the 13 work: r8c5 is blank from its row
+and column zeros alone, and blanks (or cross-straights) run up from there.
+
+- **Squeezed cell**: its row and column zeros rule out turn and branch, so it
+  is a straight, a cross or blank, with both arms along a line or neither. On
+  the border it has none, and so does each squeezed cell inward from it.
+- `--cascade L`: a clash cell (row and column zeros cover all four kinds) on
+  a line with turn 0 and straight 0, then L lines across it with branch 0.
+  `--squeeze L --squeeze-lines M`: at least M lines with a squeezed run of at
+  least L cells from a border. Both checked on the 13 alone (radius 0):
+  cascade 3 and 3 runs of 4 pass; cascade 4, 4 runs of 4 and a run of 5 fail.
+- Of the 84 puzzles known before, only the 13's family had a cascade.
+- Cascade runs, 120 minutes each: cascade 3 (up to 18 zeros) 2 finds, cascade
+  3 at least 14 cells from the 13's family (up to 20) 19, cascade 4 (up to
+  22) 73, lowest 17. Every find unique on PySAT and CP-SAT. A condition the
+  answer must meet narrows the master, and these finds come at a minute or
+  two each, against an hour for the unconditioned far hunts.
+
 ## Finding a solving hint (2026-12-14)
 
 To find the next easy step from a solver's marks, probe on the SAT model
