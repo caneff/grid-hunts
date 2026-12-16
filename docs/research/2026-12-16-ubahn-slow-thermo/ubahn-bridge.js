@@ -5,17 +5,23 @@
 //
 // Alt+Q or the solve button sends: pu.nx, pu.ny, pu.nx0, every thermometer
 // (question and solution layers), the question layer's numbers and the edit
-// link. The answer comes back from bridge_server.py: forced numbers are drawn
-// in the solution layer in style 2, forced edges as solution lines in style 3.
+// link. The answer comes back from bridge_server.py and is written into the
+// Problem layer in light blue, a colour only the bridge uses (number style 8,
+// line style 9): forced numbers, forced edges as lines. They are ordinary
+// marks there: delete works on them, and one Ctrl+Z takes back a whole
+// answer (its writes share one undo group). The bridge skips light-blue
+// numbers when it reads the givens; recolour one to keep it as a given.
 // Alt+R or the ranges button does the same and also writes, small, every
 // value each other number can still take ("2-4", or "024" when there is a
 // gap). The panel says why the count stopped, and on a board with no network
-// which thermometers and givens clash. Each send first removes what the last
-// answer drew, and nothing else.
+// which thermometers and givens clash. Each answer replaces every light-blue
+// mark on the board, and the clear button removes them all, the last answer's
+// or older: clear before sharing the puzzle.
 (function () {
   'use strict'
   const URL = 'http://localhost:8765/board'
-  let drawn = { number: [], line: [] }
+  const MARK_NUMBER = 8 // light blue (style.js set_font_style)
+  const MARK_LINE = 9 // light blue (style.js set_line_style)
 
   const panel = document.createElement('div')
   panel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;background:#fff;color:#111;border:1px solid #888;' +
@@ -33,10 +39,26 @@
   panel.append(button, rangesButton, clear, status)
   document.body.append(panel)
 
-  function erase (pu) {
-    for (const k of drawn.number) delete pu.pu_a.number[k]
-    for (const k of drawn.line) delete pu.pu_a.line[k]
-    drawn = { number: [], line: [] }
+  const isMark = (v) => Array.isArray(v) && v[1] === MARK_NUMBER
+
+  // Every write goes through Penpa+'s own record(), in the Problem layer, under
+  // one group counter, so undo treats the whole batch as one step.
+  function batch (pu, fn) {
+    const qa = pu.mode.qa
+    pu.mode.qa = 'pu_q'
+    pu.undoredo_counter++
+    const group = pu.undoredo_counter
+    const set = (arr, k, value) => {
+      pu.record(arr, k, group)
+      if (value === undefined) delete pu.pu_q[arr][k]
+      else pu.pu_q[arr][k] = value
+    }
+    try { fn(set) } finally { pu.mode.qa = qa }
+  }
+
+  function erase (pu, set) {
+    for (const [k, v] of Object.entries(pu.pu_q.number)) if (isMark(v)) set('number', k)
+    for (const [k, v] of Object.entries(pu.pu_q.line)) if (v === MARK_LINE) set('line', k)
   }
 
   function shown (values) {
@@ -45,24 +67,22 @@
   }
 
   function draw (pu, result, withRanges) {
-    for (const [k, v] of Object.entries(result.forced_numbers || {})) {
-      if (pu.pu_q.number[k]) continue
-      pu.pu_a.number[k] = [String(v), 2, '1']
-      drawn.number.push(k)
-    }
-    if (withRanges) {
-      for (const [k, values] of Object.entries(result.possible || {})) {
-        if (pu.pu_q.number[k] || values.length < 2) continue
-        pu.pu_a.number[k] = [shown(values), 2, '5']
-        drawn.number.push(k)
+    batch(pu, (set) => {
+      erase(pu, set)
+      const free = (k) => !pu.pu_q.number[k]
+      for (const [k, v] of Object.entries(result.forced_numbers || {})) {
+        if (free(k)) set('number', k, [String(v), MARK_NUMBER, '1'])
       }
-    }
-    for (const [a, b] of result.forced_edges || []) {
-      const k = `${a},${b}`
-      if (pu.pu_a.line[k]) continue
-      pu.pu_a.line[k] = 3
-      drawn.line.push(k)
-    }
+      if (withRanges) {
+        for (const [k, values] of Object.entries(result.possible || {})) {
+          if (free(k) && values.length > 1) set('number', k, [shown(values), MARK_NUMBER, '5'])
+        }
+      }
+      for (const [a, b] of result.forced_edges || []) {
+        const k = `${a},${b}`
+        if (!pu.pu_q.line[k]) set('line', k, MARK_LINE)
+      }
+    })
   }
 
   function describe (r) {
@@ -89,14 +109,13 @@
 
   function send (withRanges) {
     const pu = unsafeWindow.pu
-    erase(pu)
     const thermo = [...pu.pu_q.thermo, ...pu.pu_a.thermo].filter((t) => Array.isArray(t) && t.length > 0)
     const board = {
       nx: pu.nx,
       ny: pu.ny,
       nx0: pu.nx0,
       thermo: JSON.parse(JSON.stringify(thermo)),
-      number: JSON.parse(JSON.stringify(pu.pu_q.number)),
+      number: Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(pu.pu_q.number))).filter(([, v]) => !isMark(v))),
       link: pu.maketext()
     }
     status.textContent = 'solving...'
@@ -157,7 +176,12 @@
 
   button.addEventListener('click', () => send(false))
   rangesButton.addEventListener('click', () => send(true))
-  clear.addEventListener('click', () => { const pu = unsafeWindow.pu; erase(pu); pu.redraw(); status.textContent = '' })
+  clear.addEventListener('click', () => {
+    const pu = unsafeWindow.pu
+    batch(pu, (set) => erase(pu, set))
+    pu.redraw()
+    status.textContent = ''
+  })
   document.addEventListener('keydown', (e) => {
     if (!e.altKey || e.ctrlKey || e.shiftKey) return
     const key = e.key.toLowerCase()

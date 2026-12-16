@@ -98,3 +98,17 @@ On CP-SAT, before the move:
   one 6-cell thermometer in `pu_q.thermo`; a press on its tip and a drag
   back two cells left one 4-cell thermometer; Alt+Q solved it (3 s), drew 4
   numbers back, no page error. Undo after a tip edit was not checked.
+
+## Answers in the Problem layer (2026-12-16)
+
+Chris could not delete what the bridge drew: it wrote into the Solution layer
+with no undo records. Ruling (option a): the bridge writes into the Problem
+layer in light blue (number style 8, line style 9), a colour only it uses,
+through Penpa+'s `record()` under one undo group. Delete works on its marks,
+one Ctrl+Z takes back a whole answer, a send skips light-blue numbers when it
+reads the givens, and each answer and the clear button remove every
+light-blue mark. Recolouring a mark keeps it as a given. Marks left in place
+ship with a Share link, so clear before sharing. Checked headless through the
+loader on the fork (`browser_check.mjs --key r`): 64 marks after a send, 64
+after a second send with `givens: 0`, the first answer's 64 back after one
+undo, 0 after a second, the thermometer kept.

@@ -81,7 +81,26 @@ const state = await page.evaluate(() => ({
   panel: [...document.querySelectorAll('div')].map((d) => d.innerText).filter((t) => t.startsWith('U-Bahn: solve'))[0],
   panelTextColour: [...document.querySelectorAll('div')].filter((d) => d.innerText.startsWith('networks') || d.innerText.startsWith('no network')).map((d) => getComputedStyle(d).color)[0]
 }))
-console.log(JSON.stringify({ afterFirstDrag: drawn, ...state }, null, 1))
+// The answer's marks live in the Problem layer in light blue (style 8, line 9):
+// a second send must not read them as givens, and one undo removes them all.
+const marks = () => page.evaluate(() => ({
+  numbers: Object.values(pu.pu_q.number).filter((v) => v[1] === 8).length,
+  lines: Object.values(pu.pu_q.line).filter((v) => v === 9).length
+}))
+const marksAfterSend = await marks()
+await page.evaluate(() => { document.body.dataset.before = document.body.innerText })
+await page.keyboard.press(flag('--key') === 'r' ? 'Alt+r' : 'Alt+q')
+await page.waitForFunction(() => document.body.innerText !== document.body.dataset.before, null, { timeout: 120000 })
+await page.waitForTimeout(300)
+const secondPanel = await page.evaluate(() => [...document.querySelectorAll('div')].map((d) => d.innerText).filter((t) => t.startsWith('networks') || t.startsWith('no network'))[0])
+const marksAfterSecond = await marks()
+await page.evaluate(() => { pu.mode_qa('pu_q'); pu.undo() })
+const marksAfterUndo = await marks() // the first answer's marks, back
+const thermoAfterUndo = await page.evaluate(() => pu.pu_q.thermo.filter((t) => t.length).length)
+await page.evaluate(() => { pu.undo() })
+const marksAfterSecondUndo = await marks() // none: the first answer undone
+const thermoAfterSecondUndo = await page.evaluate(() => pu.pu_q.thermo.filter((t) => t.length).length)
+console.log(JSON.stringify({ afterFirstDrag: drawn, ...state, marksAfterSend, secondPanel, marksAfterSecond, marksAfterUndo, thermoAfterUndo, marksAfterSecondUndo, thermoAfterSecondUndo }, null, 1))
 if (shot) await page.screenshot({ path: shot })
 console.log('page errors:', problems.length ? problems : 'none')
 await browser.close()
