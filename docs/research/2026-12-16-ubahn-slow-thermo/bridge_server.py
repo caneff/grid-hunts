@@ -1,5 +1,7 @@
-"""The local end of the Penpa+ bridge (2026-12-16): the userscript
-`ubahn-bridge.user.js` posts the board it reads from Penpa+'s `pu`, this
+"""The local end of the Penpa+ bridge (2026-12-16). It serves
+`ubahn-bridge.js` at `/ubahn-bridge.js`, read from disk on each request,
+which the loader userscript `ubahn-bridge.user.js` runs on every page load;
+that code posts the board it reads from Penpa+'s `pu` to `/board`, and this
 server solves it with `thermo_solve.solve` and answers with the result.
 
 Each board and its answer are appended to `LOG/boards.jsonl` and the last one
@@ -40,6 +42,16 @@ def make_handler(log_dir):
         def do_GET(self):
             if self.path == "/ping":
                 self._reply(200, {"ok": True})
+            elif self.path == "/ubahn-bridge.js":
+                # Read from disk on every request: the loader userscript runs
+                # whatever is here, so an edit reaches the page on a reload.
+                body = (HERE / "ubahn-bridge.js").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
             else:
                 self._reply(404, {"error": "not found"})
 

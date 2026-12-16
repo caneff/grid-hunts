@@ -26,7 +26,13 @@ from the outside in). Built directly, no spec (Chris's go).
   through empty that way). So `blank_board.py` writes a solve link and
   `mint_edit_link.mjs` opens it on upstream Penpa+, picks the Thermo tool
   and saves `pu.maketext()`, refusing a board with no cells or icons.
-- `ubahn-bridge.user.js` (Tampermonkey): Alt+Q or its button sends
+- `ubahn-bridge.user.js` (Tampermonkey) is a loader: on each page load it
+  fetches `ubahn-bridge.js` from `bridge_server.py`, which reads it from
+  disk, and runs it with the two grants passed in, so a change needs a page
+  reload, not a Tampermonkey update. Its header carries `@updateURL` and
+  `@downloadURL` (main on GitHub), as Chris's other userscripts do, for the
+  loader itself. Version 3 and earlier held the code and had neither line.
+- `ubahn-bridge.js`: Alt+Q or its button sends
   `pu.nx`, `pu.ny`, `pu.nx0`, every thermometer, the question layer's
   numbers and the edit link to `localhost:8765`, and draws the answer back:
   forced numbers in the solution layer, forced edges as solution lines,
@@ -75,6 +81,9 @@ On clingo (the CP-SAT figures above were the same boards):
   set, the turn numbers of columns 7 and 8 at least 2 (`2-4`, `24`), the
   panel "networks: 50+ (stopped at the cap of 50)", 0.1 s, no page error.
   The clash text was checked in the solver only, not on the page.
+- The panel's text inherited the fork's dark-theme colour and was invisible
+  on its white box (seen on Chris's screen); it now sets its own, checked as
+  `rgb(17, 17, 17)` on the page through the loader.
 
 On CP-SAT, before the move:
 

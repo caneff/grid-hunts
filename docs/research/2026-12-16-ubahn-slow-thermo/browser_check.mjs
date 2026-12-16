@@ -1,4 +1,5 @@
-// Run ubahn-bridge.user.js on the live Penpa+ page against a running
+// Run the loader ubahn-bridge.user.js (which fetches ubahn-bridge.js from the
+// server) on the live Penpa+ page against a running
 // bridge_server.py (2026-12-16). Opens the empty board with the userscript
 // loaded, drags one thermometer with the mouse in the page's own thermometer
 // tool, then, with --back, presses on its tip and drags back along the given
@@ -31,8 +32,8 @@ const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1300, height: 1000 } })
 const problems = []
 page.on('pageerror', (e) => problems.push(String(e)))
-await page.exposeFunction('__gmPost', async (url, data) => {
-  const res = await fetch(url, { method: 'POST', body: data, headers: { 'Content-Type': 'application/json' } })
+await page.exposeFunction('__gm', async (method, url, data) => {
+  const res = await fetch(url, method === 'POST' ? { method, body: data, headers: { 'Content-Type': 'application/json' } } : { method })
   return { status: res.status, responseText: await res.text() }
 })
 await page.goto(link, { waitUntil: 'networkidle', timeout: 60000 })
@@ -44,7 +45,7 @@ if (await welcome.isVisible().catch(() => false)) await welcome.click()
 
 await page.evaluate((src) => {
   window.unsafeWindow = window
-  window.GM_xmlhttpRequest = (o) => window.__gmPost(o.url, o.data).then(o.onload, o.onerror)
+  window.GM_xmlhttpRequest = (o) => window.__gm(o.method, o.url, o.data).then(o.onload, o.onerror)
   // eslint-disable-next-line no-new-func
   new Function(src)()
 }, script)
@@ -77,7 +78,8 @@ const state = await page.evaluate(() => ({
   undoSteps: pu.pu_q.command_undo.__a.length,
   drawnNumbers: Object.keys(pu.pu_a.number).length,
   drawnLines: Object.keys(pu.pu_a.line).length,
-  panel: [...document.querySelectorAll('div')].map((d) => d.innerText).filter((t) => t.startsWith('U-Bahn: solve'))[0]
+  panel: [...document.querySelectorAll('div')].map((d) => d.innerText).filter((t) => t.startsWith('U-Bahn: solve'))[0],
+  panelTextColour: [...document.querySelectorAll('div')].filter((d) => d.innerText.startsWith('networks') || d.innerText.startsWith('no network')).map((d) => getComputedStyle(d).color)[0]
 }))
 console.log(JSON.stringify({ afterFirstDrag: drawn, ...state }, null, 1))
 if (shot) await page.screenshot({ path: shot })
