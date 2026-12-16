@@ -1,3 +1,4 @@
+// Usage adds --givens FILE (numbers set before the send).
 // Run the loader ubahn-bridge.user.js (which fetches ubahn-bridge.js from the
 // server) on the live Penpa+ page against a running
 // bridge_server.py (2026-12-16). Opens the empty board with the userscript
@@ -66,6 +67,11 @@ async function drag (ids) {
 await drag(cells)
 const drawn = await page.evaluate(() => JSON.parse(JSON.stringify(pu.pu_q.thermo)))
 if (back) await drag(back)
+// --givens FILE: a JSON object of question-layer numbers ({index: [text, style, size]}) set before the send.
+if (flag('--givens')) {
+  const givens = JSON.parse(fs.readFileSync(flag('--givens'), 'utf8'))
+  await page.evaluate((g) => { Object.assign(pu.pu_q.number, g); pu.redraw() }, givens)
+}
 
 await page.keyboard.press(flag('--key') === 'r' ? 'Alt+r' : 'Alt+q')
 await page.waitForFunction(() => {
@@ -88,6 +94,7 @@ const marks = () => page.evaluate(() => ({
   lines: Object.values(pu.pu_q.line).filter((v) => v === 9).length
 }))
 const marksAfterSend = await marks()
+if (shot) await page.screenshot({ path: shot }) // the first answer, drawn
 await page.evaluate(() => { document.body.dataset.before = document.body.innerText })
 await page.keyboard.press(flag('--key') === 'r' ? 'Alt+r' : 'Alt+q')
 await page.waitForFunction(() => document.body.innerText !== document.body.dataset.before, null, { timeout: 120000 })
@@ -101,6 +108,5 @@ await page.evaluate(() => { pu.undo() })
 const marksAfterSecondUndo = await marks() // none: the first answer undone
 const thermoAfterSecondUndo = await page.evaluate(() => pu.pu_q.thermo.filter((t) => t.length).length)
 console.log(JSON.stringify({ afterFirstDrag: drawn, ...state, marksAfterSend, secondPanel, marksAfterSecond, marksAfterUndo, thermoAfterUndo, marksAfterSecondUndo, thermoAfterSecondUndo }, null, 1))
-if (shot) await page.screenshot({ path: shot })
 console.log('page errors:', problems.length ? problems : 'none')
 await browser.close()

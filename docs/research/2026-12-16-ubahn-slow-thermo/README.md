@@ -112,3 +112,7 @@ ship with a Share link, so clear before sharing. Checked headless through the
 loader on the fork (`browser_check.mjs --key r`): 64 marks after a send, 64
 after a second send with `givens: 0`, the first answer's 64 back after one
 undo, 0 after a second, the thermometer kept.
+Forced edges, checked the same way with `--givens`: every number given for a
+2x2 loop in the top-left corner of the 8x8 board gives 1 network and 4
+forced edges, drawn as a light-blue loop through the four cell centres; 4
+lines after a second send, 4 after one undo, 0 after a second.
