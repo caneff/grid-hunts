@@ -43,7 +43,10 @@ from the outside in). Built directly, no spec (Chris's go).
   edges, re-solve); forced numbers and edges by one solve per fact still
   seen with one value.
 
-Run: `uv run bridge_server.py` in this folder, open the board link, Alt+Q.
+`board-link-8x8.txt` is the same board at 8x8 (Chris, 2026-12-16); an empty
+8x8 board solves in 6.9 s (50+ networks), one 6-cell thermometer in 7.9 s.
+
+Run: `uv run bridge_server.py` in this folder, open a board link, Alt+Q.
 
 ## Checks (2026-12-16)
 
