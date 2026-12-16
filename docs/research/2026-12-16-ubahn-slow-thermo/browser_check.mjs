@@ -1,0 +1,85 @@
+// Run ubahn-bridge.user.js on the live Penpa+ page against a running
+// bridge_server.py (2026-12-16). Opens the empty board with the userscript
+// loaded, drags one thermometer with the mouse in the page's own thermometer
+// tool, then, with --back, presses on its tip and drags back along the given
+// cells (the userscript's tip patch), presses Alt+Q, and prints what the page
+// stored and what the answer drew. Tampermonkey's two grants are stood in
+// for: unsafeWindow is the page, GM_xmlhttpRequest a fetch from Node.
+//
+//   PAGE=https://chinstrap45.github.io/penpa-edit/ NODE_PATH=~/src/penpa-edit/node_modules \
+//     node browser_check.mjs LINKFILE CELLS [--back CELLS] [--shot FILE]
+//
+// CELLS: Penpa+ cell indices, comma separated; the thermometer's bulb first,
+// and for --back its tip first.
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+const require = createRequire(path.join(process.env.NODE_PATH || '.', 'x.js'))
+const { chromium } = require('playwright')
+
+const [linkFile, cellsArg, ...rest] = process.argv.slice(2)
+const flag = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : null)
+const shot = flag('--shot')
+const back = flag('--back') ? flag('--back').split(',').map(Number) : null
+const upstream = 'https://swaroopg92.github.io/penpa-edit/'
+const link = fs.readFileSync(linkFile, 'utf8').trim().replace(upstream, process.env.PAGE || upstream)
+const cells = cellsArg.split(',').map(Number)
+const script = fs.readFileSync(new URL('./ubahn-bridge.user.js', import.meta.url), 'utf8')
+
+const browser = await chromium.launch()
+const page = await browser.newPage({ viewport: { width: 1300, height: 1000 } })
+const problems = []
+page.on('pageerror', (e) => problems.push(String(e)))
+await page.exposeFunction('__gmPost', async (url, data) => {
+  const res = await fetch(url, { method: 'POST', body: data, headers: { 'Content-Type': 'application/json' } })
+  return { status: res.status, responseText: await res.text() }
+})
+await page.goto(link, { waitUntil: 'networkidle', timeout: 60000 })
+await page.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.nx, null, { timeout: 60000 })
+await page.waitForTimeout(500)
+// The fork's first-visit welcome dialog covers the board.
+const welcome = page.getByRole('button', { name: 'Start setting' })
+if (await welcome.isVisible().catch(() => false)) await welcome.click()
+
+await page.evaluate((src) => {
+  window.unsafeWindow = window
+  window.GM_xmlhttpRequest = (o) => window.__gmPost(o.url, o.data).then(o.onload, o.onerror)
+  // eslint-disable-next-line no-new-func
+  new Function(src)()
+}, script)
+await page.waitForFunction(() => pu.__tipPatched === true)
+
+// The upstream edit page drops the link's own tool: pick it as a click would.
+await page.evaluate(() => { pu.mode_qa('pu_q'); pu.mode_set('special'); pu.submode_check('sub_specialthermo') })
+
+async function drag (ids) {
+  const box = await page.locator('#canvas').boundingBox()
+  const pts = await page.evaluate((ids) => ids.map((i) => [pu.point[i].x, pu.point[i].y]), ids)
+  await page.mouse.move(box.x + pts[0][0], box.y + pts[0][1])
+  await page.mouse.down()
+  for (const [x, y] of pts.slice(1)) await page.mouse.move(box.x + x, box.y + y, { steps: 4 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+}
+await drag(cells)
+const drawn = await page.evaluate(() => JSON.parse(JSON.stringify(pu.pu_q.thermo)))
+if (back) await drag(back)
+
+await page.keyboard.press('Alt+q')
+await page.waitForFunction(() => {
+  const t = document.body.innerText
+  return t.includes('networks:') || t.includes('error') || t.includes('no answer') || t.includes('no network')
+}, null, { timeout: 120000 })
+
+const state = await page.evaluate(() => ({
+  thermoQ: pu.pu_q.thermo,
+  undoSteps: pu.pu_q.command_undo.__a.length,
+  drawnNumbers: Object.keys(pu.pu_a.number).length,
+  drawnLines: Object.keys(pu.pu_a.line).length,
+  panel: [...document.querySelectorAll('div')].map((d) => d.innerText).filter((t) => t.startsWith('U-Bahn: solve'))[0]
+}))
+console.log(JSON.stringify({ afterFirstDrag: drawn, ...state }, null, 1))
+if (shot) await page.screenshot({ path: shot })
+console.log('page errors:', problems.length ? problems : 'none')
+await browser.close()
