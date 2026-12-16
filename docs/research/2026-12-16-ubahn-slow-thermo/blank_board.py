@@ -1,8 +1,10 @@
-"""An empty U-Bahn board as a Penpa+ edit link, to draw slow thermometers on
-(2026-12-16): `finders/ubahn/penpa.py`'s layout with no number shown and no
-blank strip, opening in the question layer with the thermometer tool.
+"""An empty U-Bahn board as a Penpa+ solve link (2026-12-16):
+`finders/ubahn/penpa.py`'s layout with no number shown, no blank strip, solid
+grid lines and no answer check. Penpa+ reads this payload layout only as a
+solve link: under `m=edit` it drops every cell, icon and divider. So
+`mint_edit_link.mjs` opens it and has Penpa+ write the edit link.
 
-    uv run blank_board.py [ROWS COLS] > board-link.txt
+    uv run blank_board.py [ROWS COLS] | node mint_edit_link.mjs > board-link.txt
 """
 
 import json
@@ -35,12 +37,14 @@ def link(rows, cols):
     header[15] = "Title: " + penpa._escape(TITLE)
     header[18] = penpa._escape(RULES)
     lines[0] = ",".join(header)
+    plain_grid = penpa._MODE["grid"]
+    lines[2] = f'{penpa._json(plain_grid)}~"line"~["1",3]'
+    lines[7] = penpa._json(dict.fromkeys(penpa.CHECK_FLAGS, False))
     mode = json.loads(lines[11])
-    mode["qa"] = "pu_q"
-    mode["pu_q"]["edit_mode"] = "special"
+    mode["grid"] = plain_grid
     lines[11] = penpa._json(mode)
     packed = penpa.deflate_base64(penpa.abbreviate("\n".join(lines)))
-    return f"{penpa.PAGE}#m=edit&p={packed}"
+    return f"{penpa.PAGE}#m=solve&p={packed}"
 
 
 if __name__ == "__main__":

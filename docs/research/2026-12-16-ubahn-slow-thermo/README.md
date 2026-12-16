@@ -19,10 +19,13 @@ from the outside in). Built directly, no spec (Chris's go).
 ## The loop: draw in Penpa+, solve here
 
 - `board-link-6x6.txt`: the empty board, an edit link Penpa+ wrote itself
-  (`blank_board.py | mint_edit_link.mjs`). The fork's edit page refuses an
-  edit link in the solve-link payload layout that `blank_board.py` alone
-  writes, and upstream Penpa+ takes it, so the link is re-made there with
-  `pu.maketext()`.
+  (`blank_board.py | mint_edit_link.mjs`), opening in the Problem layer
+  with the Thermo tool, solid grid lines and no answer check. Penpa+ reads
+  `penpa.py`'s payload layout only as a solve link: under `m=edit` it drops
+  every cell, icon and divider (the first board link, 2026-12-16, came
+  through empty that way). So `blank_board.py` writes a solve link and
+  `mint_edit_link.mjs` opens it on upstream Penpa+, picks the Thermo tool
+  and saves `pu.maketext()`, refusing a board with no cells or icons.
 - `ubahn-bridge.user.js` (Tampermonkey): Alt+Q or its button sends
   `pu.nx`, `pu.ny`, `pu.nx0`, every thermometer, the question layer's
   numbers and the edit link to `localhost:8765`, and draws the answer back:
