@@ -44,6 +44,8 @@ await page.waitForTimeout(500)
 const welcome = page.getByRole('button', { name: 'Start setting' })
 if (await welcome.isVisible().catch(() => false)) await welcome.click()
 
+// --cap N: the panel's network cap, set as Chris's field would keep it.
+if (flag('--cap')) await page.evaluate((cap) => localStorage.setItem('ubahn-bridge-limits', JSON.stringify({ cap, seconds: 20 })), Number(flag('--cap')))
 await page.evaluate((src) => {
   window.unsafeWindow = window
   window.GM_xmlhttpRequest = (o) => window.__gm(o.method, o.url, o.data).then(o.onload, o.onerror)

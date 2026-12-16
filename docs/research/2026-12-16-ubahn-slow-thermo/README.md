@@ -116,3 +116,55 @@ Forced edges, checked the same way with `--givens`: every number given for a
 2x2 loop in the top-left corner of the 8x8 board gives 1 network and 4
 forced edges, drawn as a light-blue loop through the four cell centres; 4
 lines after a second send, 4 after one undo, 0 after a second.
+
+## What SudokuMaker does with marks, and the bridge copying it (2026-12-16)
+
+Chris asked for SudokuMaker's behaviour: candidates are truth, and clearing
+them is how to start again from the base puzzle. Read in the recorded
+SudokuMaker bundle
+(`sudokumaker-custom-constraints/.scratch/dfm-compare/prod-main.js`, app of
+2026-10-02; the `TX` class, `i_`, `s_`, `N3`, `og`):
+
+- "Find all solutions and valid candidates" solves from the cells as they
+  stand: a non-given cell's entered value or centre pencil marks restrict it
+  (`usingUserData` is any non-given cell with a value or candidates).
+- With such marks present the log opens "Making use of the filled-in values
+  and pencil marks..." and the verdict reads "This is a unique solution
+  (based on already entered values and pencil marks.)", or "All solutions
+  found (based on ...)".
+- Each solution found is folded in (`i_`): a cell with one value across them
+  all gets that value, any other cell the union of its values as candidates.
+  The result overwrites every cell's value and candidates (`s_`), live every
+  100 solutions or second, as one undo step.
+- A setting, off by default, "Clear the grid before finding all solutions
+  and valid candidates", clears first (`N3`); otherwise clearing is by hand.
+- It writes the union of the solutions found even when counting stops at its
+  limit or time limit, so candidates can be too narrow then.
+
+The bridge copies this with its light-blue marks: a forced number is the
+entered value, a range the centre pencil marks, and a light-blue line a
+forced edge, which SudokuMaker has no counterpart for. Every send restricts
+each marked number cell to its marked values and holds every marked line,
+each behind its own assumption so a clash names the marks; the panel says
+"using the light-blue marks" and its verdict adds "(based on the
+light-blue marks)". A run cut short by the time limit still writes what it
+found, as SudokuMaker does (Chris's ruling, 2026-12-16): forced numbers
+then may be wrong and ranges too narrow, the panel says so, and clearing the
+marks is how to redo it. The bridge has no "clear first" setting; Chris
+clears by hand.
+
+Timed on Chris's slow board (the last in `.scratch/ubahn-thermo`, which hit
+the 20 s limit), solver alone, one run each: no marks and a 120 s limit,
+77 s, nearly all in the ranges (brave) run; only the forced numbers and
+edges fed back as marks, ranges still cut short at 120 s; the complete
+ranges fed back, 0.37 s with the same ranges. So the marks speed a send up
+once ranges are among them, and a cut-short first send writes ranges that
+may be too narrow, which later sends then hold.
+
+Limits: the panel has the two SudokuMaker offers, how many networks to count
+("networks up to", default 50) and how long each clingo run may take
+("seconds per run", default 20; there are three runs, count, forced and
+ranges). They are kept in the browser's localStorage and sent with each
+board. Checked on the fork: a cap of 7 reads "networks: 7+ (stopped at the
+cap of 7)"; a second send reads "using the light-blue marks: 64 cells,
+0 lines".

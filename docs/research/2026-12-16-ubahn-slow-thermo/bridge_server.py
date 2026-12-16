@@ -62,7 +62,15 @@ def make_handler(log_dir):
             try:
                 board = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 with SOLVE_LOCK:
-                    result = thermo_solve.solve(board)
+                    limits = {}
+                    if isinstance(board.get("cap"), int) and board["cap"] > 0:
+                        limits["cap"] = board["cap"]
+                    if (
+                        isinstance(board.get("seconds"), (int, float))
+                        and board["seconds"] > 0
+                    ):
+                        limits["time_limit"] = float(board["seconds"])
+                    result = thermo_solve.solve(board, **limits)
             except Exception as error:  # the page shows the error; the server stays up
                 traceback.print_exc()
                 self._reply(500, {"error": f"{type(error).__name__}: {error}"})

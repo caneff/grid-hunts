@@ -44,5 +44,13 @@ n(cell(c,C,K),N) :- line(c,C), strip(K), N = #count { R : kind(R,C,K) }.
 :- step(T,A,B), use(t(T)), n(A,NA), n(B,NB), NA > NB.
 :- given(G,A,V), use(g(G)), n(A,N), N != V.
 
+% The bridge's light-blue marks, held as truth as SudokuMaker holds pencil
+% marks: number cell A takes one of its marked values, and a marked line is
+% on. Each mark is its own assumption, so a clash names it.
+#defined mark/3.
+#defined mark_line/5.
+:- mark(M,A,_), use(m(M)), n(A,N), not mark(M,A,N).
+:- mark_line(L,R,C,R2,C2), use(l(L)), not on(R,C,R2,C2).
+
 #show on/4.
 #show n/2.

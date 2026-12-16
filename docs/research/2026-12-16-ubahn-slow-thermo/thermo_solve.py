@@ -11,6 +11,9 @@ cell at (2, 2).
 
 Rules held: every thermometer is slow (each number equal to or above the one
 before it, the bulb lowest); a digit typed in a number cell is a given.
+The bridge's own marks come back as truth, as SudokuMaker holds pencil marks
+(README): `marks` (index -> the values a number cell may still take) and
+`mark_lines` (pairs of grid cell indices whose edge is on).
 
 Three clingo runs, each under a time limit:
 - count: networks up to a cap, and why the count stopped (the cap, the time
@@ -65,6 +68,13 @@ class Board:
             return ("c", x - g, STRIP_KINDS[y - MARGIN])
         return None
 
+    def grid_cell(self, index):
+        """(row, col), or None when the index is no grid cell."""
+        x, y = index % self.nx0 - self.g, index // self.nx0 - self.g
+        if 0 <= x < self.cols and 0 <= y < self.rows:
+            return (y, x)
+        return None
+
     def index(self, cell):
         r, c = cell
         return self.g + c + (self.g + r) * self.nx0
@@ -91,7 +101,7 @@ def _atom(board, i):
     return f"cell({line},{at},{kind})"
 
 
-def _facts(board, thermos, givens):
+def _facts(board, thermos, givens, marks=(), mark_lines=()):
     out = [f"grid({r},{c})." for r in range(board.rows) for c in range(board.cols)]
     for r in range(board.rows):
         for c in range(board.cols):
@@ -109,6 +119,12 @@ def _facts(board, thermos, givens):
     for g, (i, v) in enumerate(givens.items()):
         out.append(f"switch(g({g})).")
         out.append(f"given({g},{_atom(board, i)},{v}).")
+    for m, (i, values) in enumerate(marks):
+        out.append(f"switch(m({m})).")
+        out += [f"mark({m},{_atom(board, i)},{v})." for v in values]
+    for k, ((r, c), (r2, c2)) in enumerate(mark_lines):
+        out.append(f"switch(l({k})).")
+        out.append(f"mark_line({k},{r},{c},{r2},{c2}).")
     return "\n".join(out)
 
 
@@ -162,6 +178,20 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
         if len(path) > 1:
             thermos.append(path)
 
+    marks = []
+    for key, values in board_json.get("marks", {}).items():
+        i = int(key)
+        if board.number_cell(i) is not None and i not in givens and values:
+            marks.append((i, sorted({int(v) for v in values})))
+    mark_lines = []
+    for a, b in board_json.get("mark_lines", []):
+        ends = sorted([board.grid_cell(int(a)), board.grid_cell(int(b))], key=str)
+        if None in ends:
+            continue
+        (r, c), (r2, c2) = sorted(ends)
+        if (r2 - r, c2 - c) in ((0, 1), (1, 0)):
+            mark_lines.append(((r, c), (r2, c2)))
+
     covered = {i for t in thermos for i in t} | set(givens)
     uncovered = [
         i for i in cells if board.number_cell(i)[2] == network.TURN and i not in covered
@@ -176,8 +206,13 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
         )
     for g, (i, v) in enumerate(givens.items()):
         labels[f"g({g})"] = f"given {name(board, i)} = {v}"
+    for m, (i, values) in enumerate(marks):
+        shown = "".join(map(str, values))
+        labels[f"m({m})"] = f"marks {name(board, i)} = {shown}"
+    for k, ((r, c), (r2, c2)) in enumerate(mark_lines):
+        labels[f"l({k})"] = f"line mark r{r + 1}c{c + 1}-r{r2 + 1}c{c2 + 1}"
     switches = [clingo.parse_term(s) for s in labels]
-    facts = _facts(board, thermos, givens)
+    facts = _facts(board, thermos, givens, marks, mark_lines)
 
     def run(mode, models, on_core=None):
         return _run(
@@ -195,6 +230,8 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
         "cols": board.cols,
         "thermos": len(thermos),
         "givens": len(givens),
+        "marks": len(marks),
+        "mark_lines": len(mark_lines),
         "warnings": warnings,
         "cap": cap,
     }
@@ -231,9 +268,11 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
     forced_numbers, forced_edges, possible = {}, [], {}
     st, cautious, _ = run("cautious", 0)
     # A cautious run cut short over-claims (it holds what every network seen
-    # so far shares), so its answer is dropped on a timeout.
+    # so far shares) and a brave one under-claims; both are kept, flagged, as
+    # SudokuMaker writes what its cut-short count found (README), so the
+    # bridge holds them as truth until Chris clears its marks.
     result["forced_complete"] = st != "timeout"
-    if cautious and st != "timeout":
+    if cautious:
         for sym in cautious[-1]:
             if sym.name == "n":
                 i = by_atom[str(sym.arguments[0])]
