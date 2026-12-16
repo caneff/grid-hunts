@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         U-Bahn thermo bridge
 // @namespace    grid-hunts
-// @version      1
+// @version      2
 // @description  Send the Penpa+ board to the local U-Bahn slow-thermometer solver and draw its answer back
 // @match        https://chinstrap45.github.io/penpa-edit/*
 // @match        https://swaroopg92.github.io/penpa-edit/*
@@ -10,11 +10,15 @@
 // @connect      localhost
 // ==/UserScript==
 
-// Alt+Q or the button sends: pu.nx, pu.ny, pu.nx0, every thermometer (question
-// and solution layers), the question layer's numbers and the edit link. The
-// answer comes back from bridge_server.py: forced numbers are drawn in the
-// solution layer in style 2, forced edges as solution lines in style 3. Each
-// send first removes what the last answer drew, and nothing else.
+// Alt+Q or the solve button sends: pu.nx, pu.ny, pu.nx0, every thermometer
+// (question and solution layers), the question layer's numbers and the edit
+// link. The answer comes back from bridge_server.py: forced numbers are drawn
+// in the solution layer in style 2, forced edges as solution lines in style 3.
+// Alt+R or the ranges button does the same and also writes, small, every
+// value each other number can still take ("2-4", or "0,2,4" when there is a
+// gap). The panel says why the count stopped, and on a board with no network
+// which thermometers and givens clash. Each send first removes what the last
+// answer drew, and nothing else.
 (function () {
   'use strict'
   const URL = 'http://localhost:8765/board'
@@ -25,12 +29,15 @@
     'padding:6px 8px;font:12px sans-serif;max-width:320px;box-shadow:0 1px 4px rgba(0,0,0,.3)'
   const button = document.createElement('button')
   button.textContent = 'U-Bahn: solve (Alt+Q)'
+  const rangesButton = document.createElement('button')
+  rangesButton.textContent = 'ranges (Alt+R)'
+  rangesButton.style.marginLeft = '4px'
   const clear = document.createElement('button')
   clear.textContent = 'clear'
   clear.style.marginLeft = '4px'
   const status = document.createElement('div')
   status.style.whiteSpace = 'pre-wrap'
-  panel.append(button, clear, status)
+  panel.append(button, rangesButton, clear, status)
   document.body.append(panel)
 
   function erase (pu) {
@@ -39,11 +46,23 @@
     drawn = { number: [], line: [] }
   }
 
-  function draw (pu, result) {
+  function shown (values) {
+    const contiguous = values.every((v, i) => i === 0 || v === values[i - 1] + 1)
+    return contiguous && values.length > 2 ? `${values[0]}-${values[values.length - 1]}` : values.join(',')
+  }
+
+  function draw (pu, result, withRanges) {
     for (const [k, v] of Object.entries(result.forced_numbers || {})) {
       if (pu.pu_q.number[k]) continue
       pu.pu_a.number[k] = [String(v), 2, '1']
       drawn.number.push(k)
+    }
+    if (withRanges) {
+      for (const [k, values] of Object.entries(result.possible || {})) {
+        if (pu.pu_q.number[k] || values.length < 2) continue
+        pu.pu_a.number[k] = [shown(values), 2, '5']
+        drawn.number.push(k)
+      }
     }
     for (const [a, b] of result.forced_edges || []) {
       const k = `${a},${b}`
@@ -55,18 +74,27 @@
 
   function describe (r) {
     if (r.error) return 'error: ' + r.error
-    if (r.status !== 'found') return `${r.status}: no network` + (r.count === null ? ' (time limit)' : '')
-    const count = r.count_status === 'capped' ? `${r.count}+` : r.count_status === 'timeout' ? `${r.count}+ (time limit)` : r.count
-    const lines = [
-      `networks: ${count}`,
-      `forced numbers: ${Object.keys(r.forced_numbers).length}, forced edges: ${r.forced_edges.length}`,
-      `thermos: ${r.thermos}, givens: ${r.givens}, ${r.seconds}s`
-    ]
-    if (r.unknown_facts) lines.push(`facts not settled (time limit): ${r.unknown_facts}`)
-    return lines.concat(r.warnings).join('\n')
+    const tail = [`thermos: ${r.thermos}, givens: ${r.givens}, ${r.seconds}s`].concat(r.warnings)
+    if (r.status === 'infeasible') {
+      const clash = (r.clash || []).map((c) => '  ' + c)
+      return ['no network. These clash:'].concat(clash.length ? clash : ['  (the rules alone)'], tail).join('\n')
+    }
+    if (r.status !== 'found') return ['no network found before the time limit'].concat(tail).join('\n')
+    const why = {
+      exact: `${r.count} (every network found)`,
+      capped: `${r.count}+ (stopped at the cap of ${r.cap})`,
+      timeout: `${r.count}+ (stopped at the time limit)`
+    }[r.count_status]
+    const lines = [`networks: ${why}`]
+    if (r.count === 1 && r.count_status === 'exact') lines.push('unique!')
+    lines.push(r.forced_complete
+      ? `forced numbers: ${Object.keys(r.forced_numbers).length}, forced edges: ${r.forced_edges.length}`
+      : 'forced: not worked out (time limit)')
+    if (!r.possible_complete) lines.push('ranges: cut short by the time limit, may be too narrow')
+    return lines.concat(tail).join('\n')
   }
 
-  function send () {
+  function send (withRanges) {
     const pu = unsafeWindow.pu
     erase(pu)
     const thermo = [...pu.pu_q.thermo, ...pu.pu_a.thermo].filter((t) => Array.isArray(t) && t.length > 0)
@@ -88,7 +116,7 @@
       onload: (res) => {
         let r
         try { r = JSON.parse(res.responseText) } catch (e) { r = { error: res.status + ' ' + res.responseText.slice(0, 200) } }
-        if (!r.error) draw(pu, r)
+        if (!r.error) draw(pu, r, withRanges)
         pu.redraw()
         status.textContent = describe(r)
       },
@@ -134,9 +162,12 @@
     pu.__tipPatched = true
   }, 500)
 
-  button.addEventListener('click', send)
+  button.addEventListener('click', () => send(false))
+  rangesButton.addEventListener('click', () => send(true))
   clear.addEventListener('click', () => { const pu = unsafeWindow.pu; erase(pu); pu.redraw(); status.textContent = '' })
   document.addEventListener('keydown', (e) => {
-    if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'q') { e.preventDefault(); send() }
+    if (!e.altKey || e.ctrlKey || e.shiftKey) return
+    const key = e.key.toLowerCase()
+    if (key === 'q' || key === 'r') { e.preventDefault(); send(key === 'r') }
   }, true)
 })()

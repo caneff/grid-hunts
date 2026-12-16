@@ -1,5 +1,6 @@
 """Solve a U-Bahn board whose outside numbers carry slow thermometers
-(2026-12-16).
+(2026-12-16), on clingo (`thermo.lp`), the repo's U-Bahn engine since
+Chris's ruling of 2026-12-10.
 
 The board comes as Penpa+ draws it: `pu.nx`, `pu.ny`, `pu.nx0` and, from the
 question and solution layers, `thermo` (lists of cell indices, bulb first) and
@@ -11,9 +12,15 @@ cell at (2, 2).
 Rules held: every thermometer is slow (each number equal to or above the one
 before it, the bulb lowest); a digit typed in a number cell is a given.
 
-The answer: how many networks (up to a cap), and when more than one, the
-outside numbers and edges every network shares, found by one solve per fact
-still seen with a single value.
+Three clingo runs, each under a time limit:
+- count: networks up to a cap, and why the count stopped (the cap, the time
+  limit, or every network found); each answer set is one network, since the
+  edge choice is the program's only choice;
+- cautious: what every network shares, the forced numbers and edges;
+- brave: every value any network allows, per number cell.
+A board with no network names a set of its thermometers and givens that
+clash: each holds only under its own assumption, and clingo reports a core
+(a set that clashes, not always the smallest).
 
     uv run thermo_solve.py BOARD.json        # prints the answer as JSON
 """
@@ -24,14 +31,14 @@ import time
 from itertools import pairwise
 from pathlib import Path
 
-from ortools.sat.python import cp_model
+import clingo
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "finders" / "ubahn"))
 # isort: split
-import model
 import network
 
+PROGRAM = HERE / "thermo.lp"
 MARGIN = 2
 STRIP_KINDS = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
 STRIPS = len(STRIP_KINDS)
@@ -73,153 +80,179 @@ class Board:
         return out
 
 
-def _cells_of(board, line, i):
-    if line == "r":
-        return [(i, c) for c in range(board.cols)]
-    return [(r, i) for r in range(board.rows)]
+def name(board, i):
+    """A number cell as Chris reads it: r3 turn, c5 cross (1-based)."""
+    line, at, kind = board.number_cell(i)
+    return f"{line}{at + 1} {network.KIND_NAMES[kind]}"
 
 
-def _solve(m, time_limit, workers):
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = time_limit
-    solver.parameters.num_workers = workers
-    status = solver.Solve(m)
-    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return "found", solver
-    if status == cp_model.INFEASIBLE:
-        return "infeasible", None
-    return "timeout", None
+def _atom(board, i):
+    line, at, kind = board.number_cell(i)
+    return f"cell({line},{at},{kind})"
 
 
-def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT, workers=1):
+def _facts(board, thermos, givens):
+    out = [f"grid({r},{c})." for r in range(board.rows) for c in range(board.cols)]
+    for r in range(board.rows):
+        for c in range(board.cols):
+            if c + 1 < board.cols:
+                out.append(f"edge({r},{c},{r},{c + 1}).")
+            if r + 1 < board.rows:
+                out.append(f"edge({r},{c},{r + 1},{c}).")
+    out += [f"line(r,{r})." for r in range(board.rows)]
+    out += [f"line(c,{c})." for c in range(board.cols)]
+    out += [f"strip({k})." for k in STRIP_KINDS]
+    for t, cells in enumerate(thermos):
+        out.append(f"switch(t({t})).")
+        for a, b in pairwise(cells):
+            out.append(f"step({t},{_atom(board, a)},{_atom(board, b)}).")
+    for g, (i, v) in enumerate(givens.items()):
+        out.append(f"switch(g({g})).")
+        out.append(f"given({g},{_atom(board, i)},{v}).")
+    return "\n".join(out)
+
+
+def _run(facts, switches, *, mode, models, time_limit, on_core=None):
+    """One clingo run. Returns (status, models seen as symbol lists, exhausted):
+    status "sat", "unsat" or "timeout"."""
+    ctl = clingo.Control([f"--models={models}", f"--enum-mode={mode}"])
+    ctl.load(str(PROGRAM))
+    ctl.add("base", [], facts)
+    ctl.ground([("base", [])])
+    assumptions = [(clingo.Function("use", [s]), True) for s in switches]
+    seen = []
+    if on_core is not None:
+        # clingo calls on_core on a synchronous solve only (an async one
+        # returns no core); this run follows a count run that already proved
+        # the board unsatisfiable.
+        ctl.solve(assumptions=assumptions, on_core=lambda core: on_core(ctl, core))
+        return "unsat", seen, True
+    with ctl.solve(
+        assumptions=assumptions,
+        on_model=lambda m: seen.append(m.symbols(shown=True)),
+        async_=True,
+    ) as handle:
+        if not handle.wait(time_limit):
+            handle.cancel()
+            return "timeout", seen, False
+        result = handle.get()
+    return ("sat" if result.satisfiable else "unsat"), seen, result.exhausted
+
+
+def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
     start = time.monotonic()
     board = Board(board_json["nx"], board_json["ny"], board_json["nx0"])
+    cells = board.number_cells()
+    by_atom = {_atom(board, i): i for i in cells}
     warnings = []
-
-    built = model.build(board.rows, board.cols, "flow")
-    m = built.m
-    count = {}
-    for i in board.number_cells():
-        line, at, kind = board.number_cell(i)
-        cells = _cells_of(board, line, at)
-        var = m.new_int_var(0, len(cells), f"n{i}")
-        m.add(var == sum(built.kind[cell, kind] for cell in cells))
-        count[i] = var
 
     givens = {}
     for key, value in board_json.get("number", {}).items():
         i = int(key)
         text = str(value[0]).strip()
-        if i in count and text.isdigit():
+        if board.number_cell(i) is not None and text.isdigit():
             givens[i] = int(text)
-            m.add(count[i] == int(text))
 
     thermos = []
     for thermo in board_json.get("thermo", []):
-        cells = [int(i) for i in thermo]
-        off = [i for i in cells if i not in count]
-        if off:
-            warnings.append(
-                f"thermometer {cells}: cells {off} are not number cells; skipped"
-            )
+        path = [int(i) for i in thermo]
+        if any(board.number_cell(i) is None for i in path):
+            warnings.append("a thermometer on grid cells was skipped")
             continue
-        thermos.append(cells)
-        for a, b in pairwise(cells):
-            m.add(count[a] <= count[b])
+        if len(path) > 1:
+            thermos.append(path)
 
     covered = {i for t in thermos for i in t} | set(givens)
     uncovered = [
-        i for i in count if board.number_cell(i)[2] == network.TURN and i not in covered
+        i for i in cells if board.number_cell(i)[2] == network.TURN and i not in covered
     ]
     if uncovered:
         warnings.append(f"{len(uncovered)} turn number cells are on no thermometer")
 
-    facts = {("n", i): var for i, var in count.items()}
-    facts.update({("e", e): var for e, var in built.edge.items()})
-    seen = {key: set() for key in facts}
+    labels = {}
+    for t, path in enumerate(thermos):
+        labels[f"t({t})"] = (
+            f"thermometer {t + 1} ({name(board, path[0])} to {name(board, path[-1])})"
+        )
+    for g, (i, v) in enumerate(givens.items()):
+        labels[f"g({g})"] = f"given {name(board, i)} = {v}"
+    switches = [clingo.parse_term(s) for s in labels]
+    facts = _facts(board, thermos, givens)
 
-    def record(solver):
-        for key, var in facts.items():
-            seen[key].add(solver.Value(var))
+    def run(mode, models, on_core=None):
+        return _run(
+            facts,
+            switches,
+            mode=mode,
+            models=models,
+            time_limit=time_limit,
+            on_core=on_core,
+        )
 
-    status, solver = _solve(m, time_limit, workers)
     result = {
+        "engine": "clingo",
         "rows": board.rows,
         "cols": board.cols,
         "thermos": len(thermos),
         "givens": len(givens),
         "warnings": warnings,
+        "cap": cap,
     }
-    if status != "found":
-        result.update(status=status, count=0 if status == "infeasible" else None)
-        result["seconds"] = round(time.monotonic() - start, 2)
-        return result
-    record(solver)
-    first = {key: solver.Value(var) for key, var in facts.items()}
 
-    # Forced facts: try to move each fact off the one value seen so far.
-    unknown = []
-    for key, var in facts.items():
-        if len(seen[key]) > 1:
-            continue
-        (value,) = seen[key]
-        lit = m.new_bool_var(f"off{key}")
-        m.add(var != value).only_enforce_if(lit)
-        m.clear_assumptions()
-        m.add_assumptions([lit])
-        s, solver = _solve(m, time_limit, workers)
-        if s == "found":
-            record(solver)
-        elif s == "timeout":
-            unknown.append(key)
-    m.clear_assumptions()
-
-    forced_numbers = {
-        str(i): first["n", i]
-        for i in count
-        if len(seen["n", i]) == 1 and ("n", i) not in unknown
-    }
-    forced_edges = [
-        sorted((board.index(a), board.index(b)))
-        for (a, b) in built.edge
-        if len(seen["e", (a, b)]) == 1
-        and ("e", (a, b)) not in unknown
-        and first["e", (a, b)]
-    ]
-    unknown_edges = [k for k in unknown if k[0] == "e"]
-    forced_blank_edges = sum(
-        1
-        for e in built.edge
-        if len(seen["e", e]) == 1 and ("e", e) not in unknown and not first["e", e]
-    )
-
-    # Count networks: forbid each one found on its edges, up to the cap.
-    edges = list(built.edge)
-    networks = 0
-    count_status = "exact"
-    while networks < cap:
-        s, solver = _solve(m, time_limit, workers)
-        if s == "infeasible":
-            break
-        if s == "timeout":
-            count_status = "timeout"
-            break
-        networks += 1
-        on = [built.edge[e] for e in edges if solver.Value(built.edge[e])]
-        off = [built.edge[e] for e in edges if not solver.Value(built.edge[e])]
-        m.add_bool_or([v.Not() for v in on] + off)
+    status, seen, exhausted = run("auto", cap)
+    networks = len(seen)
+    if status == "timeout":
+        count_status = "timeout"
+    elif exhausted:
+        count_status = "exact"
     else:
         count_status = "capped"
+    result.update(count=networks, count_status=count_status)
 
+    if networks == 0:
+        result["status"] = "timeout" if status == "timeout" else "infeasible"
+        if status == "unsat":
+            core = []
+
+            def keep(ctl, lits):
+                wanted = set(lits)
+                core.extend(
+                    labels[str(atom.symbol.arguments[0])]
+                    for atom in ctl.symbolic_atoms.by_signature("use", 1)
+                    if atom.literal in wanted
+                )
+
+            run("auto", 1, on_core=keep)
+            result["clash"] = core
+        result["seconds"] = round(time.monotonic() - start, 2)
+        return result
+
+    result["status"] = "found"
+    forced_numbers, forced_edges, possible = {}, [], {}
+    st, cautious, _ = run("cautious", 0)
+    # A cautious run cut short over-claims (it holds what every network seen
+    # so far shares), so its answer is dropped on a timeout.
+    result["forced_complete"] = st != "timeout"
+    if cautious and st != "timeout":
+        for sym in cautious[-1]:
+            if sym.name == "n":
+                i = by_atom[str(sym.arguments[0])]
+                forced_numbers[str(i)] = sym.arguments[1].number
+            elif sym.name == "on":
+                r, c, r2, c2 = (a.number for a in sym.arguments)
+                ends = sorted((board.index((r, c)), board.index((r2, c2))))
+                forced_edges.append(ends)
+    st, brave, _ = run("brave", 0)
+    result["possible_complete"] = st != "timeout"
+    if brave:
+        for sym in brave[-1]:
+            if sym.name == "n":
+                i = str(by_atom[str(sym.arguments[0])])
+                possible.setdefault(i, []).append(sym.arguments[1].number)
     result.update(
-        status="found",
-        count=networks,
-        count_status=count_status,
         forced_numbers=forced_numbers,
         forced_edges=forced_edges,
-        forced_blank_edges=forced_blank_edges,
-        unknown_facts=len(unknown),
-        unknown_edges=len(unknown_edges),
+        possible={i: sorted(v) for i, v in possible.items()},
         seconds=round(time.monotonic() - start, 2),
     )
     return result

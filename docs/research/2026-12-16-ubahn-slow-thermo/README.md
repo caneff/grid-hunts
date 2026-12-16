@@ -30,25 +30,53 @@ from the outside in). Built directly, no spec (Chris's go).
   `pu.nx`, `pu.ny`, `pu.nx0`, every thermometer, the question layer's
   numbers and the edit link to `localhost:8765`, and draws the answer back:
   forced numbers in the solution layer, forced edges as solution lines,
-  the count and warnings in a panel. It also lets a press on a
+  the count and warnings in a panel. Alt+R also writes, small, every value
+  each other number can still take. The panel says why the count stopped
+  (the cap, the time limit, every network found) and, on a board with no
+  network, which thermometers and givens clash. It also lets a press on a
   thermometer's tip pick that thermometer up again, so dragging back
   shortens it and dragging on lengthens it (Penpa+ alone starts a new
   thermometer on every press: `re_specialdown` in `class_p.js`).
 - `bridge_server.py`: the local end, stdlib only. Each board and answer go
   to `.scratch/ubahn-thermo/boards.jsonl` and `latest.json` (git-ignored: a
   unique answer is a solution).
-- `thermo_solve.py`: the plain finder's CP-SAT model (`model.build`, flow
-  connectivity), a count variable per number cell, `<=` along each
-  thermometer, givens held. Counts networks up to 50 (solve, forbid on the
-  edges, re-solve); forced numbers and edges by one solve per fact still
-  seen with one value.
+- `thermo_solve.py` over `thermo.lp` (clingo; the network rules are
+  `hybrid_clingo.lp`'s by way of `zero_all.lp`): three runs, each under 20 s.
+  Count networks up to 50 (one answer set per network); cautious mode for
+  the forced numbers and edges (dropped on a timeout, since a cut-short
+  cautious run over-claims); brave mode for every value each number can
+  take. Each thermometer and given holds under its own assumption on a free
+  external, so a board with no network gets a clingo core naming a set
+  that clashes (not always the smallest).
+- Engine: first written on CP-SAT (`model.build`), on my wrong claim that
+  clingo had only the hybrid's program; moved to clingo when Chris asked
+  why (2026-12-16). On Chris's 8x8 board with one thermometer, CP-SAT took
+  7.3 s for count and forced facts and 29 s with min and max per number;
+  clingo does all three, the full value sets included, in 0.14 s. The
+  value sets agree with CP-SAT's ranges on that board.
 
-`board-link-8x8.txt` is the same board at 8x8 (Chris, 2026-12-16); an empty
-8x8 board solves in 6.9 s (50+ networks), one 6-cell thermometer in 7.9 s.
+`board-link-8x8.txt` is the same board at 8x8 (Chris, 2026-12-16).
 
-Run: `uv run bridge_server.py` in this folder, open a board link, Alt+Q.
+Run: `uv run bridge_server.py` in this folder, open a board link, Alt+Q or
+Alt+R.
 
 ## Checks (2026-12-16)
+
+On clingo (the CP-SAT figures above were the same boards):
+
+- Every number given for a 4x4 rectangle loop on 6x6: 1 network, 48 forced
+  numbers, 12 forced edges, 0.03 s. No clue at all: 50+ networks and the
+  4 border crosses forced, 0.04 s.
+- Row 1 turn 2 then row 2 turn 0 on one thermometer, plus an unrelated
+  given: no network, clash named as the thermometer and the two givens on
+  it, the unrelated given left out. Reversed: 50+ networks.
+- `browser_check.mjs ... --key r` with Chris's 8x8 thermometer (column
+  turns 1 to 8, then column 8's straight): every number cell shows its value
+  set, the turn numbers of columns 7 and 8 at least 2 (`2-4`, `2,4`), the
+  panel "networks: 50+ (stopped at the cap of 50)", 0.1 s, no page error.
+  The clash text was checked in the solver only, not on the page.
+
+On CP-SAT, before the move:
 
 - Every number given for a 4x4 rectangle loop on 6x6: 1 network, 0.5 s.
 - No clue at all: 50+ networks, 2.2 s on one worker; the 4 forced numbers

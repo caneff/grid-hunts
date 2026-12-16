@@ -7,7 +7,7 @@
 // for: unsafeWindow is the page, GM_xmlhttpRequest a fetch from Node.
 //
 //   PAGE=https://chinstrap45.github.io/penpa-edit/ NODE_PATH=~/src/penpa-edit/node_modules \
-//     node browser_check.mjs LINKFILE CELLS [--back CELLS] [--shot FILE]
+//     node browser_check.mjs LINKFILE CELLS [--back CELLS] [--key q|r] [--shot FILE]
 //
 // CELLS: Penpa+ cell indices, comma separated; the thermometer's bulb first,
 // and for --back its tip first.
@@ -66,7 +66,7 @@ await drag(cells)
 const drawn = await page.evaluate(() => JSON.parse(JSON.stringify(pu.pu_q.thermo)))
 if (back) await drag(back)
 
-await page.keyboard.press('Alt+q')
+await page.keyboard.press(flag('--key') === 'r' ? 'Alt+r' : 'Alt+q')
 await page.waitForFunction(() => {
   const t = document.body.innerText
   return t.includes('networks:') || t.includes('error') || t.includes('no answer') || t.includes('no network')
