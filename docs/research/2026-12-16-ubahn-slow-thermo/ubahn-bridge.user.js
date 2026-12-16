@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         U-Bahn thermo bridge
 // @namespace    grid-hunts
-// @version      2
+// @version      3
 // @description  Send the Penpa+ board to the local U-Bahn slow-thermometer solver and draw its answer back
 // @match        https://chinstrap45.github.io/penpa-edit/*
 // @match        https://swaroopg92.github.io/penpa-edit/*
@@ -15,7 +15,7 @@
 // link. The answer comes back from bridge_server.py: forced numbers are drawn
 // in the solution layer in style 2, forced edges as solution lines in style 3.
 // Alt+R or the ranges button does the same and also writes, small, every
-// value each other number can still take ("2-4", or "0,2,4" when there is a
+// value each other number can still take ("2-4", or "024" when there is a
 // gap). The panel says why the count stopped, and on a board with no network
 // which thermometers and givens clash. Each send first removes what the last
 // answer drew, and nothing else.
@@ -48,7 +48,7 @@
 
   function shown (values) {
     const contiguous = values.every((v, i) => i === 0 || v === values[i - 1] + 1)
-    return contiguous && values.length > 2 ? `${values[0]}-${values[values.length - 1]}` : values.join(',')
+    return contiguous && values.length > 2 ? `${values[0]}-${values[values.length - 1]}` : values.join('')
   }
 
   function draw (pu, result, withRanges) {

@@ -72,7 +72,7 @@ On clingo (the CP-SAT figures above were the same boards):
   it, the unrelated given left out. Reversed: 50+ networks.
 - `browser_check.mjs ... --key r` with Chris's 8x8 thermometer (column
   turns 1 to 8, then column 8's straight): every number cell shows its value
-  set, the turn numbers of columns 7 and 8 at least 2 (`2-4`, `2,4`), the
+  set, the turn numbers of columns 7 and 8 at least 2 (`2-4`, `24`), the
   panel "networks: 50+ (stopped at the cap of 50)", 0.1 s, no page error.
   The clash text was checked in the solver only, not on the page.
 
