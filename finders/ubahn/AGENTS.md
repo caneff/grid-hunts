@@ -21,7 +21,8 @@ outside numbers, the one genre of the solver bridge
 (`finders/penpa_bridge/bridge_server.py`, spec #253): `ACTIONS` is what the
 receiver can ask of it. Its page module `thermo_page.mjs` gives the card the
 board it reads, the marks an answer draws, and the label, header title and
-puzzle titles that pick the genre.
+puzzle titles that pick the genre. Before you change either module's side of
+that contract: read `finders/penpa_bridge/AGENTS.md`.
 `hybrid.py` is the solver-free rule reader of the hybrid with Choco-Banana
 (spec #781): values, regions, circles, windows and Battenberg markings,
 a terminal drawing. `brute.py R C`
