@@ -26,6 +26,9 @@ export function read (pu, isMark) {
 // A number counts cells of one kind in a row or column.
 export const maxValue = (pu) => Math.max(pu.nx, pu.ny) - STRIPS
 
+// What the board held, for the line under a verdict.
+export const summary = (result) => `thermos: ${result.thermos}, givens: ${result.givens}`
+
 // The edges of a show-one answer, which the card draws in grey.
 export const preview = (result) => result.edges ?? []
 

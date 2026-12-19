@@ -20,7 +20,9 @@ async function deskAddCard () {
     await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }))
   }
   // A desk that failed to build leaves the card floating.
-  const desk = await window.deskReady?.catch(() => undefined)
+  const desk = await window.deskReady?.catch((error) => {
+    console.warn('penpa bridge: the desk did not build, so the card floats', error)
+  })
   return desk?.addCard
 }
 

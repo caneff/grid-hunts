@@ -49,5 +49,13 @@ test('with the setting off a press on a tip is Penpa+\'s own, and on again it is
 })
 
 test('a page with no puzzle yet is left alone', () => {
-  patchTipDrag(undefined, () => true)
+  assert.doesNotThrow(() => patchTipDrag(undefined, () => true))
+})
+
+test('a fork with its own tip pick-up is not patched', () => {
+  const pu = fakeThermoPu([[1, 2]])
+  pu.re_specialtip = () => -1
+  const own = pu.re_specialdown
+  patchTipDrag(pu, () => true)
+  assert.equal(pu.re_specialdown, own)
 })

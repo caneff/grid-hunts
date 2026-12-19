@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakePu } from './fake_pu.mjs'
-import { markText, markValues, readMarks, writeAnswer } from './marks.mjs'
+import { markText, markValues, readMarks, writeAnswer, drawPreview } from './marks.mjs'
 
 test('below 10, a mark has no commas and a run of three or more is a-b', () => {
   assert.equal(markText([2], 8), '2')
@@ -14,7 +14,7 @@ test('below 10, a mark has no commas and a run of three or more is a-b', () => {
   assert.equal(markText([0, 1, 3], 9), '013')
 })
 
-test('where a value can reach 10, every mark uses commas', () => {
+test('where a value can reach 10, lists use commas and runs stay a-b', () => {
   assert.equal(markText([2], 10), '2')
   assert.equal(markText([3, 4], 10), '3,4')
   assert.equal(markText([1, 2], 12), '1,2')
@@ -62,4 +62,11 @@ test('an answer overwrites only the cells it settles', () => {
   assert.deepEqual(pu.pu_q.number[99], given, 'a given is never written over')
   assert.deepEqual(pu.pu_q.line, { '102,103': 3 }, "a line already there is the setter's")
   assert.equal(pu.history.length, 0, 'and a mark already right is not written again')
+})
+
+test('a saved puzzle never carries the preview, and the page keeps showing it', () => {
+  const pu = { pu_q: { line: { '1,2': 2 } }, maketext () { return JSON.stringify(this.pu_q.line) } }
+  drawPreview(pu, [[3, 4]])
+  assert.equal(pu.maketext(), '{"1,2":2}')
+  assert.deepEqual(pu.pu_q.line, { '1,2': 2, '3,4': 5 })
 })

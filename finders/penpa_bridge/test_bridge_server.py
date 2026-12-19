@@ -525,20 +525,10 @@ def run(url, log):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / "log"
-        server = subprocess.Popen(
-            [
-                sys.executable,
-                str(HERE / "bridge_server.py"),
-                *("--port", "0", "--log", str(log)),
-            ],
-            stdout=subprocess.PIPE,
-            text=True,
-        )
+        server, url = start(log)
         try:
-            line = server.stdout.readline()
-            check(f"the receiver says where it listens ({line!r})", "http://" in line)
-            if "http://" in line:
-                run(line.split("listening on ")[1].split(",")[0], log)
+            if "http://" in url:
+                run(url, log)
         finally:
             server.kill()
             server.wait()

@@ -36,9 +36,9 @@ const verdicts = {
 }
 
 // An answer as the card shows it: the headline in large and the lines under it.
-export function report (r, action = 'find_all') {
+export function report (r, action = 'find_all', summary = () => '') {
   const marks = marksUsed(r.marks, r.mark_lines)
-  const tail = [`thermos: ${r.thermos}, givens: ${r.givens}, ${r.seconds}s`, ...r.warnings]
+  const tail = [[summary(r), `${r.seconds}s`].filter(Boolean).join(', '), ...r.warnings]
   if (marks !== 'none') tail.unshift(`based on the light-blue marks (${marks})`)
   const show = (headline, lines) => ({ headline, lines: [...lines, ...tail], marks, seconds: r.seconds })
   if (r.status === 'infeasible') {
@@ -66,7 +66,6 @@ export async function stop ({ base, fetch }) {
   if (!response.ok) throw new Error(`the receiver answered ${response.status}`)
 }
 
-// Whether the receiver answers.
 export async function ping ({ base, fetch }) {
   try {
     return (await fetch(new URL('ping', base))).ok
@@ -93,6 +92,10 @@ export async function send ({ action, getPu, genre, name, base, fetch, limits: {
   const cleared = clearFirst && action !== 'show_one' ? clearMarks(pu) : undefined
   pu.redraw()
   const board = { ...genre.read(pu, isMark), ...readMarks(pu, max) }
+  // A mark whose text reads as no values constrains nothing: say so, and leave
+  // the setter's text where it is.
+  const unread = Object.keys(board.marks).filter((key) => board.marks[key].length === 0)
+  for (const key of unread) delete board.marks[key]
   const undo = cleared?.cells || cleared?.lines ? 'the light-blue marks were cleared first: undo restores them' : undefined
   const unanswered = (headline, line) => ({
     action: ACTIONS[action],
@@ -117,8 +120,10 @@ export async function send ({ action, getPu, genre, name, base, fetch, limits: {
   if (getPu() !== pu || `${pu.nx}x${pu.ny}` !== size) {
     return unanswered('Nothing written', 'the board changed during the solve: nothing written')
   }
-  if (action === 'find_all') writeAnswer(pu, genre.answer(result), max, cleared?.group)
+  if (action === 'find_all') writeAnswer(pu, genre.answer(result), max, cleared?.group, unread)
   if (action === 'show_one' && result.status === 'found') drawPreview(pu, genre.preview(result))
   pu.redraw()
-  return { action: ACTIONS[action], ...report(result, action) }
+  const answered = report(result, action, genre.summary)
+  if (unread.length) answered.lines.push(`light-blue marks not read, so ignored and left as they are: ${unread.length}`)
+  return { action: ACTIONS[action], ...answered }
 }

@@ -85,13 +85,7 @@ const cardOf = (page) => {
     status: card.getByRole('status'),
     genre: card.getByRole('combobox', { name: 'genre' }),
     tab: (name) => card.getByRole('tab', { name }),
-    // Press find all and return what the card then says.
-    async findAll () {
-      const before = await card.locator('article').count()
-      await card.getByRole('button', { name: 'Find all + candidates' }).click()
-      await card.locator('article').nth(before).waitFor({ state: 'attached' })
-      return card.getByRole('status').innerText()
-    }
+    findAll: () => press(page, 'Find all + candidates')
   }
 }
 
@@ -305,7 +299,9 @@ test('check writes nothing', () => withPage(async (page) => {
 
 test('show one draws grey lines, never sent, that find all removes', () => withPage(async (page) => {
   await setUp(page)
+  const saved = await page.evaluate(() => pu.maketext())
   assert.match(await press(page, 'Show one network'), /^One network\n/)
+  assert.equal(await page.evaluate(() => pu.maketext()), saved, 'a link never carries the preview')
   assert.deepEqual(await marks(page), { numbers: [], lines: 0 })
   assert.deepEqual(await styles(page), [5, 5, 5, 5])
   const sent = page.waitForRequest((request) => request.url().endsWith('/solve'))

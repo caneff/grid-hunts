@@ -3,12 +3,12 @@
 // colour only the bridge uses. A send holds them as truth; an answer
 // overwrites the cells it settles and leaves the rest.
 
-export const MARK_NUMBER = 8 // style.js set_font_style
-export const MARK_LINE = 9 // style.js set_line_style
+const MARK_NUMBER = 8 // style.js set_font_style
+const MARK_LINE = 9 // style.js set_line_style
 
 // Show one network's grey (style.js set_line_style), which a setter can also
 // draw with: the preview is told apart by the keys it drew, kept on `pu`.
-export const PREVIEW_LINE = 5
+const PREVIEW_LINE = 5
 
 export const isMark = (value) => Array.isArray(value) && value[1] === MARK_NUMBER
 
@@ -83,8 +83,35 @@ export function clearMarks (pu) {
 // The preview is not an answer: it stays out of the undo history, and only
 // edges with no line yet are drawn.
 export function drawPreview (pu, lines) {
+  hideFromSaves(pu)
   pu.bridgePreview = lines.map(([a, b]) => `${a},${b}`).filter((key) => !pu.pu_q.line[key])
   for (const key of pu.bridgePreview) pu.pu_q.line[key] = PREVIEW_LINE
+}
+
+// Every saved or shared form of a puzzle is written by one of Penpa+'s
+// `maketext*` methods. The preview is taken out while one runs, so a link never
+// carries it: on a unique board it is the solution.
+function hideFromSaves (pu) {
+  if (pu.savesGuarded) return
+  const names = new Set()
+  for (let at = pu; at && at !== Object.prototype; at = Object.getPrototypeOf(at)) {
+    for (const name of Object.getOwnPropertyNames(at)) {
+      if (name.startsWith('maketext') && typeof pu[name] === 'function') names.add(name)
+    }
+  }
+  for (const name of names) {
+    const write = pu[name]
+    pu[name] = function (...args) {
+      const held = (this.bridgePreview ?? []).filter((key) => this.pu_q.line[key] === PREVIEW_LINE)
+      for (const key of held) delete this.pu_q.line[key]
+      try {
+        return write.apply(this, args)
+      } finally {
+        for (const key of held) this.pu_q.line[key] = PREVIEW_LINE
+      }
+    }
+  }
+  pu.savesGuarded = true
 }
 
 // A line the setter has since changed is theirs, and stays.
@@ -97,12 +124,13 @@ export function clearPreview (pu) {
 
 // `answer` is {numbers: {index: values}, lines: [[index, index]]}. A cell
 // holding anything but a mark is a given, and a line already there stays.
-// `group` joins the answer to an earlier batch's undo step.
-export function writeAnswer (pu, { numbers, lines }, maxValue, group) {
+// `group` joins the answer to an earlier batch's undo step. The cells in `keep`
+// are left as they are.
+export function writeAnswer (pu, { numbers, lines }, maxValue, group, keep = []) {
   batch(pu, (set) => {
     for (const [key, values] of Object.entries(numbers)) {
       const old = pu.pu_q.number[key]
-      if (old && !isMark(old)) continue
+      if ((old && !isMark(old)) || keep.includes(key)) continue
       // Size '1' fills the cell; '5' is Penpa+'s small text, for candidates.
       const value = [markText(values, maxValue), MARK_NUMBER, values.length > 1 ? '5' : '1']
       if (!old || old[0] !== value[0] || old[2] !== value[2]) set('number', key, value)

@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 from cli_checks import check, finish
+from test_bridge_server import start
 
 MODULES = HERE / "node_modules"
 INSTALL = (
@@ -76,24 +77,15 @@ def main():
         finish()
     pages, floating = map(serve, PINS)
     with tempfile.TemporaryDirectory() as tmp:
-        receiver = subprocess.Popen(
-            [
-                sys.executable,
-                str(HERE / "bridge_server.py"),
-                *("--port", "0", "--log", str(Path(tmp) / "log")),
-            ],
-            stdout=subprocess.PIPE,
-            text=True,
-        )
+        receiver, url = start(Path(tmp) / "log")
         try:
-            line = receiver.stdout.readline()
             run = subprocess.run(
                 ["node", "--test", "--test-reporter=spec", HERE / "card.browser.mjs"],
                 env={
                     **os.environ,
                     "PAGE_URL": url_of(pages),
                     "FLOATING_URL": url_of(floating),
-                    "BRIDGE_URL": line.split("listening on ")[1].split(",")[0],
+                    "BRIDGE_URL": url,
                     "INSTALL": INSTALL,
                     "DOWN_PORT": str(free_port()),
                     "PYTHON": sys.executable,

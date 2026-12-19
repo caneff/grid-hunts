@@ -27,10 +27,14 @@ function reopenTip (pu, num, arr) {
   return false
 }
 
+// A fork with its own tip pick-up (chinstrap45/penpa-edit#847) has this method;
+// there the bridge stays out of the way and its setting does nothing.
+export const hasNativeTipDrag = (pu) => typeof pu?.re_specialtip === 'function'
+
 // Patch the live `pu` once; `on()` is the setting. Call again after a new grid
 // or a loaded link replaces it.
 export function patchTipDrag (pu, on) {
-  if (!pu || pu.tipDragPatched) return
+  if (!pu || pu.tipDragPatched || hasNativeTipDrag(pu)) return
   const down = pu.re_specialdown
   pu.re_specialdown = function (num, arr) {
     if (!on() || !reopenTip(this, num, arr)) down.call(this, num, arr)

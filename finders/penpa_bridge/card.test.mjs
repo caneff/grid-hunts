@@ -224,3 +224,12 @@ test('a run is marked down only when the receiver no longer answers a ping', asy
   const up = async (url) => { if (String(url).endsWith('/solve')) throw new TypeError('cut'); return { ok: true } }
   assert.equal((await run(up)).down, false)
 })
+
+test('a mark that reads as no values is not sent, not overwritten, and is said', async () => {
+  const pu = fakePu({ number: { 99: ['5-2', 8, '1'] } })
+  const reply = { status: 'found', count: 1, count_status: 'exact', forced_numbers: { 99: 3 }, forced_edges: [], forced_complete: true, possible: {}, possible_complete: true, warnings: [], seconds: 0.1 }
+  const { run, sent } = await press(pu, reply)
+  assert.deepEqual(sent[0].body.board.marks, {})
+  assert.equal(pu.pu_q.number[99][0], '5-2')
+  assert.match(text(run), /light-blue marks not read, so ignored and left as they are: 1/)
+})

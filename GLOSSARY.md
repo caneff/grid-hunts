@@ -117,7 +117,7 @@ digit.
 
 - **light-blue mark** — a bridge mark in the Problem layer of the Penpa+ page
   (a number cell's values, or a line), held as truth on every send until it
-  is cleared. Not a **mark** as the halver and Doppelganger sections use it:
+  is cleared ("Clear marks first" clears them before the send). Not a **mark** as the halver and Doppelganger sections use it:
   that one is checked and never posted as a constraint.
 
 ### Banabner terms (`archive/finders/banabner/`)

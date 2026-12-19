@@ -5,6 +5,7 @@
 // The colours are the fork's desk variables, which turn dark with its theme;
 // the fallbacks are the light theme's.
 
+import { hasNativeTipDrag } from './tipdrag.mjs'
 import { ACTIONS } from './card.mjs'
 
 // The Windows link that starts the receiver's service
@@ -131,7 +132,8 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
       el('label', {}, 'Seconds per run', number('seconds', (v) => v > 0)),
       el('label', {}, 'Clear marks first', toggle('clearFirst')),
-      el('label', {}, 'Thermometer tip-drag', toggle('tipDrag')))
+      // Nothing to set on a fork that picks a thermometer up by its tip itself.
+      ...(hasNativeTipDrag(getPu()) ? [] : [el('label', {}, 'Thermometer tip-drag', toggle('tipDrag'))]))
   }
   const tabs = el('div')
   tabs.setAttribute('role', 'tablist')
@@ -239,13 +241,13 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   select.addEventListener('change', () => { picker.choose(select.value, title(), getPu()); refresh() })
   fold.addEventListener('click', () => { store.set('folded', !store.get('folded')); render() })
   dock.addEventListener('click', () => { store.set('docked', !store.get('docked')); render() })
-  header.addEventListener('mousedown', (down) => {
-    if (down.button !== 0 || down.target.closest('button')) return
-    down.preventDefault()
+  header.addEventListener('mousedown', (press) => {
+    if (press.button !== 0 || press.target.closest('button')) return
+    press.preventDefault()
     const box = card.getBoundingClientRect()
     const move = (event) => {
       store.set('docked', false)
-      store.set('place', { left: event.clientX - down.clientX + box.left, top: event.clientY - down.clientY + box.top })
+      store.set('place', { left: event.clientX - press.clientX + box.left, top: event.clientY - press.clientY + box.top })
       place()
     }
     const up = () => {

@@ -18,7 +18,8 @@ export function openStore (storage) {
   let data = { ...DEFAULTS }
   try {
     Object.assign(data, JSON.parse(storage.getItem(KEY)))
-  } catch {
+  } catch (error) {
+    console.warn('penpa bridge: the saved settings did not parse, using the defaults', error)
     data = { ...DEFAULTS }
   }
   return {
