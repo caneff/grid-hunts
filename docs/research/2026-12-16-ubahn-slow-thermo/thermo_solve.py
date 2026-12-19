@@ -20,7 +20,8 @@ Three clingo runs, each under a time limit:
   limit, or every network found); each answer set is one network, since the
   edge choice is the program's only choice;
 - cautious: what every network shares, the forced numbers and edges;
-- brave: every value any network allows, per number cell.
+- ranges: every value any network allows, per number cell, one value at a
+  time (`_possible`).
 A board with no network names a set of its thermometers and givens that
 clash: each holds only under its own assumption, and clingo reports a core
 (a set that clashes, not always the smallest).
@@ -47,6 +48,9 @@ STRIP_KINDS = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
 STRIPS = len(STRIP_KINDS)
 COUNT_CAP = 50
 TIME_LIMIT = 20.0
+# Threads for the ranges run alone: it is the slow one, and four of the shared
+# box's cores for a few seconds took Chris's hardest board under 10 s (README).
+RANGE_THREADS = 4
 
 
 class Board:
@@ -128,14 +132,21 @@ def _facts(board, thermos, givens, marks=(), mark_lines=()):
     return "\n".join(out)
 
 
-def _run(facts, switches, *, mode, models, time_limit, on_core=None):
-    """One clingo run. Returns (status, models seen as symbol lists, exhausted):
-    status "sat", "unsat" or "timeout"."""
-    ctl = clingo.Control([f"--models={models}", f"--enum-mode={mode}"])
+def _control(args, facts, switches):
+    """The grounded program and the assumptions that switch every thermometer,
+    given and mark on."""
+    ctl = clingo.Control(args)
     ctl.load(str(PROGRAM))
     ctl.add("base", [], facts)
     ctl.ground([("base", [])])
-    assumptions = [(clingo.Function("use", [s]), True) for s in switches]
+    return ctl, [(clingo.Function("use", [s]), True) for s in switches]
+
+
+def _run(facts, switches, *, mode, models, time_limit, on_core=None):
+    """One clingo run. Returns (status, models seen as symbol lists, exhausted):
+    status "sat", "unsat" or "timeout"."""
+    args = [f"--models={models}", f"--enum-mode={mode}"]
+    ctl, assumptions = _control(args, facts, switches)
     seen = []
     if on_core is not None:
         # clingo calls on_core on a synchronous solve only (an async one
@@ -153,6 +164,36 @@ def _run(facts, switches, *, mode, models, time_limit, on_core=None):
             return "timeout", seen, False
         result = handle.get()
     return ("sat" if result.satisfiable else "unsat"), seen, result.exhausted
+
+
+def _possible(facts, switches, time_limit):
+    """Every `n(A,V)` some network holds, and whether all were settled inside
+    the limit. One grounded control is asked for one value at a time, as an
+    assumption, skipping those an earlier network already showed: far faster
+    than clingo's brave mode here (README, "Ranges, one value at a time")."""
+    deadline = time.monotonic() + time_limit
+    # frumpy and highest values first: the fastest of the settings measured.
+    args = ["--models=1", "--configuration=frumpy", f"--parallel-mode={RANGE_THREADS}"]
+    ctl, assumptions = _control(args, facts, switches)
+    atoms = sorted(
+        ctl.symbolic_atoms.by_signature("n", 2),
+        key=lambda a: (-a.symbol.arguments[1].number, str(a.symbol)),
+    )
+    seen = set()
+
+    def keep(model):
+        seen.update(s for s in model.symbols(shown=True) if s.name == "n")
+
+    for atom in atoms:
+        if atom.symbol in seen:
+            continue
+        with ctl.solve(
+            assumptions=[*assumptions, atom.literal], on_model=keep, async_=True
+        ) as handle:
+            if not handle.wait(max(0.0, deadline - time.monotonic())):
+                handle.cancel()
+                return False, seen
+    return True, seen
 
 
 def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
@@ -268,7 +309,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
     forced_numbers, forced_edges, possible = {}, [], {}
     st, cautious, _ = run("cautious", 0)
     # A cautious run cut short over-claims (it holds what every network seen
-    # so far shares) and a brave one under-claims; both are kept, flagged, as
+    # so far shares) and cut-short ranges under-claim; both are kept, flagged, as
     # SudokuMaker writes what its cut-short count found (README), so the
     # bridge holds them as truth until Chris clears its marks.
     result["forced_complete"] = st != "timeout"
@@ -281,13 +322,10 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
                 r, c, r2, c2 = (a.number for a in sym.arguments)
                 ends = sorted((board.index((r, c)), board.index((r2, c2))))
                 forced_edges.append(ends)
-    st, brave, _ = run("brave", 0)
-    result["possible_complete"] = st != "timeout"
-    if brave:
-        for sym in brave[-1]:
-            if sym.name == "n":
-                i = str(by_atom[str(sym.arguments[0])])
-                possible.setdefault(i, []).append(sym.arguments[1].number)
+    result["possible_complete"], values = _possible(facts, switches, time_limit)
+    for sym in values:
+        i = str(by_atom[str(sym.arguments[0])])
+        possible.setdefault(i, []).append(sym.arguments[1].number)
     result.update(
         forced_numbers=forced_numbers,
         forced_edges=forced_edges,

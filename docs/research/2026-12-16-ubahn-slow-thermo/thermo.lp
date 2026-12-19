@@ -1,7 +1,8 @@
 % U-Bahn with slow thermometers on the outside numbers (2026-12-16). The
 % network rules are `finders/ubahn/hybrid_clingo.lp`'s, by way of
 % `docs/research/2026-12-13-ubahn-zero-all-given/zero_all.lp` (its choice,
-% network, kinds and connectivity sections), word for word. `thermo_solve.py`
+% network, kinds and connectivity sections), word for word; the outside numbers
+% are order-encoded here (#252). `thermo_solve.py`
 % gives the board as `grid/2`, `edge/4`, `line/2` and `strip/1` facts, each
 % thermometer step as `step(T, A, B)` and each given as `given(G, A, V)`, a
 % number cell A being `cell(L, I, K)`: line r or c, its index, its kind.
@@ -33,15 +34,22 @@ reached(R,C) :- root(R,C).
 reached(R2,C2) :- reached(R,C), adj(R,C,R2,C2).
 :- track(R,C), not reached(R,C).
 
-% The outside numbers: how many cells of kind K line I holds.
-n(cell(r,R,K),N) :- line(r,R), strip(K), N = #count { C : kind(R,C,K) }.
-n(cell(c,C,K),N) :- line(c,C), strip(K), N = #count { R : kind(R,C,K) }.
+% The outside numbers: `atleast(A,V)` holds when line I has V or more cells of
+% kind K, and `n(A,N)` is the count read off it. Order-encoded (#252): a
+% thermometer step is then one short constraint per value, which clingo
+% propagates far better than comparing two exact counts.
+atleast(cell(L,I,K),0) :- line(L,I), strip(K).
+atleast(cell(r,R,K),V) :- line(r,R), strip(K), grid(_,C0), V = C0+1,
+    #count { C : kind(R,C,K) } >= V.
+atleast(cell(c,C,K),V) :- line(c,C), strip(K), grid(R0,_), V = R0+1,
+    #count { R : kind(R,C,K) } >= V.
+n(A,N) :- atleast(A,N), not atleast(A,N+1).
 
 #defined step/3.
 #defined given/3.
 #defined switch/1.
 #external use(X) : switch(X). [free]
-:- step(T,A,B), use(t(T)), n(A,NA), n(B,NB), NA > NB.
+:- step(T,A,B), use(t(T)), atleast(A,V), not atleast(B,V).
 :- given(G,A,V), use(g(G)), n(A,N), N != V.
 
 % The bridge's light-blue marks, held as truth as SudokuMaker holds pencil
