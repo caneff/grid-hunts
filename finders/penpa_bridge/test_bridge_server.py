@@ -204,8 +204,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / "log"
         server = subprocess.Popen(
-            [sys.executable, str(HERE / "bridge_server.py")]
-            + ["--port", "0", "--log", str(log)],
+            [
+                sys.executable,
+                str(HERE / "bridge_server.py"),
+                *("--port", "0", "--log", str(log)),
+            ],
             stdout=subprocess.PIPE,
             text=True,
         )
