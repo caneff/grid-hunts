@@ -37,11 +37,17 @@ answer's edges are a solution, and solutions are never published.
 `--idle-exit SECONDS` ends the receiver, with status 0, once that long has
 passed with no request in hand; without it, it runs until stopped.
 `penpa-bridge.service` sets it (AGENTS.md has the install).
+
+Once a Python source it loaded from the repo changes on disk, and no request is
+in hand, the receiver restarts itself: the same process, arguments and port,
+and the idle time still counted from the last request.
 """
 
 import argparse
 import json
+import os
 import re
+import socket
 import sys
 import threading
 import time
@@ -50,12 +56,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE.parent / "ubahn"))
 # isort: split
 import thermo_solve
 
 GENRES = {thermo_solve.GENRE: thermo_solve}
 SOLVE_LOCK = threading.Lock()
+# How long, in seconds, no connection must arrive before the receiver looks at
+# its sources.
+TICK = 0.5
+# What a restart hands its next self: the listening socket's descriptor and when
+# the last request ended (the monotonic clock survives an exec).
+CARRIED = "PENPA_BRIDGE_CARRIED"
 MODULES = {
     name: HERE / name
     for name in (
@@ -120,9 +133,9 @@ def write_log(log_dir, entry):
 class Activity:
     """The requests in hand, and when the last one ended."""
 
-    def __init__(self):
+    def __init__(self, last=None):
         self.lock = threading.Lock()
-        self.in_hand, self.last = 0, time.monotonic()
+        self.in_hand, self.last = 0, time.monotonic() if last is None else last
 
     def count(self, step):
         with self.lock:
@@ -134,11 +147,96 @@ class Activity:
             return 0 if self.in_hand else time.monotonic() - self.last
 
 
-def stop_when_idle(server, activity, limit):
-    """End `server.serve_forever` once `limit` seconds pass with no request."""
-    while (left := limit - activity.idle_for()) > 0:
-        time.sleep(left)
-    server.shutdown()
+def read_source(path):
+    """The file's bytes, or None when it cannot be read."""
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+class Sources:
+    """The repo's Python sources this process has loaded, watched on disk.
+    Make one as soon as the imports are done: a file is read as loaded when it
+    is first noted."""
+
+    def __init__(self):
+        self.loaded, self.seen = {}, {}
+        self.note()
+
+    def note(self):
+        """Read the sources imported since the last note."""
+        for module in list(sys.modules.values()):
+            path = Path(getattr(module, "__file__", None) or "")
+            if (
+                path.suffix == ".py"
+                and path.is_relative_to(REPO)
+                and "site-packages" not in path.parts
+                and path not in self.loaded
+            ):
+                self.loaded[path] = read_source(path)
+
+    def changed(self):
+        """Whether a restart would load other code: some source differs from
+        what was loaded, has stayed so since the last look (not halfway through
+        a merge), and everything there still compiles."""
+        self.note()
+        now = {path: read_source(path) for path in self.loaded}
+        before, self.seen = self.seen, now
+        if now == self.loaded or now != before or now[Path(__file__)] is None:
+            return False
+        try:
+            for path, text in now.items():
+                if text is not None:
+                    compile(text, path, "exec")
+        except (SyntaxError, ValueError):
+            return False
+        return True
+
+
+class Server(ThreadingHTTPServer):
+    """One that can take over a listening socket, and notes a quiet tick."""
+
+    timeout = TICK
+    quiet = False
+
+    def __init__(self, port, handler, listening=None):
+        super().__init__(("127.0.0.1", port), handler, listening is None)
+        if listening is not None:
+            self.socket.close()
+            self.socket = socket.socket(fileno=listening)
+            self.socket.set_inheritable(False)
+            self.server_address = self.socket.getsockname()
+
+    def handle_timeout(self):
+        self.quiet = True
+
+
+def restart(server, activity):
+    """Replace this process by a fresh one of itself, on the same socket. A
+    connection that arrives meanwhile waits in the socket's queue."""
+    print("source changed, restarting", flush=True)
+    server.socket.set_inheritable(True)
+    carried = f"{server.socket.fileno()} {activity.last}"
+    os.execve(
+        sys.executable,
+        [sys.executable, *sys.orig_argv[1:]],
+        {**os.environ, CARRIED: carried},
+    )
+
+
+def serve(server, activity, idle_limit, sources):
+    """Answer requests until `idle_limit` seconds (None: never) pass with none;
+    restart when the sources change with none in hand. Connections are accepted
+    on this thread, so none can arrive between that check and the restart."""
+    while True:
+        server.quiet = False
+        server.handle_request()
+        idle = activity.idle_for()  # 0 while a request is in hand
+        if idle_limit and idle >= idle_limit:
+            return
+        if server.quiet and idle and sources.changed():
+            restart(server, activity)
 
 
 def make_handler(log_dir, activity):
@@ -280,22 +378,25 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="bridge_server")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
-        "--log", type=Path, default=HERE.parents[1] / ".scratch" / "penpa-bridge"
+        "--log", type=Path, default=REPO / ".scratch" / "penpa-bridge"
     )
     parser.add_argument("--idle-exit", type=float, metavar="SECONDS")
     args = parser.parse_args(argv)
     args.log.mkdir(parents=True, exist_ok=True)
-    activity = Activity()
+    carried = os.environ.pop(CARRIED, None)
+    listening, last = None, None
+    if carried:
+        fd, ended = carried.split()
+        listening, last = int(fd), float(ended)
+    sources = Sources()
+    activity = Activity(last)
     handler = make_handler(args.log, activity)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
+    server = Server(args.port, handler, listening)
     print(
         f"listening on http://localhost:{server.server_address[1]}, log {args.log}",
         flush=True,
     )
-    if args.idle_exit:
-        watch = (server, activity, args.idle_exit)
-        threading.Thread(target=stop_when_idle, args=watch, daemon=True).start()
-    server.serve_forever()
+    serve(server, activity, args.idle_exit, sources)
 
 
 if __name__ == "__main__":

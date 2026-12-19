@@ -8,6 +8,10 @@ A change to the loader needs a higher `@version`, or Tampermonkey never takes
 it. `docs/research/2026-12-16-ubahn-slow-thermo/ubahn-bridge.user.js` is a
 frozen copy of version 5 that moves an installed old loader here; leave it.
 
+A running receiver restarts itself, when idle, once a Python source it loaded
+changes, so a merge needs no restart by hand. It does not resync the
+environment: after a change to `uv.lock`, restart it.
+
 ## Install the receiver's service and link
 
 Once per box, by hand, from the primary checkout (`~/src/grid-hunts`, which

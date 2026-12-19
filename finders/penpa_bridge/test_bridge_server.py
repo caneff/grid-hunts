@@ -6,7 +6,10 @@ never one of Chris's drafts.
 """
 
 import json
+import os
+import queue
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -334,12 +337,12 @@ def cuts():
     )
 
 
-def start(log, *args):
+def start(log, *args, script=HERE / "bridge_server.py"):
     """A receiver on a free port and its address."""
     server = subprocess.Popen(
         [
             sys.executable,
-            str(HERE / "bridge_server.py"),
+            str(script),
             *("--port", "0", "--log", str(log), *args),
         ],
         stdout=subprocess.PIPE,
@@ -380,6 +383,166 @@ def idle_exit(log):
         with socket.create_connection(("127.0.0.1", int(url.rsplit(":", 1)[1]))):
             code = exit_code(server, limit * 4)
         check(f"the idle receiver exits cleanly (got {code})", code == 0)
+    finally:
+        server.kill()
+        server.wait()
+
+
+def copy_sources(root):
+    """A copy of what the receiver loads, for a test to change on disk."""
+    for name in (
+        "penpa_bridge/bridge_server.py",
+        "ubahn/thermo_solve.py",
+        "ubahn/network.py",
+        "ubahn/thermo.lp",
+    ):
+        (root / "finders" / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(HERE.parent / name, root / "finders" / name)
+    return root / "finders"
+
+
+def edit(path, old, new):
+    """`old` becomes `new` in the file, by rename, as git writes one."""
+    text = path.read_text()
+    assert old in text, f"{old!r} is not in {path}"
+    fresh = path.with_suffix(".new")
+    fresh.write_text(text.replace(old, new, 1))
+    os.replace(fresh, path)
+
+
+def printed(server):
+    """A queue of the lines the receiver prints from now on."""
+    lines = queue.Queue()
+
+    def read():
+        for line in server.stdout:
+            lines.put((time.monotonic(), line))
+
+    threading.Thread(target=read, daemon=True).start()
+    return lines
+
+
+def next_line(lines, part, seconds=15):
+    """(when, line) of the next line holding `part`, or (None, "") after
+    `seconds`."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        try:
+            when, line = lines.get(timeout=left)
+        except queue.Empty:
+            break
+        if part in line:
+            return when, line
+    return None, ""
+
+
+def restarted(lines, url):
+    """Whether the receiver says it restarts, and then that it listens at
+    `url` again."""
+    _, line = next_line(lines, "restarting")
+    return bool(line) and url in next_line(lines, "listening on")[1]
+
+
+def cap_of(url):
+    """The count cap the receiver's solver holds by default."""
+    return solve(url, board()).get("cap")
+
+
+def restart_on_new_code(root):
+    """The receiver restarts itself, same pid and port, once a source it loaded
+    changes on disk and nothing is in hand (#273)."""
+    finders = copy_sources(root)
+    script = finders / "penpa_bridge" / "bridge_server.py"
+    genre = finders / "ubahn" / "thermo_solve.py"
+    server, url = start(root / "log", script=script)
+    lines = printed(server)
+    try:
+        check("before any change, the cap is 50", cap_of(url) == 50)
+        check(
+            "an unchanged receiver does not restart",
+            not next_line(lines, "restarting", 2)[1],
+        )
+
+        edit(genre, "COUNT_CAP = 50", "COUNT_CAP = 7")
+        check("a changed genre module restarts it", restarted(lines, url))
+        check("the new code solves, on the same port", cap_of(url) == 7)
+        check("the same process serves it", server.poll() is None)
+
+        for source in (finders / "ubahn" / "network.py", script):
+            source.write_text(source.read_text() + "\n# merged\n")
+            check(f"a changed {source.name} restarts it", restarted(lines, url))
+
+        answers = []
+        asks = [
+            threading.Thread(
+                target=lambda: answers.append(
+                    solve(url, board(), cap=10**7, seconds=2)
+                )
+            )
+            for _ in range(2)  # one running, one queued behind it
+        ]
+        for ask in asks:
+            ask.start()
+        time.sleep(1)
+        edit(genre, "COUNT_CAP = 7", "COUNT_CAP = 9")
+        for ask in asks:
+            ask.join(timeout=60)
+        answered = time.monotonic()
+        check(
+            f"a running and a queued solve are both answered, uncut (got {answers})",
+            len(answers) == 2
+            and all(
+                a.get("cap") == 10**7
+                and a.get("count", 0) > 0
+                and a.get("stopped") is False
+                for a in answers
+            ),
+        )
+        when, _ = next_line(lines, "restarting")
+        check(
+            "it restarts only after both",
+            when is not None and when > answered - 0.5,
+        )
+        next_line(lines, "listening on")
+        check("then the newer code solves", cap_of(url) == 9)
+
+        edit(genre, "COUNT_CAP = 9", "COUNT_CAP = (")
+        check(
+            "a source that does not compile is left alone",
+            not next_line(lines, "restarting", 3)[1] and cap_of(url) == 9,
+        )
+        edit(genre, "COUNT_CAP = (", "COUNT_CAP = 11")
+        check("once it compiles it restarts", restarted(lines, url))
+        script.unlink()
+        check(
+            "with its own script gone it keeps serving",
+            not next_line(lines, "restarting", 3)[1] and cap_of(url) == 11,
+        )
+    finally:
+        server.kill()
+        server.wait()
+
+
+def restart_keeps_the_idle_clock(root):
+    """A restart is no request: `--idle-exit` still counts from the last one."""
+    limit = 6
+    finders = copy_sources(root)
+    script = finders / "penpa_bridge" / "bridge_server.py"
+    server, url = start(root / "log", "--idle-exit", str(limit), script=script)
+    lines = printed(server)
+    try:
+        fetch(f"{url}/ping")
+        asked = time.monotonic()
+        time.sleep(limit / 2)
+        script.write_text(script.read_text() + "\n# merged\n")
+        check("it restarts while idle", restarted(lines, url))
+        code = exit_code(server, limit * 3)
+        took = time.monotonic() - asked
+        check(
+            f"then exits {limit}s after the last request (got {code} after "
+            f"{took:.1f}s)",
+            code == 0 and took < limit * 1.4,
+        )
     finally:
         server.kill()
         server.wait()
@@ -533,6 +696,8 @@ def main():
             server.kill()
             server.wait()
         idle_exit(log)
+        restart_on_new_code(Path(tmp) / "restart")
+        restart_keeps_the_idle_clock(Path(tmp) / "idle")
     install_files()
     cuts()
     finish()
