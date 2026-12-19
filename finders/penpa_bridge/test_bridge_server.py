@@ -1,0 +1,227 @@
+"""The bridge's receiver over HTTP (#254): the suite starts
+`bridge_server.py` as a subprocess on a free port and posts made-up boards,
+never one of Chris's drafts.
+
+    uv run finders/penpa_bridge/test_bridge_server.py
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "hunt"))
+# isort: split
+from cli_checks import check, finish
+
+GENRE = "ubahn-slow-thermo"
+# The strips above and left of the grid, from the outside in.
+STRIPS = ("cross", "branch", "straight", "turn")
+# An 8x8 board in Penpa+'s cell indices: 2 margin cells each side, then the
+# four strips, so the first grid cell is at (6, 6) on a 16-wide table.
+SIZE, NX0, G = 8, 16, 6
+
+
+def number(line, at, strip):
+    """The index of a number cell: row or column (`line` "r" or "c") `at`."""
+    outer, along = 2 + STRIPS.index(strip), G + at
+    x, y = (outer, along) if line == "r" else (along, outer)
+    return x + y * NX0
+
+
+def cell(row, col):
+    return (G + col) + (G + row) * NX0
+
+
+def board(*, thermo=(), givens=None, marks=None, mark_lines=()):
+    """A board as the card sends it."""
+    return {
+        "nx": SIZE + 4,
+        "ny": SIZE + 4,
+        "nx0": NX0,
+        "thermo": [list(t) for t in thermo],
+        "number": {str(i): [str(v), 1, "1"] for i, v in (givens or {}).items()},
+        "marks": {str(i): v for i, v in (marks or {}).items()},
+        "mark_lines": [list(pair) for pair in mark_lines],
+    }
+
+
+# Every number of a 2x2 loop in the top-left corner: rows and columns 1 and 2
+# hold 2 turns each, every other number is 0.
+LOOP_GIVENS = {
+    number(line, at, strip): 2 if strip == "turn" and at < 2 else 0
+    for line in "rc"
+    for at in range(SIZE)
+    for strip in STRIPS
+}
+LOOP_EDGES = sorted(
+    [
+        [cell(0, 0), cell(0, 1)],
+        [cell(0, 0), cell(1, 0)],
+        [cell(0, 1), cell(1, 1)],
+        [cell(1, 0), cell(1, 1)],
+    ]
+)
+BORDER_CROSSES = {
+    str(number(line, at, "cross")): 0 for line in "rc" for at in (0, SIZE - 1)
+}
+
+
+def post(url, body):
+    """(HTTP status, decoded answer) of a POST to /solve."""
+    data = body if isinstance(body, bytes) else json.dumps(body).encode()
+    request = urllib.request.Request(
+        f"{url}/solve", data=data, headers={"Content-Type": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as error:
+        return error.code, json.load(error)
+
+
+def solve(url, sent, **limits):
+    status, answer = post(
+        url, {"genre": GENRE, "action": "find_all", "board": sent, **limits}
+    )
+    check(f"find_all answers 200 (got {status}: {answer.get('error')})", status == 200)
+    return answer
+
+
+def run(url, log):
+    with urllib.request.urlopen(f"{url}/ping", timeout=60) as response:
+        check("ping answers", json.load(response) == {"ok": True})
+
+    got = solve(url, board(givens=LOOP_GIVENS))
+    check(
+        f"2x2 loop: 1 network, exact (got {got.get('count')} {got.get('count_status')})",
+        (got.get("count"), got.get("count_status")) == (1, "exact"),
+    )
+    check(
+        f"2x2 loop: 4 forced edges (got {got.get('forced_edges')})",
+        sorted(got.get("forced_edges", [])) == LOOP_EDGES,
+    )
+    check(
+        "2x2 loop: forced numbers and ranges are complete",
+        got.get("forced_complete") is True and got.get("possible_complete") is True,
+    )
+    entry = json.loads((log / "latest.json").read_text())
+    check(
+        "the board and its answer are logged",
+        (entry["genre"], entry["action"], entry["result"]) == (GENRE, "find_all", got)
+        and entry["board"] == board(givens=LOOP_GIVENS),
+    )
+    check("the log keeps a line per board", (log / "boards.jsonl").is_file())
+
+    # A thermometer whose bulb is 2 and next number 0, with an unrelated given.
+    bulb, tip = number("r", 0, "turn"), number("r", 1, "turn")
+    got = solve(
+        url,
+        board(
+            thermo=[[bulb, tip]],
+            givens={bulb: 2, tip: 0, number("r", 4, "straight"): 0},
+        ),
+    )
+    check(f"clash: infeasible (got {got.get('status')})", got["status"] == "infeasible")
+    check(
+        f"clash names the thermometer and the two givens (got {got.get('clash')})",
+        sorted(got.get("clash", []))
+        == [
+            "given r1 turn = 2",
+            "given r2 turn = 0",
+            "thermometer 1 (r1 turn to r2 turn)",
+        ],
+    )
+
+    got = solve(url, board())
+    check(
+        f"empty 8x8: 50+ (got {got.get('count')} {got.get('count_status')})",
+        (got.get("count"), got.get("count_status"), got.get("cap"))
+        == (50, "capped", 50),
+    )
+    check(
+        f"empty 8x8: the 4 border crosses forced (got {got.get('forced_numbers')})",
+        got.get("forced_numbers") == BORDER_CROSSES and got.get("forced_edges") == [],
+    )
+    turns = str(number("r", 0, "turn"))
+    check(
+        "empty 8x8: the top row's turns have several values",
+        len(got["possible"][turns]) > 1,
+    )
+
+    edge = [cell(3, 3), cell(3, 4)]
+    got = solve(url, board(marks={number("r", 0, "turn"): [4]}, mark_lines=[edge]))
+    check(
+        f"a marked number narrows its cell (got {got['possible'].get(turns)})",
+        got["possible"].get(turns) == [4] and got["forced_numbers"].get(turns) == 4,
+    )
+    check("a marked line is held", edge in got.get("forced_edges", []))
+
+    got = solve(url, board(marks={number("r", 0, "cross"): [1]}))
+    check(
+        f"a clashing number mark is named (got {got.get('clash')})",
+        got["status"] == "infeasible" and got.get("clash") == ["marks r1 cross = 1"],
+    )
+    got = solve(url, board(givens=LOOP_GIVENS, mark_lines=[edge]))
+    check(
+        f"a clashing line mark is named (got {got.get('clash')})",
+        "line mark r4c4-r4c5" in got.get("clash", []),
+    )
+
+    got = solve(url, board(), cap=3)
+    check(
+        f"cap 3 is honoured (got {got.get('count')} {got.get('count_status')})",
+        (got.get("count"), got.get("count_status"), got.get("cap")) == (3, "capped", 3),
+    )
+    got = solve(url, board(), seconds=1e-6)
+    check(
+        f"a microsecond per run is honoured (got {got.get('count_status')})",
+        got.get("count_status") == "timeout",
+    )
+
+    ask = {"genre": GENRE, "action": "find_all", "board": board()}
+    for name, body, reason in (
+        ("an unknown genre", {**ask, "genre": "sudoku"}, "unknown genre 'sudoku'"),
+        ("an unknown action", {**ask, "action": "guess"}, "unknown action 'guess'"),
+        ("a missing board", {**ask, "board": None}, "board"),
+        ("a cap of 0", {**ask, "cap": 0}, "cap"),
+        ("seconds as text", {**ask, "seconds": "20"}, "seconds"),
+        ("a body that is no JSON", b"{", "JSON"),
+        ("a body that is no object", [1], "JSON object"),
+    ):
+        status, answer = post(url, body)
+        check(
+            f"{name} is refused (got {status}: {answer.get('error')!r})",
+            status == 400 and reason in answer.get("error", ""),
+        )
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "log"
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                str(HERE / "bridge_server.py"),
+                *("--port", "0", "--log", str(log)),
+            ],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            line = server.stdout.readline()
+            check(f"the receiver says where it listens ({line!r})", "http://" in line)
+            if "http://" in line:
+                run(line.split("listening on ")[1].split(",")[0], log)
+        finally:
+            server.kill()
+            server.wait()
+    finish()
+
+
+if __name__ == "__main__":
+    main()

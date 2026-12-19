@@ -113,6 +113,13 @@ digit.
   goes on. Not the region-building **cut** in the glossary of
   `caneff/sudokumaker-custom-constraints`.
 
+### Solver bridge terms (`finders/penpa_bridge/`)
+
+- **light-blue mark** — a deduction the bridge wrote on the Penpa+ page (a
+  number cell's values, or a line), held as truth by the next send until it
+  is cleared. Not a **mark** as the halver and Doppelganger sections use it:
+  that one is checked and never posted as a constraint.
+
 ### Banabner terms (`archive/finders/banabner/`)
 
 Dutch Chocolate Banabner is a sudoku with a chocolate and banana shading

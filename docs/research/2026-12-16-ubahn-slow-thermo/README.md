@@ -1,5 +1,11 @@
 # U-Bahn with slow thermometers on the outside numbers (2026-12-16)
 
+**The solver and the receiver moved** (#254): `finders/ubahn/thermo_solve.py`
+and `thermo.lp` are the genre, `finders/penpa_bridge/bridge_server.py` the
+receiver (`POST /solve`). The copies here still serve the userscript described
+below until the installed loader moves over (#260); change the `finders/`
+ones, not these.
+
 **Idea (Chris, 2026-12-16).** Slow thermometers drawn through the outside
 numbers, the numbers never decreasing from the bulb. A network is never
 empty, so it always has turns, and nothing else is guaranteed: the network's
