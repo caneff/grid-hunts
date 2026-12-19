@@ -183,7 +183,7 @@ class Sources:
         self.note()
         now = {path: read_source(path) for path in self.loaded}
         before, self.seen = self.seen, now
-        if now == self.loaded or now != before or now[Path(__file__)] is None:
+        if now == self.loaded or now != before or not Path(__file__).exists():
             return False
         try:
             for path, text in now.items():
