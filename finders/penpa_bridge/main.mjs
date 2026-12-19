@@ -12,12 +12,25 @@ const base = new URL('..', import.meta.url)
 // Penpa+ makes `pu` while the page loads, and again for a new grid.
 const getPu = () => window.pu
 
+// The desk's `addCard` (penpa-edit docs/ui/desk.js), or undefined on a page
+// without it. desk.js may come after this module, so wait for the page's load,
+// which its scripts hold back.
+async function deskAddCard () {
+  if (document.readyState !== 'complete') {
+    await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }))
+  }
+  // A desk that failed to build leaves the card floating.
+  const desk = await window.deskReady?.catch(() => undefined)
+  return desk?.addCard
+}
+
 try {
   const { genres: names } = await (await fetch(new URL('genres', base))).json()
   const genres = Object.fromEntries(await Promise.all(names.map(async (name) =>
     [name, await import(new URL(`genres/${name}.mjs`, base).href)])))
   const store = openStore(window.localStorage)
   const card = mountCard(document, {
+    addCard: await deskAddCard(),
     store,
     genres,
     picker: genrePicker(store, genres),

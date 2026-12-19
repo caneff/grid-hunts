@@ -1,7 +1,9 @@
-// The card itself, a desk card in the fork's own card style (#256): a header
-// that folds, drags and docks it, and Solve, Log and Settings tabs. It floats
-// over the page. The colours are the fork's desk variables, which turn dark
-// with its theme; the fallbacks are the light theme's.
+// The card itself: Solve, Log and Settings tabs. Where the fork's desk offers
+// `addCard` it is one of the desk's side cards (#261), and the desk's title
+// bar, drag, fold and close are its own. Elsewhere it floats over the page in
+// the fork's card style, with a header that folds, drags and docks it (#256).
+// The colours are the fork's desk variables, which turn dark with its theme;
+// the fallbacks are the light theme's.
 
 import { ACTIONS } from './card.mjs'
 
@@ -13,8 +15,9 @@ const START_LINK = 'penpa-bridge://start'
 const TABS = { solve: 'Solve', log: 'Log', settings: 'Settings' }
 
 const CSS = `
-#penpa-bridge-card { position: fixed; z-index: 900; width: 320px; box-sizing: border-box; text-align: left;
-  background: var(--ui-card-fill, #fbfaf7); color: var(--ui-ink, #23262c);
+#penpa-bridge-card { box-sizing: border-box; text-align: left; color: var(--ui-ink, #23262c); }
+#penpa-bridge-card.pb-float { position: fixed; z-index: 900; width: 320px;
+  background: var(--ui-card-fill, #fbfaf7);
   border: 1px solid var(--ui-card-edge, #cfc9bb); border-radius: var(--ui-radius-l, 10px);
   box-shadow: 0 2px 10px rgba(0,0,0,.3); font: 13px/1.35 var(--ui-font, system-ui, sans-serif); }
 #penpa-bridge-card [hidden] { display: none !important; }
@@ -28,13 +31,16 @@ const CSS = `
 #penpa-bridge-card .pb-head button { border-color: transparent; background: transparent; padding: 0 6px; }
 #penpa-bridge-card .pb-title { flex: 1; font-size: 11px; font-weight: 700; letter-spacing: .06em;
   text-transform: uppercase; opacity: .75; }
-#penpa-bridge-card .pb-spin { width: 10px; height: 10px; border: 2px solid var(--ui-accent-ring, #3b6fb6);
+.pb-spin { display: inline-block; box-sizing: border-box; width: 10px; height: 10px; margin-left: 6px;
+  border: 2px solid var(--ui-accent-ring, #3b6fb6);
   border-top-color: transparent; border-radius: 50%; animation: pb-spin .8s linear infinite; }
+.pb-spin[hidden] { display: none; }
 @keyframes pb-spin { to { transform: rotate(360deg) } }
 #penpa-bridge-card [role=tablist] { display: flex; border-bottom: 1px solid var(--ui-card-edge, #cfc9bb); }
 #penpa-bridge-card [role=tab] { flex: 1; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
 #penpa-bridge-card [role=tab][aria-selected=true] { border-bottom-color: var(--ui-accent-ring, #3b6fb6); font-weight: 700; }
-#penpa-bridge-card [role=tabpanel] { padding: 10px; max-height: 60vh; overflow: auto; }
+#penpa-bridge-card [role=tabpanel] { padding-top: 10px; }
+#penpa-bridge-card.pb-float [role=tabpanel] { padding: 10px; max-height: 60vh; overflow: auto; }
 #penpa-bridge-card select { width: 100%; }
 #penpa-bridge-card [role=status] { margin: 8px 0; white-space: pre-wrap; }
 #penpa-bridge-card .pb-headline { font-size: 22px; font-weight: 700; }
@@ -56,9 +62,10 @@ const CSS = `
 // Build the card. `genres` maps a name to its page module, `picker` is
 // genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
 // resolves to a run, `stop()` cuts that run short, `clear()` removes the marks
-// and `reachable()` resolves once the receiver answers (card.mjs). Returns `refresh`, to call when the title or the puzzle may
-// have changed.
-export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear, reachable }) {
+// and `reachable()` resolves once the receiver answers (card.mjs). `addCard` is
+// the desk's (penpa-edit docs/ui/desk.js), absent where the card must float.
+// Returns `refresh`, to call when the title or the puzzle may have changed.
+export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear, reachable, addCard }) {
   const window = document.defaultView
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props)
@@ -69,6 +76,8 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const runs = [] // newest first, for this page session
   let running = false
   let down = false // the receiver does not answer
+  // The desk card's body, its place, fold and closing the desk's to keep.
+  const slot = addCard?.({ id: 'penpa-bridge', title: 'Solver' })
 
   const fold = button('', { ariaLabel: 'fold' })
   const name = el('span', { className: 'pb-title' })
@@ -134,9 +143,11 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     return [key, tab]
   })
   const body = el('div', {}, tabs, ...Object.values(panels))
-  const card = el('div', { id: 'penpa-bridge-card' }, el('style', { textContent: CSS }), header, body)
+  const card = el('div', { id: 'penpa-bridge-card', className: slot ? '' : 'pb-float' },
+    el('style', { textContent: CSS }), ...(slot ? [body] : [header, body]))
 
   function place () {
+    if (slot) return
     const at = store.get('place')
     const within = (value, max) => Math.max(0, Math.min(value, max))
     const top = within(at?.top ?? 160, window.innerHeight - 30)
@@ -148,7 +159,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   }
 
   function render () {
-    const folded = store.get('folded')
+    const folded = !slot && store.get('folded')
     fold.textContent = folded ? '▶' : '▼'
     fold.ariaExpanded = String(!folded)
     body.hidden = folded
@@ -256,7 +267,13 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   })
   window.addEventListener('resize', place)
 
-  document.body.append(card)
+  if (slot) {
+    slot.append(card)
+    // In the desk's title bar, so it shows while the card is folded.
+    slot.parentElement.querySelector('h2').append(spin)
+  } else {
+    document.body.append(card)
+  }
   render()
   return { refresh }
 }

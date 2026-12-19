@@ -1,5 +1,6 @@
-// The card in real Penpa+ (#255, #256), run by test_card.py, which serves the fork's
-// pinned docs/ (PAGE_URL) and starts the receiver (BRIDGE_URL). The loader is
+// The card in real Penpa+ (#255, #256, #261), run by test_card.py, which serves the
+// fork's docs/ at the pinned commit (PAGE_URL), at the one before the desk's
+// addCard (FLOATING_URL), and starts the receiver (BRIDGE_URL). The loader is
 // run in the page as Tampermonkey would run it, and everything is then done
 // through the page: the card's controls and Penpa+'s own undo key.
 
@@ -10,7 +11,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { chromium } from 'playwright'
 
-const { PAGE_URL, BRIDGE_URL, INSTALL, DOWN_PORT, PYTHON, SERVER_LOG } = process.env
+const { PAGE_URL, FLOATING_URL, BRIDGE_URL, INSTALL, DOWN_PORT, PYTHON, SERVER_LOG } = process.env
 const here = (name) => fs.readFileSync(new URL(name, import.meta.url), 'utf8')
 
 // The empty 8x8 setting board, on the served copy of the fork.
@@ -38,7 +39,7 @@ const marks = (page) => page.evaluate(() => ({
 
 // A new page on the setting board, with the card loaded, or the loader given
 // to `open`.
-async function withPage (run, open = load) {
+async function withPage (run, open = load, url = PAGE_URL) {
   let browser
   try {
     browser = await chromium.launch()
@@ -51,7 +52,7 @@ async function withPage (run, open = load) {
     page.on('pageerror', (error) => problems.push(error.message))
     // Nothing off this box: the gate downloads nothing.
     await page.route((url) => !['127.0.0.1', 'localhost'].includes(url.hostname), (route) => route.abort())
-    await page.goto(`${PAGE_URL}index.html${hash}`)
+    await page.goto(`${url}index.html${hash}`)
     await open(page)
     await run(page)
     assert.deepEqual(problems, [])
@@ -69,7 +70,8 @@ async function ready (page) {
 async function load (page) {
   await ready(page)
   await page.addScriptTag({ content: loader })
-  await page.locator('#penpa-bridge-card').waitFor()
+  // Not 'visible': a folded or closed desk card hides it.
+  await page.locator('#penpa-bridge-card').waitFor({ state: 'attached' })
 }
 
 // The puzzle's title, where Penpa+ keeps it.
@@ -168,7 +170,7 @@ test('tabs switch, settings reach the receiver, the log lists runs newest first'
   assert.match(runs[1], /Find all \+ candidates\n.* · [\d.]+s · marks: none\n7\+ networks/)
 }))
 
-test('the card drags, docks and folds, and keeps all that over a reload', () => withPage(async (page) => {
+test('with no addCard the card floats, drags, docks and folds, and keeps all that over a reload', () => withPage(async (page) => {
   const { card, tab } = cardOf(page)
   const header = card.locator('.pb-head')
   const [outer, head] = [await card.boundingBox(), await header.boundingBox()]
@@ -201,6 +203,65 @@ test('the card drags, docks and folds, and keeps all that over a reload', () => 
   assert.equal(await tab('Log').getAttribute('aria-selected'), 'true')
   await card.getByRole('button', { name: 'dock right' }).click()
   assert.equal((await card.boundingBox()).x, dragged.x, 'undocked, back where it was')
+}, load, FLOATING_URL))
+
+// The side column the card's desk card is in.
+const columnOf = (card) => card.evaluate((node) => node.closest('.ui-column')?.classList.contains('ui-column-left') ? 'left'
+  : node.closest('.ui-column-right') ? 'right' : 'none')
+
+test('with addCard the card is a desk card that moves, folds and closes like one, over a reload', () => withPage(async (page) => {
+  const { card, tab } = cardOf(page)
+  const desk = page.locator('section', { has: card })
+  const head = desk.locator('.ui-head')
+  assert.equal(await columnOf(card), 'right')
+  assert.equal(await desk.getAttribute('aria-label'), 'Solver')
+  assert.equal(await card.getByRole('button', { name: /dock right|fold/ }).count(), 0, "no header of the card's own")
+
+  const from = await head.locator('h2').boundingBox()
+  const to = await page.locator('.ui-column-left').boundingBox()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 20, { steps: 8 })
+  await page.mouse.up()
+  assert.equal(await columnOf(card), 'left')
+  await desk.getByRole('button', { name: 'Fold Solver card' }).click()
+  assert.equal(await tab('Solve').isVisible(), false)
+
+  await page.reload()
+  await load(page)
+  assert.equal(await columnOf(card), 'left')
+  assert.equal(await tab('Solve').isVisible(), false, 'still folded')
+  await desk.getByRole('button', { name: 'Unfold Solver card' }).click()
+  assert.ok(await tab('Solve').isVisible())
+
+  await desk.getByRole('button', { name: 'Close Solver card' }).click()
+  assert.equal(await desk.isVisible(), false)
+  await page.getByRole('button', { name: 'Cards' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Solver' }).click()
+  assert.ok(await desk.isVisible())
+
+  // Folded while floating, on a page from before addCard: the desk card has no
+  // fold button of its own to open it with.
+  await page.evaluate(() => window.localStorage.setItem('penpa-bridge', JSON.stringify({ folded: true })))
+  await page.reload()
+  await load(page)
+  assert.ok(await tab('Solve').isVisible())
+}))
+
+// Tampermonkey runs the loader when the document is parsed, which may be
+// before the page's own scripts, desk.js among them, have come.
+test('the card waits for a desk that comes after the loader', () => withPage(async (page) => {
+  await ready(page)
+  await page.locator('section #penpa-bridge-card').waitFor({ timeout: 10000 })
+}, async (page) => {
+  await page.route('**/ui/desk.js*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fallback()
+  })
+  await page.addInitScript((content) => document.addEventListener('DOMContentLoaded', () => {
+    document.head.append(Object.assign(document.createElement('script'), { textContent: content }))
+  }), loader)
+  await page.reload()
 }))
 
 test('a press on a thermometer\'s tip reopens it, unless the setting is off', () => withPage(async (page) => {
@@ -300,7 +361,7 @@ test('stop replaces the buttons while a run goes, and writes what was found', ()
   }
   await page.waitForTimeout(1200)
   assert.match(await status.innerText(), /^Find all \+ candidates\s+[1-9]s$/, 'the action and its seconds')
-  assert.ok(await card.getByTitle('solving').isVisible())
+  assert.ok(await page.locator('section', { has: card }).locator('.ui-head').getByTitle('solving').isVisible(), 'in the desk card\'s head')
   await stop.click()
   await card.locator('article').first().waitFor({ state: 'attached', timeout: 20000 })
   assert.match(await status.innerText(), /^\d+\+ networks\nstopped by Stop\n/)
