@@ -1,5 +1,5 @@
 % U-Bahn with slow thermometers on the outside numbers (2026-12-16). The
-% network rules are `finders/ubahn/hybrid_clingo.lp`'s, by way of
+% network rules are `hybrid_clingo.lp`'s, by way of
 % `docs/research/2026-12-13-ubahn-zero-all-given/zero_all.lp` (its choice,
 % network, kinds and connectivity sections), word for word; the outside numbers
 % are order-encoded here (#252). `thermo_solve.py`

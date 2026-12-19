@@ -1,5 +1,16 @@
 # U-Bahn with slow thermometers on the outside numbers (2026-12-16)
 
+**The code moved** (#254 to #260). The bridge is `finders/penpa_bridge/`
+(receiver, card, loader; its `AGENTS.md`), the genre is `finders/ubahn/`
+(`thermo_solve.py`, `thermo.lp`, `thermo_page.mjs`). This folder keeps the
+notes, the board links and their minting scripts (`blank_board.py`,
+`mint_edit_link.mjs`). Its own `bridge_server.py`, `thermo_solve.py`,
+`thermo.lp`, `ubahn-bridge.js` and `browser_check.mjs` are gone (in git
+history); the sections below name them as they were when written.
+`ubahn-bridge.user.js` is now a copy of the new loader at version 5, kept
+here only so an installed old loader's update check finds it and moves to
+`finders/penpa_bridge/penpa-bridge.user.js`.
+
 **Idea (Chris, 2026-12-16).** Slow thermometers drawn through the outside
 numbers, the numbers never decreasing from the bulb. A network is never
 empty, so it always has turns, and nothing else is guaranteed: the network's
@@ -64,8 +75,7 @@ from the outside in). Built directly, no spec (Chris's go).
 
 `board-link-8x8.txt` is the same board at 8x8 (Chris, 2026-12-16).
 
-Run: `uv run bridge_server.py` in this folder, open a board link, Alt+Q or
-Alt+R.
+To run the bridge today: `finders/penpa_bridge/AGENTS.md`.
 
 ## Checks (2026-12-16)
 

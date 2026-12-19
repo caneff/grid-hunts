@@ -55,6 +55,8 @@ Each guide loads when you touch its folder (its `CLAUDE.md` imports it).
 
 - Before you change or reuse `finders/query/`: read `finders/query/AGENTS.md`.
 - Before you change or reuse `finders/ubahn/`: read `finders/ubahn/AGENTS.md`.
+- Before you change or reuse `finders/penpa_bridge/` (the solver card on the
+  Penpa+ setting page): read `finders/penpa_bridge/AGENTS.md`.
 - Before you change or reuse `finders/halver/`: read `finders/halver/AGENTS.md`.
 - Before you change or reuse `finders/halver_between/`: read `finders/halver_between/AGENTS.md`.
 - Before you change or reuse `finders/halver_lockout/`: read `finders/halver_lockout/AGENTS.md`.

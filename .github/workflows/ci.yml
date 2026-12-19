@@ -42,6 +42,28 @@ jobs:
       - name: uv sync
         run: uv sync
 
+      # The card suites' tools (finders/penpa_bridge/package.json): Playwright,
+      # its browser and the pinned fork. No suite downloads anything, so this
+      # fetches only when the lock changes.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Cache the card tests' node packages and browser
+        id: card-tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            finders/penpa_bridge/node_modules
+            ~/.cache/ms-playwright
+          key: card-tools-${{ runner.os }}-${{ hashFiles('finders/penpa_bridge/package-lock.json') }}
+
+      - name: Install the card tests' node packages and browser
+        if: steps.card-tools.outputs.cache-hit != 'true'
+        run: |
+          npm ci --prefix finders/penpa_bridge
+          finders/penpa_bridge/node_modules/.bin/playwright install chromium
+
       - name: Install Pants
         uses: pantsbuild/actions/init-pants@v11
         with:
