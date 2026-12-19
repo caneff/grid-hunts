@@ -178,12 +178,64 @@ def page_side(url):
             )
 
 
-def solve(url, sent, **limits):
+def solve(url, sent, action="find_all", **limits):
     status, answer = post(
-        url, {"genre": GENRE, "action": "find_all", "board": sent, **limits}
+        url, {"genre": GENRE, "action": action, "board": sent, **limits}
     )
-    check(f"find_all answers 200 (got {status}: {answer.get('error')})", status == 200)
+    check(f"{action} answers 200 (got {status}: {answer.get('error')})", status == 200)
     return answer
+
+
+def is_one_network(edges):
+    """Whether the edges join into one piece where no cell has one arm."""
+    arms = {}
+    for a, b in edges:
+        arms.setdefault(a, []).append(b)
+        arms.setdefault(b, []).append(a)
+    if not arms or any(len(ends) < 2 for ends in arms.values()):
+        return False
+    reached, todo = set(), [next(iter(arms))]
+    while todo:
+        at = todo.pop()
+        if at not in reached:
+            reached.add(at)
+            todo += arms[at]
+    return reached == set(arms)
+
+
+def check_and_show_one(url):
+    """The `check` and `show_one` actions (#257)."""
+    got = solve(url, board(givens=LOOP_GIVENS), "check", cap=1)
+    check(
+        f"check: the 2x2 loop is unique, whatever the cap (got {got})",
+        (got.get("count"), got.get("count_status")) == (1, "exact")
+        and "forced_numbers" not in got,
+    )
+    got = solve(url, board(), "check")
+    check(
+        f"check: the empty 8x8 is not unique (got {got.get('count')})",
+        (got.get("status"), got.get("count"), got.get("cap")) == ("found", 2, 2),
+    )
+    clashing = board(marks={number("r", 0, "cross"): [1]})
+    for action in ("check", "show_one"):
+        got = solve(url, clashing, action)
+        check(
+            f"{action}: a clash has no network and is named (got {got})",
+            got.get("status") == "infeasible"
+            and got.get("clash") == ["marks r1 cross = 1"]
+            and "edges" not in got,
+        )
+    got = solve(url, board(givens=LOOP_GIVENS), "show_one")
+    check(
+        f"show_one: the 2x2 loop's edges (got {got.get('edges')})",
+        sorted(got.get("edges", [])) == LOOP_EDGES,
+    )
+    edge = [cell(3, 3), cell(3, 4)]
+    got = solve(url, board(mark_lines=[edge]), "show_one")
+    check(
+        f"show_one: one network, holding the marked line (got {got.get('edges')})",
+        is_one_network(got.get("edges", [])) and edge in got["edges"],
+    )
 
 
 def run(url, log):
@@ -262,6 +314,8 @@ def run(url, log):
         f"a clashing number mark is named (got {got.get('clash')})",
         got["status"] == "infeasible" and got.get("clash") == ["marks r1 cross = 1"],
     )
+    check_and_show_one(url)
+
     got = solve(url, board(givens=LOOP_GIVENS, mark_lines=[edge]))
     check(
         f"a clashing line mark is named (got {got.get('clash')})",

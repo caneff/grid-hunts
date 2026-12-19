@@ -3,6 +3,8 @@
 // over the page. The colours are the fork's desk variables, which turn dark
 // with its theme; the fallbacks are the light theme's.
 
+import { ACTIONS } from './card.mjs'
+
 const TABS = { solve: 'Solve', log: 'Log', settings: 'Settings' }
 
 const CSS = `
@@ -33,6 +35,7 @@ const CSS = `
 #penpa-bridge-card .pb-headline { font-size: 22px; font-weight: 700; }
 #penpa-bridge-card .pb-find { width: 100%; padding: 8px; border-color: var(--ui-accent, #3b6fb6);
   background: var(--ui-accent, #3b6fb6); color: #fff; }
+#penpa-bridge-card .pb-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
 #penpa-bridge-card article { border-left: 3px solid var(--ui-card-edge, #cfc9bb); padding: 2px 8px; margin: 0 0 8px; }
 #penpa-bridge-card article div { white-space: pre-wrap; font-size: 12px; }
 #penpa-bridge-card label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
@@ -41,10 +44,10 @@ const CSS = `
 `
 
 // Build the card. `genres` maps a name to its page module, `picker` is
-// genre_pick.mjs's, `title()` is the puzzle's title and `send(name)` resolves
-// to a run (card.mjs). Returns `refresh`, to call when the title or the
+// genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
+// resolves to a run and `clear()` removes the marks (card.mjs). Returns `refresh`, to call when the title or the
 // puzzle may have changed.
-export function mountCard (document, { store, genres, picker, getPu, title, send }) {
+export function mountCard (document, { store, genres, picker, getPu, title, send, clear }) {
   const window = document.defaultView
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props)
@@ -69,7 +72,11 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const detail = el('div')
   const status = el('div', {}, headline, detail)
   status.setAttribute('role', 'status')
-  const find = button('Find all + candidates', { className: 'pb-find' })
+  const find = button(ACTIONS.find_all, { className: 'pb-find' })
+  const check = button(ACTIONS.check, { title: 'counts to 2, writes nothing' })
+  const showOne = button(ACTIONS.show_one, { title: 'grey preview, never held as truth' })
+  const wipe = button('Clear marks', { title: 'removes every light-blue mark' })
+  const actions = [find, check, showOne, wipe]
   const log = el('div')
 
   const number = (key, valid) => {
@@ -81,16 +88,20 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     })
     return input
   }
-  const tipDrag = el('input', { type: 'checkbox', checked: store.get('tipDrag') })
-  tipDrag.addEventListener('change', () => store.set('tipDrag', tipDrag.checked))
+  const toggle = (key) => {
+    const input = el('input', { type: 'checkbox', checked: store.get(key) })
+    input.addEventListener('change', () => store.set(key, input.checked))
+    return input
+  }
 
   const panels = {
-    solve: el('div', {}, select, status, find),
+    solve: el('div', {}, select, status, find, el('div', { className: 'pb-row' }, check, showOne, wipe)),
     log: el('div', {}, log),
     settings: el('div', {},
       el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
       el('label', {}, 'Seconds per run', number('seconds', (v) => v > 0)),
-      el('label', {}, 'Thermometer tip-drag', tipDrag))
+      el('label', {}, 'Clear marks first', toggle('clearFirst')),
+      el('label', {}, 'Thermometer tip-drag', toggle('tipDrag')))
   }
   const tabs = el('div')
   tabs.setAttribute('role', 'tablist')
@@ -134,7 +145,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     const picked = picker.pick(title(), getPu())
     if (select.value !== picked) select.value = picked
     name.textContent = genres[picked]?.title ?? 'Solver'
-    find.disabled = running || !picked || !getPu()
+    for (const action of actions) action.disabled = running || !picked || !getPu()
   }
 
   function showRuns () {
@@ -144,25 +155,30 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       el('div', { textContent: [run.headline, ...run.lines].join('\n') }))))
   }
 
-  find.addEventListener('click', async () => {
-    running = true
-    headline.textContent = 'solving...'
-    detail.textContent = ''
-    render()
-    const at = new Date().toLocaleTimeString()
-    let run
-    try {
-      run = await send(select.value)
-    } catch (error) {
-      run = { action: find.textContent, headline: 'Error', lines: [`error: ${error.message}`], marks: 'unknown', seconds: 0 }
-    }
+  const say = (run) => {
     headline.textContent = run.headline
     detail.textContent = run.lines.join('\n')
-    runs.unshift({ ...run, at })
-    showRuns()
-    running = false
-    render()
-  })
+  }
+  for (const [pressed, action] of [[find, 'find_all'], [check, 'check'], [showOne, 'show_one']]) {
+    pressed.addEventListener('click', async () => {
+      running = true
+      say({ headline: 'solving...', lines: [] })
+      render()
+      const at = new Date().toLocaleTimeString()
+      let run
+      try {
+        run = await send(select.value, action)
+      } catch (error) {
+        run = { action: ACTIONS[action], headline: 'Error', lines: [`error: ${error.message}`], marks: 'unknown', seconds: 0 }
+      }
+      say(run)
+      runs.unshift({ ...run, at })
+      showRuns()
+      running = false
+      render()
+    })
+  }
+  wipe.addEventListener('click', () => say(clear()))
   select.addEventListener('change', () => { picker.choose(select.value, title(), getPu()); refresh() })
   fold.addEventListener('click', () => { store.set('folded', !store.get('folded')); render() })
   dock.addEventListener('click', () => { store.set('docked', !store.get('docked')); render() })

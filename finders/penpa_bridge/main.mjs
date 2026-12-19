@@ -1,7 +1,7 @@
 // The page's entry, which penpa-bridge.user.js adds from the receiver: fresh
 // on every page load, so a change here needs a reload, not a userscript
 // update. It loads every genre's page module and mounts the card.
-import { findAll } from './card.mjs'
+import { clear, send } from './card.mjs'
 import { genrePicker } from './genre_pick.mjs'
 import { openStore } from './settings.mjs'
 import { patchTipDrag } from './tipdrag.mjs'
@@ -23,13 +23,16 @@ try {
     picker: genrePicker(store, genres),
     getPu,
     title: () => document.getElementById('saveinfotitle')?.value ?? '',
-    send: (name) => findAll({
+    clear: () => clear(getPu()),
+    send: (name, action) => send({
+      action,
       getPu,
       genre: genres[name],
       name,
       base: base.href,
       fetch: window.fetch.bind(window),
-      limits: { cap: store.get('cap'), seconds: store.get('seconds') }
+      limits: { cap: store.get('cap'), seconds: store.get('seconds') },
+      clearFirst: store.get('clearFirst')
     })
   })
   // The title, and `pu` itself, change with no event to hear.

@@ -5,6 +5,7 @@ const KEY = 'penpa-bridge'
 const DEFAULTS = {
   cap: 50, // networks up to
   seconds: 20, // per solver run
+  clearFirst: false,
   tipDrag: true,
   tab: 'solve',
   folded: false,

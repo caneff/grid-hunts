@@ -26,6 +26,9 @@ export function read (pu, isMark) {
 // A number counts cells of one kind in a row or column.
 export const maxValue = (pu) => Math.max(pu.nx, pu.ny) - STRIPS
 
+// The edges of a show-one answer, which the card draws in grey.
+export const preview = (result) => result.edges ?? []
+
 // {numbers: {index: values}, lines: [[index, index]]} of a find-all answer.
 // A run cut short can hold several candidates for a cell it also calls
 // forced: the candidates are what some network really showed, so they win.

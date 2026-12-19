@@ -18,7 +18,9 @@ The bridge's own marks come back as truth, as SudokuMaker holds pencil marks
 (the notes): `marks` (index -> the values a number cell may still take) and
 `mark_lines` (pairs of grid cell indices whose edge is on).
 
-Three clingo runs, each under a time limit:
+`find_all` (`solve`) makes three clingo runs, each under a time limit;
+`check` is its count run alone, up to 2, and `show_one` the same run stopped
+at the first network:
 - count: networks up to a cap, and why the count stopped (the cap, the time
   limit, or every network found); each answer set is one network, since the
   edge choice is the program's only choice;
@@ -203,11 +205,12 @@ def _possible(facts, switches, time_limit):
     return True, seen
 
 
-def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
-    start = time.monotonic()
+def _read(board_json):
+    """The board as clingo takes it: (the `Board`, its program facts, the
+    assumptions' atoms, what each assumption is called, the answer's fields
+    about the board)."""
     board = Board(board_json["nx"], board_json["ny"], board_json["nx0"])
     cells = board.number_cells()
-    by_atom = {_atom(board, i): i for i in cells}
     warnings = []
 
     givens = {}
@@ -262,18 +265,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
     switches = [clingo.parse_term(s) for s in labels]
     facts = _facts(board, thermos, givens, marks, mark_lines)
 
-    def run(mode, models, on_core=None):
-        return _run(
-            facts,
-            switches,
-            mode=mode,
-            models=models,
-            time_limit=time_limit,
-            on_core=on_core,
-        )
-
-    result = {
-        "engine": "clingo",
+    about = {
         "rows": board.rows,
         "cols": board.cols,
         "thermos": len(thermos),
@@ -281,10 +273,25 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
         "marks": len(marks),
         "mark_lines": len(mark_lines),
         "warnings": warnings,
-        "cap": cap,
     }
+    return board, facts, switches, labels, about
 
-    status, seen, exhausted = run("auto", cap)
+
+def _count(facts, switches, labels, cap, time_limit):
+    """Count networks up to `cap`: the answer's verdict fields, with the clash
+    of a board that has none, and the networks seen."""
+
+    def run(models, on_core=None):
+        return _run(
+            facts,
+            switches,
+            mode="auto",
+            models=models,
+            time_limit=time_limit,
+            on_core=on_core,
+        )
+
+    status, seen, exhausted = run(cap)
     networks = len(seen)
     if status == "timeout":
         count_status = "timeout"
@@ -292,7 +299,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
         count_status = "exact"
     else:
         count_status = "capped"
-    result.update(count=networks, count_status=count_status)
+    result = {"cap": cap, "count": networks, "count_status": count_status}
 
     if networks == 0:
         result["status"] = "timeout" if status == "timeout" else "infeasible"
@@ -307,14 +314,55 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
                     if atom.literal in wanted
                 )
 
-            run("auto", 1, on_core=keep)
+            run(1, on_core=keep)
             result["clash"] = core
+    else:
+        result["status"] = "found"
+    return result, seen
+
+
+def _edges(board, symbols):
+    """The `on/4` atoms of one network as pairs of grid cell indices."""
+    edges = []
+    for sym in symbols:
+        if sym.name == "on":
+            r, c, r2, c2 = (a.number for a in sym.arguments)
+            edges.append(sorted((board.index((r, c)), board.index((r2, c2)))))
+    return edges
+
+
+def check(board_json, *, cap=None, time_limit=TIME_LIMIT):
+    """Unique or not: count up to 2, whatever the cap the card sends."""
+    start = time.monotonic()
+    _, facts, switches, labels, about = _read(board_json)
+    verdict, _ = _count(facts, switches, labels, 2, time_limit)
+    return about | verdict | {"seconds": round(time.monotonic() - start, 2)}
+
+
+def show_one(board_json, *, cap=None, time_limit=TIME_LIMIT):
+    """One network's edges, to look at: not a deduction."""
+    start = time.monotonic()
+    board, facts, switches, labels, about = _read(board_json)
+    verdict, seen = _count(facts, switches, labels, 1, time_limit)
+    if seen:
+        verdict["edges"] = _edges(board, seen[0])
+    return about | verdict | {"seconds": round(time.monotonic() - start, 2)}
+
+
+def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
+    start = time.monotonic()
+    board, facts, switches, labels, about = _read(board_json)
+    by_atom = {_atom(board, i): i for i in board.number_cells()}
+    verdict, _ = _count(facts, switches, labels, cap, time_limit)
+    result = {"engine": "clingo"} | about | verdict
+    if result["status"] != "found":
         result["seconds"] = round(time.monotonic() - start, 2)
         return result
 
-    result["status"] = "found"
-    forced_numbers, forced_edges, possible = {}, [], {}
-    st, cautious, _ = run("cautious", 0)
+    forced_numbers, possible = {}, {}
+    st, cautious, _ = _run(
+        facts, switches, mode="cautious", models=0, time_limit=time_limit
+    )
     # A cautious run cut short over-claims (it holds what every network seen
     # so far shares) and cut-short ranges under-claim; both are kept, flagged, as
     # SudokuMaker writes what its cut-short count found (notes), so the
@@ -325,17 +373,13 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
             if sym.name == "n":
                 i = by_atom[str(sym.arguments[0])]
                 forced_numbers[str(i)] = sym.arguments[1].number
-            elif sym.name == "on":
-                r, c, r2, c2 = (a.number for a in sym.arguments)
-                ends = sorted((board.index((r, c)), board.index((r2, c2))))
-                forced_edges.append(ends)
     result["possible_complete"], values = _possible(facts, switches, time_limit)
     for sym in values:
         i = str(by_atom[str(sym.arguments[0])])
         possible.setdefault(i, []).append(sym.arguments[1].number)
     result.update(
         forced_numbers=forced_numbers,
-        forced_edges=forced_edges,
+        forced_edges=_edges(board, cautious[-1]) if cautious else [],
         possible={i: sorted(v) for i, v in possible.items()},
         seconds=round(time.monotonic() - start, 2),
     )
@@ -344,7 +388,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
 
 # The actions of the genre: each takes the board as the card sends it, with
 # `cap` and `time_limit`, and returns the answer.
-ACTIONS = {"find_all": solve}
+ACTIONS = {"find_all": solve, "check": check, "show_one": show_one}
 
 
 def main(argv):
