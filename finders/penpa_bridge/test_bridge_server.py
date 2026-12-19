@@ -453,6 +453,10 @@ def restart_on_new_code(root):
     finders = copy_sources(root)
     script = finders / "penpa_bridge" / "bridge_server.py"
     genre = finders / "ubahn" / "thermo_solve.py"
+    # A module a later "merge" deletes, along with its import.
+    extra = finders / "ubahn" / "extra.py"
+    extra.write_text("")
+    edit(genre, "import network\n", "import extra\nimport network\n")
     server, url = start(root / "log", script=script)
     lines = printed(server)
     try:
@@ -505,15 +509,51 @@ def restart_on_new_code(root):
 
         edit(genre, "COUNT_CAP = 9", "COUNT_CAP = (")
         check(
-            "a source that does not compile is left alone",
-            not next_line(lines, "restarting", 3)[1] and cap_of(url) == 9,
+            "a source that does not compile is named and left alone",
+            "SyntaxError" in next_line(lines, "not restarting")[1] and cap_of(url) == 9,
         )
         edit(genre, "COUNT_CAP = (", "COUNT_CAP = 11")
         check("once it compiles it restarts", restarted(lines, url))
+
+        network = finders / "ubahn" / "network.py"
+        kept = network.read_bytes()
+        network.unlink()
+        check(
+            "with a module it imports gone it keeps serving, and says why",
+            "network" in next_line(lines, "not restarting")[1] and cap_of(url) == 11,
+        )
+        check("it says so once", not next_line(lines, "not restarting", 2)[1])
+        network.write_bytes(kept)
+
+        edit(genre, "import extra\n", "")
+        extra.unlink()
+        check("a module gone along with its import restarts it", restarted(lines, url))
+
+        until = time.monotonic() + 3
+        while time.monotonic() < until:
+            genre.write_text(genre.read_text() + "#")
+            time.sleep(0.2)
+        check(
+            "it does not restart while a source is still changing",
+            not next_line(lines, "restarting", 0.1)[1],
+        )
+        check("and restarts once it has settled", restarted(lines, url))
+
+        genre.write_text(genre.read_text() + "\n# merged\n")
+        until, pings = time.monotonic() + 3, set()
+        while time.monotonic() < until:
+            pings.add(fetch(f"{url}/ping")[0])
+            time.sleep(0.1)
+        check(
+            f"nor while connections keep arriving (got {pings})",
+            pings == {200} and not next_line(lines, "restarting", 0.1)[1],
+        )
+        check("and restarts once they stop", restarted(lines, url))
+
         script.unlink()
         check(
             "with its own script gone it keeps serving",
-            not next_line(lines, "restarting", 3)[1] and cap_of(url) == 11,
+            "not restarting" in next_line(lines, "restarting")[1] and cap_of(url) == 11,
         )
     finally:
         server.kill()

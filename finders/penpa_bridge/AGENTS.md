@@ -9,8 +9,10 @@ it. `docs/research/2026-12-16-ubahn-slow-thermo/ubahn-bridge.user.js` is a
 frozen copy of version 5 that moves an installed old loader here; leave it.
 
 A running receiver restarts itself, when idle, once a Python source it loaded
-changes, so a merge needs no restart by hand. It does not resync the
-environment: after a change to `uv.lock`, restart it.
+changes, so a merge needs no restart by hand. Two cases still do: it does not
+resync the environment (a change to `uv.lock`), and while the new code does not
+load (its own script moved or deleted, say) it keeps serving the old and prints
+why.
 
 ## Install the receiver's service and link
 

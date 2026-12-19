@@ -40,7 +40,8 @@ passed with no request in hand; without it, it runs until stopped.
 
 Once a Python source it loaded from the repo changes on disk, and no request is
 in hand, the receiver restarts itself: the same process, arguments and port,
-and the idle time still counted from the last request.
+and the idle time still counted from the last request. While the code on disk
+does not load (this script gone, say), it keeps serving and prints why.
 """
 
 import argparse
@@ -48,6 +49,7 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -69,6 +71,10 @@ TICK = 0.5
 # What a restart hands its next self: the listening socket's descriptor and when
 # the last request ended (the monotonic clock survives an exec).
 CARRIED = "PENPA_BRIDGE_CARRIED"
+# Run a script's top level as a start of it would, without its `__main__` part.
+LOAD = """import os, runpy, sys
+sys.path[0] = os.path.dirname(sys.argv[1])
+runpy.run_path(sys.argv[1])"""
 MODULES = {
     name: HERE / name
     for name in (
@@ -161,7 +167,7 @@ class Sources:
     is first noted."""
 
     def __init__(self):
-        self.loaded, self.seen = {}, {}
+        self.loaded, self.seen, self.refused = {}, {}, None
         self.note()
 
     def note(self):
@@ -177,21 +183,34 @@ class Sources:
                 self.loaded[path] = read_source(path)
 
     def changed(self):
-        """Whether a restart would load other code: some source differs from
-        what was loaded, has stayed so since the last look (not halfway through
-        a merge), and everything there still compiles."""
+        """Whether to restart: some source differs from what was loaded, has
+        stayed so since the last look (not halfway through a merge), and the
+        receiver on disk still loads. When it does not, say why, once for each
+        state of the files."""
         self.note()
         now = {path: read_source(path) for path in self.loaded}
         before, self.seen = self.seen, now
-        if now == self.loaded or now != before or not Path(__file__).exists():
+        if now == self.loaded or now != before or now == self.refused:
             return False
-        try:
-            for path, text in now.items():
-                if text is not None:
-                    compile(text, path, "exec")
-        except (SyntaxError, ValueError):
-            return False
-        return True
+        why = load_failure()
+        if why is None:
+            return True
+        self.refused = now
+        print(f"source changed, not restarting: {why}", flush=True)
+        return False
+
+
+def load_failure():
+    """None when a fresh interpreter can import this script and all it imports,
+    else the last line of its error (a deleted file, a syntax error, a package
+    the environment lacks)."""
+    probe = subprocess.run(
+        [sys.executable, "-B", "-c", LOAD, __file__], capture_output=True, text=True
+    )
+    if probe.returncode == 0:
+        return None
+    lines = probe.stderr.strip().splitlines()
+    return lines[-1] if lines else f"exit status {probe.returncode}"
 
 
 class Server(ThreadingHTTPServer):
@@ -201,7 +220,9 @@ class Server(ThreadingHTTPServer):
     quiet = False
 
     def __init__(self, port, handler, listening=None):
-        super().__init__(("127.0.0.1", port), handler, listening is None)
+        super().__init__(
+            ("127.0.0.1", port), handler, bind_and_activate=listening is None
+        )
         if listening is not None:
             self.socket.close()
             self.socket = socket.socket(fileno=listening)
