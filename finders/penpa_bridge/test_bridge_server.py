@@ -113,6 +113,10 @@ def page_side(url):
         ("modules/main.mjs", HERE / "main.mjs"),
         ("modules/card.mjs", HERE / "card.mjs"),
         ("modules/marks.mjs", HERE / "marks.mjs"),
+        ("modules/view.mjs", HERE / "view.mjs"),
+        ("modules/settings.mjs", HERE / "settings.mjs"),
+        ("modules/genre_pick.mjs", HERE / "genre_pick.mjs"),
+        ("modules/tipdrag.mjs", HERE / "tipdrag.mjs"),
         (f"genres/{GENRE}.mjs", HERE.parent / "ubahn" / "thermo_page.mjs"),
     ):
         status, headers, body = fetch(f"{url}/{path}", headers={"Origin": FORK})

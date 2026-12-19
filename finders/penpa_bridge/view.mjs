@@ -1,0 +1,200 @@
+// The card itself, a desk card in the fork's own card style (#256): a header
+// that folds, drags and docks it, and Solve, Log and Settings tabs. It floats
+// over the page. The colours are the fork's desk variables, which turn dark
+// with its theme; the fallbacks are the light theme's.
+
+const TABS = { solve: 'Solve', log: 'Log', settings: 'Settings' }
+
+const CSS = `
+#penpa-bridge-card { position: fixed; z-index: 900; width: 320px; box-sizing: border-box; text-align: left;
+  background: var(--ui-card-fill, #fbfaf7); color: var(--ui-ink, #23262c);
+  border: 1px solid var(--ui-card-edge, #cfc9bb); border-radius: var(--ui-radius-l, 10px);
+  box-shadow: 0 2px 10px rgba(0,0,0,.3); font: 13px/1.35 var(--ui-font, system-ui, sans-serif); }
+#penpa-bridge-card [hidden] { display: none !important; }
+#penpa-bridge-card button, #penpa-bridge-card select, #penpa-bridge-card input { font: inherit; margin: 0;
+  color: inherit; background: var(--ui-card-fill, #fbfaf7); border: 1px solid var(--ui-card-edge, #cfc9bb);
+  border-radius: var(--ui-radius-s, 4px); padding: 4px 8px; box-sizing: border-box; }
+#penpa-bridge-card button { cursor: pointer; width: auto; }
+#penpa-bridge-card button:disabled { opacity: .4; cursor: default; }
+#penpa-bridge-card .pb-head { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px;
+  background: var(--ui-head-fill, #ece8de); border-radius: 9px 9px 0 0; cursor: move; user-select: none; }
+#penpa-bridge-card .pb-head button { border-color: transparent; background: transparent; padding: 0 6px; }
+#penpa-bridge-card .pb-title { flex: 1; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; opacity: .75; }
+#penpa-bridge-card .pb-spin { width: 10px; height: 10px; border: 2px solid var(--ui-accent-ring, #3b6fb6);
+  border-top-color: transparent; border-radius: 50%; animation: pb-spin .8s linear infinite; }
+@keyframes pb-spin { to { transform: rotate(360deg) } }
+#penpa-bridge-card [role=tablist] { display: flex; border-bottom: 1px solid var(--ui-card-edge, #cfc9bb); }
+#penpa-bridge-card [role=tab] { flex: 1; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+#penpa-bridge-card [role=tab][aria-selected=true] { border-bottom-color: var(--ui-accent-ring, #3b6fb6); font-weight: 700; }
+#penpa-bridge-card [role=tabpanel] { padding: 10px; max-height: 60vh; overflow: auto; }
+#penpa-bridge-card select { width: 100%; }
+#penpa-bridge-card [role=status] { margin: 8px 0; white-space: pre-wrap; }
+#penpa-bridge-card .pb-headline { font-size: 22px; font-weight: 700; }
+#penpa-bridge-card .pb-find { width: 100%; padding: 8px; border-color: var(--ui-accent, #3b6fb6);
+  background: var(--ui-accent, #3b6fb6); color: #fff; }
+#penpa-bridge-card article { border-left: 3px solid var(--ui-card-edge, #cfc9bb); padding: 2px 8px; margin: 0 0 8px; }
+#penpa-bridge-card article div { white-space: pre-wrap; font-size: 12px; }
+#penpa-bridge-card label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+#penpa-bridge-card input[type=number] { width: 6em; }
+#penpa-bridge-card input[type=checkbox] { width: auto; }
+`
+
+// Build the card. `genres` maps a name to its page module, `picker` is
+// genre_pick.mjs's, `title()` is the puzzle's title and `send(name)` resolves
+// to a run (card.mjs). Returns `refresh`, to call when the title or the
+// puzzle may have changed.
+export function mountCard (document, { store, genres, picker, getPu, title, send }) {
+  const window = document.defaultView
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props)
+    node.append(...children)
+    return node
+  }
+  const button = (textContent, props) => el('button', { type: 'button', textContent, ...props })
+  const runs = [] // newest first, for this page session
+  let running = false
+
+  const fold = button('', { ariaLabel: 'fold' })
+  const name = el('span', { className: 'pb-title' })
+  const spin = el('span', { className: 'pb-spin', title: 'solving', hidden: true })
+  const dock = button('⇥', { ariaLabel: 'dock right', title: 'dock right' })
+  // Not a <header>: the fork's stylesheet places those itself.
+  const header = el('div', { className: 'pb-head' }, fold, name, spin, dock)
+
+  const select = el('select', { ariaLabel: 'genre' },
+    new window.Option('(none)', ''),
+    ...Object.entries(genres).map(([value, genre]) => new window.Option(genre.label, value)))
+  const headline = el('div', { className: 'pb-headline' })
+  const detail = el('div')
+  const status = el('div', {}, headline, detail)
+  status.setAttribute('role', 'status')
+  const find = button('Find all + candidates', { className: 'pb-find' })
+  const log = el('div')
+
+  const number = (key, valid) => {
+    const input = el('input', { type: 'number', min: '1', value: store.get(key) })
+    input.addEventListener('change', () => {
+      const value = Number(input.value)
+      if (valid(value)) store.set(key, value)
+      else input.value = store.get(key)
+    })
+    return input
+  }
+  const tipDrag = el('input', { type: 'checkbox', checked: store.get('tipDrag') })
+  tipDrag.addEventListener('change', () => store.set('tipDrag', tipDrag.checked))
+
+  const panels = {
+    solve: el('div', {}, select, status, find),
+    log: el('div', {}, log),
+    settings: el('div', {},
+      el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
+      el('label', {}, 'Seconds per run', number('seconds', (v) => v > 0)),
+      el('label', {}, 'Thermometer tip-drag', tipDrag))
+  }
+  const tabs = el('div')
+  tabs.setAttribute('role', 'tablist')
+  const tabButtons = Object.entries(TABS).map(([key, label]) => {
+    panels[key].setAttribute('role', 'tabpanel')
+    const tab = button(label, { onclick: () => { store.set('tab', key); render() } })
+    tab.setAttribute('role', 'tab')
+    tabs.append(tab)
+    return [key, tab]
+  })
+  const body = el('div', {}, tabs, ...Object.values(panels))
+  const card = el('div', { id: 'penpa-bridge-card' }, el('style', { textContent: CSS }), header, body)
+
+  function place () {
+    const at = store.get('place')
+    const within = (value, max) => Math.max(0, Math.min(value, max))
+    const top = within(at?.top ?? 160, window.innerHeight - 30)
+    const docked = store.get('docked')
+    card.style.top = `${top}px`
+    card.style.right = docked ? '0' : at ? 'auto' : '24px'
+    card.style.left = docked || !at ? 'auto' : `${within(at.left, window.innerWidth - 60)}px`
+    dock.ariaPressed = String(docked)
+  }
+
+  function render () {
+    const folded = store.get('folded')
+    fold.textContent = folded ? '▶' : '▼'
+    fold.ariaExpanded = String(!folded)
+    body.hidden = folded
+    const open = Object.hasOwn(TABS, store.get('tab')) ? store.get('tab') : 'solve'
+    for (const [key, tab] of tabButtons) {
+      tab.ariaSelected = String(key === open)
+      panels[key].hidden = key !== open
+    }
+    spin.hidden = !running
+    place()
+    refresh()
+  }
+
+  function refresh () {
+    const picked = picker.pick(title(), getPu())
+    if (select.value !== picked) select.value = picked
+    name.textContent = genres[picked]?.title ?? 'Solver'
+    find.disabled = running || !picked || !getPu()
+  }
+
+  function showRuns () {
+    log.replaceChildren(...runs.map((run) => el('article', {},
+      el('b', { textContent: run.action }),
+      el('div', { textContent: `${run.at} · ${run.seconds}s · marks: ${run.marks}` }),
+      el('div', { textContent: [run.headline, ...run.lines].join('\n') }))))
+  }
+
+  find.addEventListener('click', async () => {
+    running = true
+    headline.textContent = 'solving...'
+    detail.textContent = ''
+    render()
+    const at = new Date().toLocaleTimeString()
+    let run
+    try {
+      run = await send(select.value)
+    } catch (error) {
+      run = { action: find.textContent, headline: 'Error', lines: [`error: ${error.message}`], marks: 'unknown', seconds: 0 }
+    }
+    headline.textContent = run.headline
+    detail.textContent = run.lines.join('\n')
+    runs.unshift({ ...run, at })
+    showRuns()
+    running = false
+    render()
+  })
+  select.addEventListener('change', () => { picker.choose(select.value, title(), getPu()); refresh() })
+  fold.addEventListener('click', () => { store.set('folded', !store.get('folded')); render() })
+  dock.addEventListener('click', () => { store.set('docked', !store.get('docked')); render() })
+  header.addEventListener('mousedown', (down) => {
+    if (down.button !== 0 || down.target.closest('button')) return
+    down.preventDefault()
+    const box = card.getBoundingClientRect()
+    const move = (event) => {
+      store.set('docked', false)
+      store.set('place', { left: event.clientX - down.clientX + box.left, top: event.clientY - down.clientY + box.top })
+      place()
+    }
+    const up = () => {
+      window.removeEventListener('mousemove', move, true)
+      window.removeEventListener('mouseup', up, true)
+    }
+    window.addEventListener('mousemove', move, true)
+    window.addEventListener('mouseup', up, true)
+  })
+  // Penpa+ reads keys from the document: typing in a field stays in the card.
+  for (const type of ['keydown', 'keyup']) {
+    card.addEventListener(type, (event) => {
+      if (event.target.matches('input, select')) event.stopPropagation()
+    })
+  }
+  // A clicked button hands the keyboard back, so Penpa+'s keys go on working.
+  card.addEventListener('click', (event) => {
+    if (event.detail > 0) event.target.closest('button')?.blur()
+  })
+  window.addEventListener('resize', place)
+
+  document.body.append(card)
+  render()
+  return { refresh }
+}

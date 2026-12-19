@@ -1,7 +1,7 @@
-// The card in real Penpa+ (#255), run by test_card.py, which serves the fork's
+// The card in real Penpa+ (#255, #256), run by test_card.py, which serves the fork's
 // pinned docs/ (PAGE_URL) and starts the receiver (BRIDGE_URL). The loader is
 // run in the page as Tampermonkey would run it, and everything is then done
-// through the page: the card's button and Penpa+'s own undo key.
+// through the page: the card's controls and Penpa+'s own undo key.
 
 /* global pu */
 import assert from 'node:assert/strict'
@@ -34,7 +34,8 @@ const marks = (page) => page.evaluate(() => ({
   lines: Object.values(pu.pu_q.line).filter((v) => v === 9).length
 }))
 
-test('find all writes light-blue marks, one undo removes them, the next reads them', async () => {
+// A new page on the setting board, with the card loaded.
+async function withPage (run) {
   let browser
   try {
     browser = await chromium.launch()
@@ -48,35 +49,164 @@ test('find all writes light-blue marks, one undo removes them, the next reads th
     // Nothing off this box: the gate downloads nothing.
     await page.route((url) => !['127.0.0.1', 'localhost'].includes(url.hostname), (route) => route.abort())
     await page.goto(`${PAGE_URL}index.html${hash}`)
-    await page.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.point.length > 0)
-    const welcome = page.getByRole('button', { name: 'Start setting' })
-    await welcome.click()
-    await page.evaluate((givens) => { Object.assign(pu.pu_q.number, givens); pu.redraw() }, GIVENS)
-    await page.addScriptTag({ content: loader })
-
-    const button = page.getByRole('button', { name: 'Find all + candidates' })
-    const status = page.locator('#penpa-bridge-card [role=status]')
-    const findAll = async () => {
-      await button.click()
-      await page.locator('#penpa-bridge-card button:not([disabled])').waitFor()
-      return status.innerText()
-    }
-    const written = { numbers: ['0', '0'], lines: 4 }
-
-    assert.match(await findAll(), /^networks: 1 \(every network found\)\nunique!/)
-    assert.deepEqual(await marks(page), written)
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await marks(page), { numbers: [], lines: 0 }, 'one undo takes back the answer')
-    const givens = await page.evaluate(() => Object.keys(pu.pu_q.number).length)
-    assert.equal(givens, Object.keys(GIVENS).length, 'and nothing else')
-
-    await findAll()
-    const second = await findAll()
-    assert.match(second, /based on the light-blue marks/)
-    assert.match(second, /using the light-blue marks: 2 cells, 4 lines/)
-    assert.deepEqual(await marks(page), written)
+    await load(page)
+    await run(page)
     assert.deepEqual(problems, [])
   } finally {
     await browser.close()
   }
-})
+}
+
+async function load (page) {
+  await page.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.point.length > 0)
+  const welcome = page.getByRole('button', { name: 'Start setting' })
+  if (await welcome.isVisible()) await welcome.click()
+  await page.addScriptTag({ content: loader })
+  await page.locator('#penpa-bridge-card').waitFor()
+}
+
+// The puzzle's title, where Penpa+ keeps it.
+const retitle = (page, title) => page.evaluate((title) => { document.getElementById('saveinfotitle').value = title }, title)
+
+const cardOf = (page) => {
+  const card = page.locator('#penpa-bridge-card')
+  return {
+    card,
+    find: card.getByRole('button', { name: 'Find all + candidates' }),
+    status: card.getByRole('status'),
+    genre: card.getByRole('combobox', { name: 'genre' }),
+    tab: (name) => card.getByRole('tab', { name }),
+    // Press find all and return what the card then says.
+    async findAll () {
+      const before = await card.locator('article').count()
+      await card.getByRole('button', { name: 'Find all + candidates' }).click()
+      await card.locator('article').nth(before).waitFor({ state: 'attached' })
+      return card.getByRole('status').innerText()
+    }
+  }
+}
+
+test('find all writes light-blue marks, one undo removes them, the next reads them', () => withPage(async (page) => {
+  await page.evaluate((givens) => { Object.assign(pu.pu_q.number, givens); pu.redraw() }, GIVENS)
+  await retitle(page, 'A U-Bahn')
+  const { findAll, status } = cardOf(page)
+  const written = { numbers: ['0', '0'], lines: 4 }
+
+  assert.match(await findAll(), /^1 network\nnetworks: 1 \(every network found\)\nunique!/)
+  assert.deepEqual(await marks(page), written)
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(await marks(page), { numbers: [], lines: 0 }, 'one undo takes back the answer')
+  const givens = await page.evaluate(() => Object.keys(pu.pu_q.number).length)
+  assert.equal(givens, Object.keys(GIVENS).length, 'and nothing else')
+
+  await findAll()
+  const second = await findAll()
+  assert.match(second, /based on the light-blue marks \(2 cells, 4 lines\)/)
+  assert.deepEqual(await marks(page), written)
+  assert.ok(await status.isVisible())
+}))
+
+test('with no U-Bahn in the title the buttons are off until a genre is chosen', () => withPage(async (page) => {
+  const { find, genre, card } = cardOf(page)
+  await retitle(page, 'Sudoku')
+  await card.locator('button.pb-find:disabled').waitFor()
+  assert.equal(await genre.inputValue(), '')
+  await retitle(page, 'My U-Bahn')
+  await card.locator('button.pb-find:not([disabled])').waitFor()
+  assert.equal(await genre.inputValue(), 'ubahn-slow-thermo')
+  await retitle(page, 'Sudoku')
+  await card.locator('button.pb-find:disabled').waitFor()
+  await genre.selectOption('ubahn-slow-thermo')
+  assert.ok(await find.isEnabled())
+  await retitle(page, 'Another')
+  await card.locator('button.pb-find:disabled').waitFor()
+  await retitle(page, 'Sudoku')
+  await card.locator('button.pb-find:not([disabled])').waitFor()
+}))
+
+test('tabs switch, settings reach the receiver, the log lists runs newest first', () => withPage(async (page) => {
+  await retitle(page, 'U-Bahn')
+  const { card, tab, find, findAll } = cardOf(page)
+  const cap = card.getByRole('spinbutton', { name: 'Networks up to' })
+  const seconds = card.getByRole('spinbutton', { name: 'Seconds per run' })
+  assert.ok(await find.isVisible())
+  assert.equal(await cap.isVisible(), false)
+  await tab('Settings').click()
+  assert.equal(await find.isVisible(), false)
+  assert.equal(await cap.inputValue(), '50')
+  assert.equal(await seconds.inputValue(), '20')
+  await page.evaluate(() => { window.keys = 0; document.addEventListener('keydown', () => window.keys++) })
+  await cap.fill('')
+  await cap.pressSequentially('7')
+  await cap.press('Tab')
+  assert.equal(await page.evaluate(() => window.keys), 0, "Penpa+'s keys see no typing")
+  await seconds.fill('9')
+  await seconds.blur()
+  await cap.fill('0')
+  await cap.blur()
+  assert.equal(await cap.inputValue(), '7', 'a cap of 0 is not taken')
+
+  await tab('Solve').click()
+  const sent = page.waitForRequest((request) => request.url().endsWith('/solve'))
+  assert.match(await findAll(), /networks: 7\+ \(stopped at the cap of 7\)/)
+  const body = (await sent).postDataJSON()
+  assert.deepEqual([body.cap, body.seconds], [7, 9])
+  await findAll()
+
+  await tab('Log').click()
+  const runs = await card.locator('article').allInnerTexts()
+  assert.equal(runs.length, 2)
+  assert.match(runs[0], /based on the light-blue marks/)
+  assert.doesNotMatch(runs[1], /light-blue/)
+  assert.match(runs[1], /Find all \+ candidates\n.* · [\d.]+s · marks: none\n7\+ networks/)
+}))
+
+test('the card drags, docks and folds, and keeps all that over a reload', () => withPage(async (page) => {
+  const { card, tab } = cardOf(page)
+  const header = card.locator('.pb-head')
+  const [outer, head] = [await card.boundingBox(), await header.boundingBox()]
+  assert.deepEqual([head.x, head.y, head.width], [outer.x + 1, outer.y + 1, outer.width - 2], 'the header tops the card')
+  const drag = async (dx, dy) => {
+    const box = await header.boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 4 })
+    await page.mouse.up()
+  }
+  await tab('Log').click()
+  const start = await card.boundingBox()
+  await drag(-300, 100)
+  const dragged = await card.boundingBox()
+  assert.deepEqual([dragged.x, dragged.y], [start.x - 300, start.y + 100])
+
+  await card.getByRole('button', { name: 'dock right' }).click()
+  await card.getByRole('button', { name: 'fold' }).click()
+  const right = () => card.evaluate((node) => window.innerWidth - node.getBoundingClientRect().right)
+  assert.equal(await right(), 0)
+  assert.equal(await tab('Log').isVisible(), false)
+
+  await page.reload()
+  await load(page)
+  assert.equal(await right(), 0)
+  assert.equal((await card.boundingBox()).y, dragged.y)
+  assert.equal(await tab('Log').isVisible(), false, 'still folded')
+  await card.getByRole('button', { name: 'fold' }).click()
+  assert.equal(await tab('Log').getAttribute('aria-selected'), 'true')
+  await card.getByRole('button', { name: 'dock right' }).click()
+  assert.equal((await card.boundingBox()).x, dragged.x, 'undocked, back where it was')
+}))
+
+test('a press on a thermometer\'s tip reopens it, unless the setting is off', () => withPage(async (page) => {
+  const { card, tab } = cardOf(page)
+  await page.waitForFunction(() => pu.tipDragPatched)
+  const press = () => page.evaluate(() => {
+    pu.mode.qa = 'pu_q'
+    pu.pu_q.thermo = [[102, 103]]
+    pu.re_specialdown(103, 'thermo')
+    return pu.pu_q.thermo.length
+  })
+  assert.equal(await press(), 1)
+  await tab('Settings').click()
+  await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).uncheck()
+  assert.equal(await press(), 2)
+}))
