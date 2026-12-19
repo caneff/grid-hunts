@@ -15,12 +15,13 @@ The bridge's own marks come back as truth, as SudokuMaker holds pencil marks
 (README): `marks` (index -> the values a number cell may still take) and
 `mark_lines` (pairs of grid cell indices whose edge is on).
 
-Three clingo runs, each under a time limit:
+Three clingo passes, each under a time limit:
 - count: networks up to a cap, and why the count stopped (the cap, the time
   limit, or every network found); each answer set is one network, since the
   edge choice is the program's only choice;
 - cautious: what every network shares, the forced numbers and edges;
-- brave: every value any network allows, per number cell.
+- ranges: every value any network allows, per number cell, one value at a
+  time (`_possible`).
 A board with no network names a set of its thermometers and givens that
 clash: each holds only under its own assumption, and clingo reports a core
 (a set that clashes, not always the smallest).
@@ -155,6 +156,39 @@ def _run(facts, switches, *, mode, models, time_limit, on_core=None):
     return ("sat" if result.satisfiable else "unsat"), seen, result.exhausted
 
 
+def _possible(facts, switches, time_limit):
+    """Every `n(A,V)` some network holds, and whether all were settled inside
+    the limit. One grounded control is asked for one value at a time, as an
+    assumption, skipping those an earlier network already showed; on Chris's
+    slow board clingo's brave mode took six times as long (#252, README)."""
+    deadline = time.monotonic() + time_limit
+    # frumpy and highest values first: the fastest of the settings measured.
+    ctl = clingo.Control(["--models=1", "--configuration=frumpy"])
+    ctl.load(str(PROGRAM))
+    ctl.add("base", [], facts)
+    ctl.ground([("base", [])])
+    assumptions = [(clingo.Function("use", [s]), True) for s in switches]
+    atoms = sorted(
+        ctl.symbolic_atoms.by_signature("n", 2),
+        key=lambda a: (-a.symbol.arguments[1].number, str(a.symbol)),
+    )
+    seen = set()
+
+    def keep(model):
+        seen.update(s for s in model.symbols(shown=True) if s.name == "n")
+
+    for atom in atoms:
+        if atom.symbol in seen:
+            continue
+        with ctl.solve(
+            assumptions=[*assumptions, atom.literal], on_model=keep, async_=True
+        ) as handle:
+            if not handle.wait(max(0.0, deadline - time.monotonic())):
+                handle.cancel()
+                return False, seen
+    return True, seen
+
+
 def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
     start = time.monotonic()
     board = Board(board_json["nx"], board_json["ny"], board_json["nx0"])
@@ -268,7 +302,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
     forced_numbers, forced_edges, possible = {}, [], {}
     st, cautious, _ = run("cautious", 0)
     # A cautious run cut short over-claims (it holds what every network seen
-    # so far shares) and a brave one under-claims; both are kept, flagged, as
+    # so far shares) and cut-short ranges under-claim; both are kept, flagged, as
     # SudokuMaker writes what its cut-short count found (README), so the
     # bridge holds them as truth until Chris clears its marks.
     result["forced_complete"] = st != "timeout"
@@ -281,13 +315,10 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
                 r, c, r2, c2 = (a.number for a in sym.arguments)
                 ends = sorted((board.index((r, c)), board.index((r2, c2))))
                 forced_edges.append(ends)
-    st, brave, _ = run("brave", 0)
-    result["possible_complete"] = st != "timeout"
-    if brave:
-        for sym in brave[-1]:
-            if sym.name == "n":
-                i = str(by_atom[str(sym.arguments[0])])
-                possible.setdefault(i, []).append(sym.arguments[1].number)
+    result["possible_complete"], values = _possible(facts, switches, time_limit)
+    for sym in values:
+        i = str(by_atom[str(sym.arguments[0])])
+        possible.setdefault(i, []).append(sym.arguments[1].number)
     result.update(
         forced_numbers=forced_numbers,
         forced_edges=forced_edges,

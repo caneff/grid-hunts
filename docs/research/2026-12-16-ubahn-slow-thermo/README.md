@@ -47,11 +47,12 @@ from the outside in). Built directly, no spec (Chris's go).
   to `.scratch/ubahn-thermo/boards.jsonl` and `latest.json` (git-ignored: a
   unique answer is a solution).
 - `thermo_solve.py` over `thermo.lp` (clingo; the network rules are
-  `hybrid_clingo.lp`'s by way of `zero_all.lp`): three runs, each under 20 s.
+  `hybrid_clingo.lp`'s by way of `zero_all.lp`): three passes, each under 20 s.
   Count networks up to 50 (one answer set per network); cautious mode for
   the forced numbers and edges (dropped on a timeout, since a cut-short
-  cautious run over-claims); brave mode for every value each number can
-  take. Each thermometer and given holds under its own assumption on a free
+  cautious run over-claims); every value each number can take, asked one
+  value at a time ("Ranges, one value at a time" below; brave mode until
+  #252). Each thermometer and given holds under its own assumption on a free
   external, so a board with no network gets a clingo core naming a set
   that clashes (not always the smallest).
 - Engine: first written on CP-SAT (`model.build`), on my wrong claim that
@@ -161,10 +162,38 @@ ranges fed back, 0.37 s with the same ranges. So the marks speed a send up
 once ranges are among them, and a cut-short first send writes ranges that
 may be too narrow, which later sends then hold.
 
+## Ranges, one value at a time (#252, 2026-12-19)
+
+The same board with no marks now takes the whole solve 9 s at the default
+20 s per pass (8.9, 9.2 and 9.4 s, load about 15 on the 32-core box), and the
+ranges are complete and equal to the long brave run's 233 values.
+`thermo.lp` holds each outside number order-encoded (`atleast(A,V)`), and
+`_possible` asks one grounded control for each (cell, value) as an
+assumption, highest values first, skipping values an earlier network showed,
+on `--configuration=frumpy`.
+
+Measured on that board, ranges only, one thread, one run each with several
+running at once (load 15 to 29), so read them as rough; `-` was not measured:
+
+| Ranges | Exact count (before) | Order-encoded |
+| --- | --- | --- |
+| brave, default | 130 s | - |
+| brave, `crafty` | 69 s | 45 s |
+| brave, `frumpy` | - | 49 s |
+| per value, `crafty` | 29 s | 17 to 22 s |
+| per value, `frumpy` | - | 7 to 14 s |
+| per value, `jumpy` | 58 s | 48 s |
+
+Nearly all the time goes to proving a few values impossible (5 or more turns
+in row 6 or 7). Also tried, with no clear gain: a parity clause (a line with
+no branch cell holds an even number of turns), a clause that a line's four
+numbers fit its width, and adding each refuted value back as a constraint.
+Seeding from the count run's networks was not tried.
+
 Limits: the panel has the two SudokuMaker offers, how many networks to count
 ("networks up to", default 50) and how long each clingo run may take
-("seconds per run", default 20; there are three runs, count, forced and
-ranges). They are kept in the browser's localStorage and sent with each
+("seconds per run", default 20; there are three passes, count, forced and
+ranges, and the ranges limit covers all its values together). They are kept in the browser's localStorage and sent with each
 board. Checked on the fork: a cap of 7 reads "networks: 7+ (stopped at the
 cap of 7)"; a second send reads "using the light-blue marks: 64 cells,
 0 lines".
