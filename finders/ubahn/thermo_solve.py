@@ -18,7 +18,12 @@ The bridge's own marks come back as truth, as SudokuMaker holds pencil marks
 (the notes): `marks` (index -> the values a number cell may still take) and
 `mark_lines` (pairs of grid cell indices whose edge is on).
 
-`find_all` (`solve`) makes three clingo runs, each under a time limit;
+Every clingo run is under the time limit, and each action takes a `stop`
+event (the card's Stop): once it is set, the running solve is cancelled and no
+later run starts. The answer then holds what was found, as after a time-limit
+cut, with `stopped` true.
+
+`find_all` (`solve`) makes three clingo runs;
 `check` is its count run alone, up to 2, and `show_one` the same run stopped
 at the first network:
 - count: networks up to a cap, and why the count stopped (the cap, the time
@@ -27,8 +32,10 @@ at the first network:
 - cautious: what every network shares, the forced numbers and edges;
 - ranges: every value any network allows, per number cell, one value at a
   time (`_possible`).
+The forced numbers, edges and ranges also draw on the networks the count run
+saw, so a run cut short still answers from them.
 A board with no network names a set of its thermometers and givens that
-clash: each holds only under its own assumption, and clingo reports a core
+clash, unless that run is cut too: each holds only under its own assumption, and clingo reports a core
 (a set that clashes, not always the smallest).
 
     uv run thermo_solve.py BOARD.json        # prints the answer as JSON
@@ -36,6 +43,7 @@ clash: each holds only under its own assumption, and clingo reports a core
 
 import json
 import sys
+import threading
 import time
 from itertools import pairwise
 from pathlib import Path
@@ -56,6 +64,14 @@ STRIP_KINDS = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
 STRIPS = len(STRIP_KINDS)
 COUNT_CAP = 50
 TIME_LIMIT = 20.0
+# How often, in seconds, a running solve looks for Stop.
+STOP_POLL = 0.05
+# A count run keeps between this many and twice as many of its networks, spread
+# evenly over the run: a large cap counts millions, and they neither fit in
+# memory nor can be read through before Stop's answer is due.
+KEPT = 1000
+# What a run that did not finish returns as its status.
+CUT = ("timeout", "stopped")
 # Threads for the ranges run alone: it is the slow one, and four of the shared
 # box's cores for a few seconds took Chris's hardest board under 10 s (notes,
 # "Ranges, one value at a time").
@@ -151,35 +167,62 @@ def _control(args, facts, switches):
     return ctl, [(clingo.Function("use", [s]), True) for s in switches]
 
 
-def _run(facts, switches, *, mode, models, time_limit, on_core=None):
-    """One clingo run. Returns (status, models seen as symbol lists, exhausted):
-    status "sat", "unsat" or "timeout"."""
+def _wait(handle, deadline, stop):
+    """None when the solve finishes; else cancels it and says which cut it,
+    "stopped" or "timeout"."""
+    while True:
+        left = deadline - time.monotonic()
+        if stop.is_set() or left <= 0:
+            handle.cancel()
+            return "stopped" if stop.is_set() else "timeout"
+        if handle.wait(min(left, STOP_POLL)):
+            return None
+
+
+def _run(facts, switches, *, mode, models, time_limit, stop, on_core=None):
+    """One clingo run. Returns (status, models as symbol lists, how many models,
+    exhausted): status "sat", "unsat", "timeout" or "stopped". A count run's
+    list is a sample past `KEPT` models; the other modes keep every model. With
+    `on_core`, the run names a core of a board a count run already proved
+    unsatisfiable."""
     args = [f"--models={models}", f"--enum-mode={mode}"]
     ctl, assumptions = _control(args, facts, switches)
-    seen = []
+    deadline = time.monotonic() + time_limit
+    seen, found, stride = [], 0, 1
+
+    def keep(model):
+        nonlocal found, stride
+        if found % stride == 0:
+            seen.append(model.symbols(shown=True))
+            if mode == "auto" and len(seen) == 2 * KEPT:
+                del seen[1::2]
+                stride *= 2
+        found += 1
+
     if on_core is not None:
-        # clingo calls on_core on a synchronous solve only (an async one
-        # returns no core); this run follows a count run that already proved
-        # the board unsatisfiable.
-        ctl.solve(assumptions=assumptions, on_core=lambda core: on_core(ctl, core))
-        return "unsat", seen, True
-    with ctl.solve(
-        assumptions=assumptions,
-        on_model=lambda m: seen.append(m.symbols(shown=True)),
-        async_=True,
-    ) as handle:
-        if not handle.wait(time_limit):
-            handle.cancel()
-            return "timeout", seen, False
+        # An async solve takes no `on_core`, but a yielding one holds its core.
+        with ctl.solve(assumptions=assumptions, yield_=True, async_=True) as handle:
+            handle.resume()
+            cut = _wait(handle, deadline, stop)
+            if cut:
+                return cut, seen, found, False
+            on_core(ctl, handle.core())
+        return "unsat", seen, found, True
+    with ctl.solve(assumptions=assumptions, on_model=keep, async_=True) as handle:
+        cut = _wait(handle, deadline, stop)
+        if cut:
+            return cut, seen, found, False
         result = handle.get()
-    return ("sat" if result.satisfiable else "unsat"), seen, result.exhausted
+    status = "sat" if result.satisfiable else "unsat"
+    return status, seen, found, result.exhausted
 
 
-def _possible(facts, switches, time_limit):
-    """Every `n(A,V)` some network holds, and whether all were settled inside
-    the limit. One grounded control is asked for one value at a time, as an
-    assumption, skipping those an earlier network already showed: far faster
-    than clingo's brave mode here (notes, "Ranges, one value at a time")."""
+def _possible(facts, switches, time_limit, stop, networks):
+    """Every `n(A,V)` some network holds, and what cut the search short (None
+    when every value was settled). It starts from the `networks` already seen;
+    one grounded control is then asked for one value at a time, as an
+    assumption, skipping those a network already showed: far faster than
+    clingo's brave mode here (notes, "Ranges, one value at a time")."""
     deadline = time.monotonic() + time_limit
     # frumpy and highest values first: the fastest of the settings measured.
     args = ["--models=1", "--configuration=frumpy", f"--parallel-mode={RANGE_THREADS}"]
@@ -190,19 +233,24 @@ def _possible(facts, switches, time_limit):
     )
     seen = set()
 
-    def keep(model):
-        seen.update(s for s in model.symbols(shown=True) if s.name == "n")
+    def keep(symbols):
+        seen.update(s for s in symbols if s.name == "n")
+
+    for network_seen in networks:
+        keep(network_seen)
 
     for atom in atoms:
         if atom.symbol in seen:
             continue
         with ctl.solve(
-            assumptions=[*assumptions, atom.literal], on_model=keep, async_=True
+            assumptions=[*assumptions, atom.literal],
+            on_model=lambda m: keep(m.symbols(shown=True)),
+            async_=True,
         ) as handle:
-            if not handle.wait(max(0.0, deadline - time.monotonic())):
-                handle.cancel()
-                return False, seen
-    return True, seen
+            cut = _wait(handle, deadline, stop)
+            if cut:
+                return cut, seen
+    return None, seen
 
 
 def _read(board_json):
@@ -277,9 +325,10 @@ def _read(board_json):
     return board, facts, switches, labels, about
 
 
-def _count(facts, switches, labels, cap, time_limit):
+def _count(facts, switches, labels, cap, time_limit, stop):
     """Count networks up to `cap`: the answer's verdict fields, with the clash
-    of a board that has none, and the networks seen."""
+    of a board that has none (no `clash` when the run naming it was cut), and
+    the networks seen (`KEPT`)."""
 
     def run(models, on_core=None):
         return _run(
@@ -288,21 +337,26 @@ def _count(facts, switches, labels, cap, time_limit):
             mode="auto",
             models=models,
             time_limit=time_limit,
+            stop=stop,
             on_core=on_core,
         )
 
-    status, seen, exhausted = run(cap)
-    networks = len(seen)
-    if status == "timeout":
-        count_status = "timeout"
+    status, seen, networks, exhausted = run(cap)
+    if status in CUT:
+        count_status = status
     elif exhausted:
         count_status = "exact"
     else:
         count_status = "capped"
-    result = {"cap": cap, "count": networks, "count_status": count_status}
+    result = {
+        "cap": cap,
+        "count": networks,
+        "count_status": count_status,
+        "stopped": status == "stopped",
+    }
 
     if networks == 0:
-        result["status"] = "timeout" if status == "timeout" else "infeasible"
+        result["status"] = "timeout" if status in CUT else "infeasible"
         if status == "unsat":
             core = []
 
@@ -314,8 +368,11 @@ def _count(facts, switches, labels, cap, time_limit):
                     if atom.literal in wanted
                 )
 
-            run(1, on_core=keep)
-            result["clash"] = core
+            cut, *_ = run(1, on_core=keep)
+            if cut in CUT:
+                result["stopped"] = cut == "stopped"
+            else:
+                result["clash"] = core
     else:
         result["status"] = "found"
     return result, seen
@@ -331,55 +388,67 @@ def _edges(board, symbols):
     return edges
 
 
-def check(board_json, *, cap=None, time_limit=TIME_LIMIT):
+def check(board_json, *, cap=None, time_limit=TIME_LIMIT, stop=None):
     """Unique or not: count up to 2, whatever the cap the card sends."""
     start = time.monotonic()
     _, facts, switches, labels, about = _read(board_json)
-    verdict, _ = _count(facts, switches, labels, 2, time_limit)
+    verdict, _ = _count(
+        facts, switches, labels, 2, time_limit, stop or threading.Event()
+    )
     return about | verdict | {"seconds": round(time.monotonic() - start, 2)}
 
 
-def show_one(board_json, *, cap=None, time_limit=TIME_LIMIT):
+def show_one(board_json, *, cap=None, time_limit=TIME_LIMIT, stop=None):
     """One network's edges, to look at: not a deduction."""
     start = time.monotonic()
     board, facts, switches, labels, about = _read(board_json)
-    verdict, seen = _count(facts, switches, labels, 1, time_limit)
+    verdict, seen = _count(
+        facts, switches, labels, 1, time_limit, stop or threading.Event()
+    )
     if seen:
         verdict["edges"] = _edges(board, seen[0])
     return about | verdict | {"seconds": round(time.monotonic() - start, 2)}
 
 
-def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
+def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT, stop=None):
     start = time.monotonic()
+    stop = stop or threading.Event()
     board, facts, switches, labels, about = _read(board_json)
     by_atom = {_atom(board, i): i for i in board.number_cells()}
-    verdict, _ = _count(facts, switches, labels, cap, time_limit)
+    verdict, seen = _count(facts, switches, labels, cap, time_limit, stop)
     result = {"engine": "clingo"} | about | verdict
     if result["status"] != "found":
         result["seconds"] = round(time.monotonic() - start, 2)
         return result
 
     forced_numbers, possible = {}, {}
-    st, cautious, _ = _run(
-        facts, switches, mode="cautious", models=0, time_limit=time_limit
+    st, cautious, *_ = _run(
+        facts,
+        switches,
+        mode="cautious",
+        models=0,
+        time_limit=time_limit,
+        stop=stop,
     )
     # A cautious run cut short over-claims (it holds what every network seen
     # so far shares) and cut-short ranges under-claim; both are kept, flagged, as
     # SudokuMaker writes what its cut-short count found (notes), so the
     # bridge holds them as truth until Chris clears its marks.
-    result["forced_complete"] = st != "timeout"
-    if cautious:
-        for sym in cautious[-1]:
-            if sym.name == "n":
-                i = by_atom[str(sym.arguments[0])]
-                forced_numbers[str(i)] = sym.arguments[1].number
-    result["possible_complete"], values = _possible(facts, switches, time_limit)
+    result["forced_complete"] = st not in CUT
+    shared = set(seen[0]).intersection(*seen[1:], *cautious[-1:])
+    for sym in shared:
+        if sym.name == "n":
+            i = by_atom[str(sym.arguments[0])]
+            forced_numbers[str(i)] = sym.arguments[1].number
+    cut, values = _possible(facts, switches, time_limit, stop, seen)
+    result["possible_complete"] = cut is None
+    result["stopped"] = result["stopped"] or "stopped" in (st, cut)
     for sym in values:
         i = str(by_atom[str(sym.arguments[0])])
         possible.setdefault(i, []).append(sym.arguments[1].number)
     result.update(
         forced_numbers=forced_numbers,
-        forced_edges=_edges(board, cautious[-1]) if cautious else [],
+        forced_edges=sorted(_edges(board, shared)),
         possible={i: sorted(v) for i, v in possible.items()},
         seconds=round(time.monotonic() - start, 2),
     )
@@ -387,7 +456,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT):
 
 
 # The actions of the genre: each takes the board as the card sends it, with
-# `cap` and `time_limit`, and returns the answer.
+# `cap`, `time_limit` and `stop`, and returns the answer.
 ACTIONS = {"find_all": solve, "check": check, "show_one": show_one}
 
 
