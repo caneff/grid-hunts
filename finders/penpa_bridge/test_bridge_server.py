@@ -6,7 +6,6 @@ never one of Chris's drafts.
 """
 
 import json
-import os
 import queue
 import shlex
 import shutil
@@ -407,7 +406,7 @@ def edit(path, old, new):
     assert old in text, f"{old!r} is not in {path}"
     fresh = path.with_suffix(".new")
     fresh.write_text(text.replace(old, new, 1))
-    os.replace(fresh, path)
+    fresh.replace(path)
 
 
 def printed(server):
@@ -475,9 +474,7 @@ def restart_on_new_code(root):
         answers = []
         asks = [
             threading.Thread(
-                target=lambda: answers.append(
-                    solve(url, board(), cap=10**7, seconds=2)
-                )
+                target=lambda: answers.append(solve(url, board(), cap=10**7, seconds=2))
             )
             for _ in range(2)  # one running, one queued behind it
         ]

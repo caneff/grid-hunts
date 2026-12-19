@@ -377,9 +377,7 @@ def make_handler(log_dir, activity):
 def main(argv):
     parser = argparse.ArgumentParser(prog="bridge_server")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument(
-        "--log", type=Path, default=REPO / ".scratch" / "penpa-bridge"
-    )
+    parser.add_argument("--log", type=Path, default=REPO / ".scratch" / "penpa-bridge")
     parser.add_argument("--idle-exit", type=float, metavar="SECONDS")
     args = parser.parse_args(argv)
     args.log.mkdir(parents=True, exist_ok=True)
