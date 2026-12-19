@@ -396,7 +396,9 @@ def install_files():
     after = command[
         next((i + 1 for i, w in enumerate(command) if "bridge_server" in w), 0) :
     ]
-    check(f"the unit sets 30 idle minutes (got {after})", after == ["--idle-exit", "1800"])
+    check(
+        f"the unit sets 30 idle minutes (got {after})", after == ["--idle-exit", "1800"]
+    )
     link = (HERE / "penpa-bridge-protocol.reg").read_bytes()
     check(
         "the registry file maps penpa-bridge:// to the unit's start",
