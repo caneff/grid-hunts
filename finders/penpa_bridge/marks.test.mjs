@@ -9,6 +9,7 @@ test('below 10, a mark has no commas and a run of three or more is a-b', () => {
   assert.equal(markText([2], 8), '2')
   assert.equal(markText([3, 4], 8), '34')
   assert.equal(markText([0, 1, 2, 3, 4], 8), '0-4')
+  assert.equal(markText([1, 2, 3], 8), '1-3')
   assert.equal(markText([0, 2, 4, 6], 8), '0246')
   assert.equal(markText([0, 1, 3], 9), '013')
 })
