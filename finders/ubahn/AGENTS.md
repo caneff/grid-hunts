@@ -16,6 +16,10 @@ arrive one at a time as finder rules. Preflight answers and measurements:
 slowest U-Bahn suites run in `just test-slow`, not the gate (#77; the list is
 `finder_slow` in `tests/all.sh`, their times
 `docs/research/2026-10-22-ubahn-suite-times.md`).
+`thermo_solve.py` with `thermo.lp` is U-Bahn with slow thermometers on the
+outside numbers, the one genre of the solver bridge
+(`finders/penpa_bridge/bridge_server.py`, spec #253): `ACTIONS` is what the
+receiver can ask of it.
 `hybrid.py` is the solver-free rule reader of the hybrid with Choco-Banana
 (spec #781): values, regions, circles, windows and Battenberg markings,
 a terminal drawing. `brute.py R C`
