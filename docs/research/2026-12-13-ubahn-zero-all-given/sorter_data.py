@@ -67,7 +67,7 @@ def named():
 
 
 def main(out_dir, logs):
-    v.styled("U-Bahn", "")
+    v.styled("U-Bahn")
     names = named()
     seen, puzzles = set(), []
     for log in logs:

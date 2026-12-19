@@ -11,8 +11,7 @@ link with only the zeros shown and no blank strip, read back.
 
 The rules' paragraphs get a blank line between them. `--title` and
 `--author` set the Penpa+ puzzle's title (default "U-Bahn") and
-author (default none), as for Null-Bahn #0: `--title "Null-Bahn #0" --author
-ChinStrap`.
+author (default "ChinStrap"), as for Null-Bahn #0: `--title "Null-Bahn #0"`.
 """
 
 import json
@@ -31,6 +30,7 @@ from sat_check import SatMirror
 
 RULE = "Negative Constraint on 0s: Every 0 is given. Empty clues are never 0."
 PIECES = range(4)  # turn, straight, branch, cross
+AUTHOR = "ChinStrap"  # Chris's pen name (AGENTS.md § Puzzle author)
 
 
 def check(n, net, givens):
@@ -49,7 +49,7 @@ def check(n, net, givens):
     return sat._solve(assume, float("inf")) is False
 
 
-def styled(title, author):
+def styled(title, author=AUTHOR):
     """Penpa+'s title and author fields set and a blank line between the
     rules' paragraphs, by wrapping `penpa.payload`."""
     plain = penpa.payload
@@ -74,7 +74,7 @@ def main(argv):
             at = argv.index(flag)
             opts[flag] = argv[at + 1]
             del argv[at : at + 2]
-    styled(opts.get("--title", penpa.TITLE), opts.get("--author", ""))
+    styled(opts.get("--title", penpa.TITLE), opts.get("--author", AUTHOR))
     out, logs = argv[0], argv[1:]
     lines = []
     for log in logs:

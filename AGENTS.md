@@ -35,6 +35,11 @@ issue number in a commit message from before the cut is that repo's.
   carry the swaroopg92 host (`finders/ubahn/penpa.py`'s `PAGE`). Chris's own
   browser forwards it to his fork. (Chris, 2026-12-07.)
 
+## Puzzle author (always on)
+
+- **A puzzle Chris sets is authored `ChinStrap`, never his real name**, and a
+  link builder that takes an author defaults to it.
+
 ## Solution paths (always on)
 
 - **Never publish a solution path.** This repo is public, so a solve path for
