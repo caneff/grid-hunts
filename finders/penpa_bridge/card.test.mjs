@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as genre from '../ubahn/thermo_page.mjs'
-import { clear, report, send } from './card.mjs'
+import { clear, report, send, stop } from './card.mjs'
 import { fakePu } from './fake_pu.mjs'
 
 const found = {
@@ -173,4 +173,27 @@ test('check with clear marks first removes them, and a failed run says so', asyn
   assert.match(text(said), /cleared first: undo restores them/)
   pu.undoGroup()
   assert.deepEqual(pu.pu_q, marked().pu_q)
+})
+
+test('stop posts to the receiver, and says so when it is not there', async () => {
+  const sent = []
+  await stop({ base: 'http://localhost:1/', fetch: async (url, options) => sent.push([String(url), options.method]) && { ok: true } })
+  assert.deepEqual(sent, [['http://localhost:1/stop', 'POST']])
+  await assert.rejects(stop({ base: 'http://localhost:1/', fetch: async () => ({ ok: false, status: 403 }) }), /403/)
+})
+
+test('a stopped run says Stop cut it, and not the time limit', () => {
+  const cut = { ...found, stopped: true, count: 7, count_status: 'stopped', forced_complete: false, possible_complete: false }
+  const said = text(report(cut))
+  assert.match(said, /^7\+ networks\nstopped by Stop\n/)
+  assert.match(said, /forced: cut short, may be wrong/)
+  assert.match(said, /candidates: cut short, may be too narrow/)
+  assert.doesNotMatch(said, /time limit/)
+  const later = text(report({ ...found, stopped: true, possible_complete: false }))
+  assert.match(later, /every network found\nstopped by Stop\n/)
+  assert.match(text(report({ ...found, stopped: true, count_status: 'stopped' }, 'check')), /stopped before a second/)
+  assert.match(text(report({ ...found, stopped: true, status: 'timeout', count: 0 })), /stopped before any network was found/)
+  const clash = { ...found, status: 'infeasible', count: 0 }
+  assert.match(text(report({ ...clash, stopped: true })), /not named: stopped first/)
+  assert.match(text(report(clash)), /not named: the time limit came first/)
 })

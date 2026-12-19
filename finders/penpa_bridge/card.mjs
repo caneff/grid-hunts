@@ -14,18 +14,23 @@ const verdicts = {
     const lines = [{
       exact: 'every network found',
       capped: `stopped at the cap of ${r.cap}`,
-      timeout: 'stopped at the time limit'
+      timeout: 'stopped at the time limit',
+      stopped: 'stopped by Stop'
     }[r.count_status]]
+    // Stop came after the count.
+    if (r.stopped && r.count_status !== 'stopped') lines.push('stopped by Stop')
+    const why = r.stopped ? ',' : ' by the time limit,'
     if (r.count === 1 && !plus) lines.push('unique!')
     lines.push(`forced numbers: ${Object.keys(r.forced_numbers).length}, forced edges: ${r.forced_edges.length}`)
-    if (!r.forced_complete) lines.push('forced: cut short by the time limit, may be wrong (clear the marks to redo)')
-    if (!r.possible_complete) lines.push('candidates: cut short by the time limit, may be too narrow (clear the marks to redo)')
+    if (!r.forced_complete) lines.push(`forced: cut short${why} may be wrong (clear the marks to redo)`)
+    if (!r.possible_complete) lines.push(`candidates: cut short${why} may be too narrow (clear the marks to redo)`)
     return [`${r.count}${plus} network${r.count === 1 && !plus ? '' : 's'}`, lines]
   },
   check (r) {
     if (r.count > 1) return ['Not unique', ['2 or more networks']]
     if (r.count_status === 'exact') return ['Unique', ['exactly one network']]
-    return ['No answer yet', ['one network found, the time limit came before a second was ruled out']]
+    const cut = r.stopped ? 'stopped' : 'the time limit came'
+    return ['No answer yet', [`one network found, ${cut} before a second was ruled out`]]
   },
   show_one: () => ['One network', ['drawn in grey, not held; the next action or Clear marks removes it']]
 }
@@ -37,10 +42,12 @@ export function report (r, action = 'find_all') {
   if (marks !== 'none') tail.unshift(`based on the light-blue marks (${marks})`)
   const show = (headline, lines) => ({ headline, lines: [...lines, ...tail], marks, seconds: r.seconds })
   if (r.status === 'infeasible') {
-    const clash = r.clash?.length ? r.clash.map((c) => `  ${c}`) : ['  (the rules alone)']
+    // No `clash` at all: the run naming it was cut.
+    if (!r.clash) return show('No network', [`what clashes was not named: ${r.stopped ? 'stopped' : 'the time limit came'} first`])
+    const clash = r.clash.length ? r.clash.map((c) => `  ${c}`) : ['  (the rules alone)']
     return show('No network', ['These clash:', ...clash])
   }
-  if (r.status !== 'found') return show('No answer yet', ['no network found before the time limit'])
+  if (r.status !== 'found') return show('No answer yet', [r.stopped ? 'stopped before any network was found' : 'no network found before the time limit'])
   return show(...verdicts[action](r))
 }
 
@@ -50,6 +57,13 @@ export function clear (pu) {
   const { cells, lines } = clearMarks(pu)
   pu.redraw()
   return { headline: 'Marks cleared', lines: [`removed: ${cells} cells, ${lines} lines`] }
+}
+
+// "Stop": the receiver cuts the solve in hand, whose run then answers what it
+// found.
+export async function stop ({ base, fetch }) {
+  const response = await fetch(new URL('stop', base), { method: 'POST' })
+  if (!response.ok) throw new Error(`the receiver answered ${response.status}`)
 }
 
 // One button's run: post the board with the settings' limits, draw the answer,

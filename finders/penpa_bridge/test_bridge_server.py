@@ -9,13 +9,17 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hunt"))
+sys.path.insert(0, str(HERE.parent / "ubahn"))
 # isort: split
+import thermo_solve
 from cli_checks import check, finish
 
 GENRE = "ubahn-slow-thermo"
@@ -71,11 +75,11 @@ BORDER_CROSSES = {
 }
 
 
-def post(url, body):
-    """(HTTP status, decoded answer) of a POST to /solve."""
+def post(url, body, path="solve"):
+    """(HTTP status, decoded answer) of a POST."""
     data = body if isinstance(body, bytes) else json.dumps(body).encode()
     request = urllib.request.Request(
-        f"{url}/solve", data=data, headers={"Content-Type": "application/json"}
+        f"{url}/{path}", data=data, headers={"Content-Type": "application/json"}
     )
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
@@ -165,7 +169,12 @@ def page_side(url):
         "null",
         "https://chinstrap45.github.io.example.com",
     ):
-        for method, path in (("OPTIONS", "solve"), ("POST", "solve"), ("GET", "ping")):
+        for method, path in (
+            ("OPTIONS", "solve"),
+            ("POST", "solve"),
+            ("POST", "stop"),
+            ("GET", "ping"),
+        ):
             status, headers, _ = fetch(
                 f"{url}/{path}",
                 method,
@@ -235,6 +244,91 @@ def check_and_show_one(url):
     check(
         f"show_one: one network, holding the marked line (got {got.get('edges')})",
         is_one_network(got.get("edges", [])) and edge in got["edges"],
+    )
+
+
+def stop_a_run(url):
+    """`POST /stop` cuts a running solve short (#258)."""
+    status, answer = post(url, {}, "stop")
+    check(
+        f"stop with nothing running stops nothing (got {status} {answer})",
+        (status, answer) == (200, {"stopping": 0}),
+    )
+    got = solve(url, board(givens=LOOP_GIVENS))
+    check(
+        f"an earlier stop leaves the next run alone (got {got})",
+        got.get("stopped") is False and got.get("count_status") == "exact",
+    )
+    answers = []
+    running = threading.Thread(
+        target=lambda: answers.append(solve(url, board(), cap=10**7, seconds=60))
+    )
+    running.start()
+    time.sleep(1)
+    began = time.monotonic()
+    status, answer = post(url, {}, "stop")
+    check(
+        f"stop reaches the run in hand (got {status} {answer})",
+        (status, answer) == (200, {"stopping": 1}),
+    )
+    running.join(timeout=30)
+    took = time.monotonic() - began
+    check(f"the stopped run answers within a second (took {took:.2f}s)", took < 1)
+    running.join()
+    got = answers[0] if answers else {}
+    check(
+        f"it answers what was found, cut short (got {got.get('count')} "
+        f"{got.get('count_status')})",
+        got.get("stopped") is True
+        and got.get("count_status") == "stopped"
+        and got.get("count", 0) > 0
+        and got.get("forced_complete") is False
+        and got.get("possible_complete") is False
+        and got.get("possible", {}).get(str(number("r", 0, "turn"))),
+    )
+
+
+def cut_after_the_count(sent, **cut):
+    """`find_all` of a board in this process, every run after the first one cut:
+    `stop=True` presses Stop then, `limit=True` leaves them no time."""
+    stop, real, runs = threading.Event(), thermo_solve._run, []
+
+    def run(*args, **kwargs):
+        if runs:
+            if cut.get("stop"):
+                stop.set()
+            if cut.get("limit"):
+                kwargs["time_limit"] = 0.0
+        runs.append(kwargs["mode"])
+        return real(*args, **kwargs)
+
+    thermo_solve._run = run
+    try:
+        return thermo_solve.solve(sent, stop=stop)
+    finally:
+        thermo_solve._run = real
+
+
+def cuts():
+    """The runs after the count, cut short: each by the time limit or Stop."""
+    clashing = board(marks={number("r", 0, "cross"): [1]})
+    for how in ("stop", "limit"):
+        got = cut_after_the_count(clashing, **{how: True})
+        check(
+            f"{how}: the run naming a clash is cut, the verdict stands (got {got})",
+            got["status"] == "infeasible"
+            and "clash" not in got
+            and got["stopped"] is (how == "stop"),
+        )
+    got = cut_after_the_count(board(), stop=True)
+    crosses = {key: got["forced_numbers"].get(key) for key in BORDER_CROSSES}
+    check(
+        f"stop after the count: its networks still answer (got {got['count']})",
+        got["stopped"] is True
+        and got["count_status"] == "capped"
+        and (got["forced_complete"], got["possible_complete"]) == (False, False)
+        and crosses == BORDER_CROSSES
+        and len(got["possible"]) == 64,
     )
 
 
@@ -315,6 +409,7 @@ def run(url, log):
         got["status"] == "infeasible" and got.get("clash") == ["marks r1 cross = 1"],
     )
     check_and_show_one(url)
+    stop_a_run(url)
 
     got = solve(url, board(givens=LOOP_GIVENS, mark_lines=[edge]))
     check(
@@ -370,6 +465,7 @@ def main():
         finally:
             server.kill()
             server.wait()
+    cuts()
     finish()
 
 

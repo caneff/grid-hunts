@@ -33,6 +33,7 @@ const CSS = `
 #penpa-bridge-card select { width: 100%; }
 #penpa-bridge-card [role=status] { margin: 8px 0; white-space: pre-wrap; }
 #penpa-bridge-card .pb-headline { font-size: 22px; font-weight: 700; }
+#penpa-bridge-card .pb-stop { width: 100%; padding: 8px; font-weight: 700; }
 #penpa-bridge-card .pb-find { width: 100%; padding: 8px; border-color: var(--ui-accent, #3b6fb6);
   background: var(--ui-accent, #3b6fb6); color: #fff; }
 #penpa-bridge-card .pb-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
@@ -45,9 +46,10 @@ const CSS = `
 
 // Build the card. `genres` maps a name to its page module, `picker` is
 // genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
-// resolves to a run and `clear()` removes the marks (card.mjs). Returns `refresh`, to call when the title or the
-// puzzle may have changed.
-export function mountCard (document, { store, genres, picker, getPu, title, send, clear }) {
+// resolves to a run, `stop()` cuts that run short and `clear()` removes the
+// marks (card.mjs). Returns `refresh`, to call when the title or the puzzle may
+// have changed.
+export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear }) {
   const window = document.defaultView
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props)
@@ -77,6 +79,9 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const showOne = button(ACTIONS.show_one, { title: 'grey preview, never held as truth' })
   const wipe = button('Clear marks', { title: 'removes every light-blue mark' })
   const actions = [find, check, showOne, wipe]
+  const buttons = el('div', {}, find, el('div', { className: 'pb-row' }, check, showOne, wipe))
+  // Takes the buttons' place while a run is going.
+  const halt = button('Stop', { className: 'pb-stop', title: 'ends the run; what it found is kept', hidden: true })
   const log = el('div')
 
   const number = (key, valid) => {
@@ -95,7 +100,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   }
 
   const panels = {
-    solve: el('div', {}, select, status, find, el('div', { className: 'pb-row' }, check, showOne, wipe)),
+    solve: el('div', {}, select, status, buttons, halt),
     log: el('div', {}, log),
     settings: el('div', {},
       el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
@@ -137,6 +142,8 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       panels[key].hidden = key !== open
     }
     spin.hidden = !running
+    buttons.hidden = running
+    halt.hidden = !running
     place()
     refresh()
   }
@@ -162,7 +169,11 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   for (const [pressed, action] of [[find, 'find_all'], [check, 'check'], [showOne, 'show_one']]) {
     pressed.addEventListener('click', async () => {
       running = true
-      say({ headline: 'solving...', lines: [] })
+      // While it runs the card names the action and counts its seconds.
+      const started = Date.now()
+      const tick = () => say({ headline: ACTIONS[action], lines: [`${Math.floor((Date.now() - started) / 1000)}s`] })
+      tick()
+      const ticking = window.setInterval(tick, 250)
       render()
       const at = new Date().toLocaleTimeString()
       let run
@@ -171,13 +182,23 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       } catch (error) {
         run = { action: ACTIONS[action], headline: 'Error', lines: [`error: ${error.message}`], marks: 'unknown', seconds: 0 }
       }
+      window.clearInterval(ticking)
       say(run)
       runs.unshift({ ...run, at })
       showRuns()
       running = false
+      halt.textContent = 'Stop'
       render()
     })
   }
+  halt.addEventListener('click', async () => {
+    try {
+      await stop()
+    } catch (error) {
+      // In the button: the status is rewritten as the seconds count.
+      halt.textContent = `Stop failed: ${error.message}. Try again`
+    }
+  })
   wipe.addEventListener('click', () => say(clear()))
   select.addEventListener('change', () => { picker.choose(select.value, title(), getPu()); refresh() })
   fold.addEventListener('click', () => { store.set('folded', !store.get('folded')); render() })

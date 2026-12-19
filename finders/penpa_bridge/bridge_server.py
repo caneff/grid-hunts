@@ -22,6 +22,10 @@ make this solver run.
 It answers with the genre's result, or `{"error": ...}`: 400 for a request it
 refuses, 500 when the solve fails. One solve runs at a time.
 
+`POST /stop` cuts short every solve in hand, running or waiting its turn, and
+answers `{"stopping": N}`, their number. Each of those `/solve` requests then
+answers what its genre had found.
+
 Each board and its answer are appended to `LOG/boards.jsonl` and the last one
 is `LOG/latest.json`, so an agent asked to look reads that file. LOG is the
 git-ignored `.scratch/penpa-bridge/` unless `--log` names another: a unique
@@ -109,6 +113,9 @@ def write_log(log_dir, entry):
 
 
 def make_handler(log_dir):
+    # The Stop event of each solve in hand.
+    stops, stops_lock = set(), threading.Lock()
+
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, body=b"", content_type=None, headers=()):
             self.send_response(code)
@@ -174,22 +181,37 @@ def make_handler(log_dir):
         def do_POST(self):
             if self._refused_origin():
                 return
+            if self.path == "/stop":
+                with stops_lock:
+                    for stop in stops:
+                        stop.set()
+                    stopping = len(stops)
+                self._reply(200, {"stopping": stopping})
+                return
             if self.path != "/solve":
                 self._reply(404, {"error": "not found"})
                 return
             try:
                 body = self.rfile.read(int(self.headers["Content-Length"]))
                 genre, action, board, limits = read_request(body)
-                with SOLVE_LOCK:
-                    result = GENRES[genre].ACTIONS[action](board, **limits)
-                    entry = {
-                        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                        "genre": genre,
-                        "action": action,
-                        "board": board,
-                        "result": result,
-                    }
-                    write_log(log_dir, entry)
+                stop = threading.Event()
+                with stops_lock:
+                    stops.add(stop)
+                try:
+                    with SOLVE_LOCK:
+                        solve = GENRES[genre].ACTIONS[action]
+                        result = solve(board, stop=stop, **limits)
+                        entry = {
+                            "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                            "genre": genre,
+                            "action": action,
+                            "board": board,
+                            "result": result,
+                        }
+                        write_log(log_dir, entry)
+                finally:
+                    with stops_lock:
+                        stops.discard(stop)
             except Refused as refusal:
                 self._reply(400, {"error": str(refusal)})
                 return
