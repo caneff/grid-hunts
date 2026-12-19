@@ -92,7 +92,7 @@ test('find all writes light-blue marks, one undo removes them, the next reads th
   const { findAll, status } = cardOf(page)
   const written = { numbers: ['0', '0'], lines: 4 }
 
-  assert.match(await findAll(), /^1 network\nnetworks: 1 \(every network found\)\nunique!/)
+  assert.match(await findAll(), /^1 network\nevery network found\nunique!/)
   assert.deepEqual(await marks(page), written)
   await page.keyboard.press('Control+z')
   assert.deepEqual(await marks(page), { numbers: [], lines: 0 }, 'one undo takes back the answer')
@@ -148,7 +148,7 @@ test('tabs switch, settings reach the receiver, the log lists runs newest first'
 
   await tab('Solve').click()
   const sent = page.waitForRequest((request) => request.url().endsWith('/solve'))
-  assert.match(await findAll(), /networks: 7\+ \(stopped at the cap of 7\)/)
+  assert.match(await findAll(), /^7\+ networks\nstopped at the cap of 7\n/)
   const body = (await sent).postDataJSON()
   assert.deepEqual([body.cap, body.seconds], [7, 9])
   await findAll()
@@ -209,4 +209,69 @@ test('a press on a thermometer\'s tip reopens it, unless the setting is off', ()
   await tab('Settings').click()
   await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).uncheck()
   assert.equal(await press(), 2)
+}))
+
+// Every line of the Problem layer as its style, sorted.
+const styles = (page) => page.evaluate(() => Object.values(pu.pu_q.line).sort())
+
+// Press a button that solves and return what the card then says.
+async function press (page, name) {
+  const { card, status } = cardOf(page)
+  const before = await card.locator('article').count()
+  await card.getByRole('button', { name }).click()
+  await card.locator('article').nth(before).waitFor({ state: 'attached' })
+  return status.innerText()
+}
+
+const setUp = async (page) => {
+  await page.evaluate((givens) => { Object.assign(pu.pu_q.number, givens); pu.redraw() }, GIVENS)
+  await retitle(page, 'A U-Bahn')
+}
+
+test('check writes nothing', () => withPage(async (page) => {
+  await setUp(page)
+  const before = await page.evaluate(() => JSON.stringify([pu.pu_q, pu.pu_a]))
+  assert.match(await press(page, 'Check'), /^Unique\n/)
+  assert.equal(await page.evaluate(() => JSON.stringify([pu.pu_q, pu.pu_a])), before)
+}))
+
+test('show one draws grey lines, never sent, that find all removes', () => withPage(async (page) => {
+  await setUp(page)
+  assert.match(await press(page, 'Show one network'), /^One network\n/)
+  assert.deepEqual(await marks(page), { numbers: [], lines: 0 })
+  assert.deepEqual(await styles(page), [5, 5, 5, 5])
+  const sent = page.waitForRequest((request) => request.url().endsWith('/solve'))
+  await press(page, 'Find all + candidates')
+  assert.deepEqual((await sent).postDataJSON().board.mark_lines, [])
+  assert.deepEqual(await styles(page), [9, 9, 9, 9])
+}))
+
+test('clear removes every light-blue mark and the preview, and one undo restores the marks', () => withPage(async (page) => {
+  await setUp(page)
+  const { card, status } = cardOf(page)
+  await press(page, 'Find all + candidates')
+  await page.evaluate(() => { delete pu.pu_q.line[Object.keys(pu.pu_q.line)[0]]; pu.redraw() })
+  await press(page, 'Show one network')
+  assert.deepEqual(await styles(page), [5, 9, 9, 9])
+  await card.getByRole('button', { name: 'Clear marks' }).click()
+  assert.match(await status.innerText(), /^Marks cleared\nremoved: 2 cells, 3 lines/)
+  assert.deepEqual(await marks(page), { numbers: [], lines: 0 })
+  assert.deepEqual(await styles(page), [])
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(await marks(page), { numbers: ['0', '0'], lines: 3 })
+}))
+
+test('with clear marks first on, find all ignores old marks and one undo restores them', () => withPage(async (page) => {
+  await setUp(page)
+  const { card, tab } = cardOf(page)
+  // A wrong mark: held as truth it would clash, row 3's cross being 0.
+  const old = await page.evaluate((key) => { pu.pu_q.number[key] = ['4', 8, '1']; pu.redraw(); return key }, 2 + 8 * NX0)
+  await tab('Settings').click()
+  await card.getByRole('checkbox', { name: 'Clear marks first' }).check()
+  await tab('Solve').click()
+  assert.match(await press(page, 'Find all + candidates'), /^1 network\n/)
+  assert.deepEqual(await marks(page), { numbers: ['0', '0'], lines: 4 })
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(await marks(page), { numbers: ['4'], lines: 0 })
+  assert.equal(await page.evaluate((key) => pu.pu_q.number[key][0], old), '4')
 }))

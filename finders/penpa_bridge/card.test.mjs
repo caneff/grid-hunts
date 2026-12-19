@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as genre from '../ubahn/thermo_page.mjs'
-import { findAll, report } from './card.mjs'
+import { clear, report, send } from './card.mjs'
 import { fakePu } from './fake_pu.mjs'
 
 const found = {
@@ -26,14 +26,14 @@ const found = {
 
 const limits = { cap: 7, seconds: 2.5 }
 
-function send (pu, reply, { onFetch = () => {}, getPu = () => pu } = {}) {
+function press (pu, reply, { action = 'find_all', clearFirst, onFetch = () => {}, getPu = () => pu } = {}) {
   const sent = []
   const fetch = async (url, options) => {
     sent.push({ url: String(url), body: JSON.parse(options.body) })
     onFetch()
     return { ok: !reply.error, status: 200, json: async () => reply }
   }
-  return findAll({ getPu, genre, name: 'ubahn-slow-thermo', base: 'http://localhost:1/', fetch, limits })
+  return send({ action, clearFirst, getPu, genre, name: 'ubahn-slow-thermo', base: 'http://localhost:1/', fetch, limits })
     .then((run) => ({ run, sent }))
 }
 
@@ -41,7 +41,7 @@ const text = (run) => [run.headline, ...run.lines].join('\n')
 
 test('find all posts the board with its marks and limits and writes the answer', async () => {
   const pu = fakePu({ number: { 99: ['01', 8, '5'] }, line: { '104,105': 9 } })
-  const { run, sent } = await send(pu, { ...found, marks: 1, mark_lines: 1 })
+  const { run, sent } = await press(pu, { ...found, marks: 1, mark_lines: 1 })
   assert.equal(sent[0].url, 'http://localhost:1/solve')
   assert.deepEqual(sent[0].body, {
     genre: 'ubahn-slow-thermo',
@@ -52,7 +52,7 @@ test('find all posts the board with its marks and limits and writes the answer',
   })
   assert.deepEqual(pu.pu_q.number[98], ['2', 8, '1'])
   assert.equal(pu.pu_q.line['102,103'], 9)
-  assert.equal(pu.redraws, 1)
+  assert.equal(pu.redraws, 2)
   assert.equal(run.action, 'Find all + candidates')
   assert.equal(run.headline, '1 network')
   assert.equal(run.seconds, 0.1)
@@ -61,7 +61,7 @@ test('find all posts the board with its marks and limits and writes the answer',
 
 test('a refusal is shown and nothing is written', async () => {
   const pu = fakePu()
-  const { run } = await send(pu, { error: 'unknown genre' })
+  const { run } = await press(pu, { error: 'unknown genre' })
   assert.equal(text(run), 'Error\nerror: unknown genre')
   assert.equal(run.marks, 'none')
   assert.equal(pu.history.length, 0)
@@ -69,7 +69,7 @@ test('a refusal is shown and nothing is written', async () => {
 
 test('a receiver that is not there is said so', async () => {
   const fetch = async () => { throw new TypeError('Failed to fetch') }
-  const run = await findAll({ getPu: () => fakePu(), genre, name: 'g', base: 'http://localhost:1/', fetch, limits })
+  const run = await send({ action: 'find_all', getPu: () => fakePu(), genre, name: 'g', base: 'http://localhost:1/', fetch, limits })
   assert.match(text(run), /no answer from http:\/\/localhost:1\//)
   assert.equal(typeof run.seconds, 'number')
 })
@@ -77,7 +77,7 @@ test('a receiver that is not there is said so', async () => {
 test('an answer for a board that was replaced is not written', async () => {
   const sent = fakePu()
   let current = sent
-  const { run } = await send(sent, found, { getPu: () => current, onFetch: () => { current = fakePu() } })
+  const { run } = await press(sent, found, { getPu: () => current, onFetch: () => { current = fakePu() } })
   assert.match(text(run), /board changed/)
   assert.equal(sent.history.length, 0)
   assert.equal(current.history.length, 0)
@@ -85,11 +85,11 @@ test('an answer for a board that was replaced is not written', async () => {
 
 test('the verdict counts the networks and says why the count stopped', () => {
   assert.equal(report(found).headline, '1 network')
-  assert.match(text(report(found)), /networks: 1 \(every network found\)\nunique!\nforced numbers: 1, forced edges: 1/)
+  assert.match(text(report(found)), /^1 network\nevery network found\nunique!\nforced numbers: 1, forced edges: 1/)
   const capped = report({ ...found, count: 7, cap: 7, count_status: 'capped' })
   assert.equal(capped.headline, '7+ networks')
-  assert.match(text(capped), /networks: 7\+ \(stopped at the cap of 7\)/)
-  assert.match(text(report({ ...found, count: 7, count_status: 'timeout' })), /7\+ \(stopped at the time limit\)/)
+  assert.match(text(capped), /^7\+ networks\nstopped at the cap of 7\n/)
+  assert.match(text(report({ ...found, count: 7, count_status: 'timeout' })), /^7\+ networks\nstopped at the time limit\n/)
   assert.doesNotMatch(text(report(found)), /cut short/)
 })
 
@@ -105,4 +105,72 @@ test('the verdict names the marks it rests on and the clash it found', () => {
   const clash = report({ ...found, status: 'infeasible', count: 0, clash: ['given r1 turn = 2'] })
   assert.equal(clash.headline, 'No network')
   assert.match(text(clash), /These clash:\n {2}given r1 turn = 2/)
+})
+
+const marked = () => fakePu({ number: { 99: ['01', 8, '5'], 100: ['3', 1, '1'] }, line: { '104,105': 9, '105,106': 3 } })
+
+test('check writes nothing and reads unique, not unique or no network', async () => {
+  const pu = marked()
+  const before = structuredClone(pu.pu_q)
+  const { run: unique, sent } = await press(pu, found, { action: 'check' })
+  assert.equal(sent[0].body.action, 'check')
+  assert.equal(unique.action, 'Check')
+  assert.equal(unique.headline, 'Unique')
+  assert.deepEqual(pu.pu_q, before)
+  assert.equal(pu.history.length, 0)
+  assert.equal(report({ ...found, count: 2, count_status: 'capped' }, 'check').headline, 'Not unique')
+  assert.equal(report({ ...found, count_status: 'timeout' }, 'check').headline, 'No answer yet')
+  const clash = report({ ...found, status: 'infeasible', count: 0, clash: ['given r1 turn = 2'] }, 'check')
+  assert.equal(clash.headline, 'No network')
+  assert.match(text(clash), /given r1 turn = 2/)
+})
+
+test('show one draws grey outside the undo history, never sends it, and the next action removes it', async () => {
+  const pu = marked()
+  const edges = [[102, 103], [104, 105], [105, 106]]
+  const { run: shown, sent } = await press(pu, { ...found, edges }, { action: 'show_one', clearFirst: true })
+  assert.equal(sent[0].body.action, 'show_one')
+  assert.equal(shown.headline, 'One network')
+  assert.deepEqual(pu.pu_q.line, { '102,103': 5, '104,105': 9, '105,106': 3 }, 'only edges with no line, marks kept')
+  assert.equal(pu.history.length, 0)
+  const next = await press(pu, found, { action: 'check' })
+  assert.deepEqual(next.sent[0].body.board.mark_lines, [[104, 105]])
+  assert.deepEqual(pu.pu_q.line, { '104,105': 9, '105,106': 3 })
+})
+
+test('a grey line the setter drew is not the preview', async () => {
+  const pu = fakePu({ line: { '110,111': 5 } })
+  await press(pu, { ...found, edges: [[102, 103], [103, 104]] }, { action: 'show_one' })
+  pu.pu_q.line['103,104'] = 3 // and a previewed edge they redrew
+  clear(pu)
+  assert.deepEqual(pu.pu_q.line, { '110,111': 5, '103,104': 3 })
+})
+
+test('clear removes every light-blue mark as one undo step, and the preview', async () => {
+  const pu = marked()
+  await press(pu, { ...found, edges: [[102, 103]] }, { action: 'show_one' })
+  const said = clear(pu)
+  assert.deepEqual(said.lines, ['removed: 1 cells, 1 lines'])
+  assert.deepEqual(pu.pu_q.number, { 100: ['3', 1, '1'] })
+  assert.deepEqual(pu.pu_q.line, { '105,106': 3 })
+  pu.undoGroup()
+  assert.deepEqual(pu.pu_q, marked().pu_q)
+})
+
+test('clear marks first sends the puzzle alone, in one undo step with the answer', async () => {
+  const pu = marked()
+  const { sent } = await press(pu, found, { clearFirst: true })
+  assert.deepEqual([sent[0].body.board.marks, sent[0].body.board.mark_lines], [{}, []])
+  assert.deepEqual(pu.pu_q.line, { '105,106': 3, '102,103': 9 })
+  pu.undoGroup()
+  assert.deepEqual(pu.pu_q, marked().pu_q)
+})
+
+test('check with clear marks first removes them, and a failed run says so', async () => {
+  const pu = marked()
+  const { run: said, sent } = await press(pu, { error: 'no' }, { action: 'check', clearFirst: true })
+  assert.deepEqual(sent[0].body.board.mark_lines, [])
+  assert.match(text(said), /cleared first: undo restores them/)
+  pu.undoGroup()
+  assert.deepEqual(pu.pu_q, marked().pu_q)
 })

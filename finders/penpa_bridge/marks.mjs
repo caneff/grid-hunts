@@ -6,6 +6,10 @@
 export const MARK_NUMBER = 8 // style.js set_font_style
 export const MARK_LINE = 9 // style.js set_line_style
 
+// Show one network's grey (style.js set_line_style), which a setter can also
+// draw with: the preview is told apart by the keys it drew, kept on `pu`.
+export const PREVIEW_LINE = 5
+
 export const isMark = (value) => Array.isArray(value) && value[1] === MARK_NUMBER
 
 // From this value up a run of digits no longer reads one value a digit, so
@@ -47,23 +51,54 @@ export function readMarks (pu, maxValue) {
 
 // Every write of `fn` goes through Penpa+'s own record(), in the Problem
 // layer, under one group number, so one undo takes back all of them.
-function batch (pu, fn) {
+// A `value` of undefined removes the entry. Returns the group, for a later
+// batch to join.
+function batch (pu, fn, group = ++pu.undoredo_counter) {
   const layer = pu.mode.qa
   pu.mode.qa = 'pu_q'
-  const group = ++pu.undoredo_counter
   try {
     fn((arr, key, value) => {
       pu.record(arr, key, group)
-      pu.pu_q[arr][key] = value
+      if (value === undefined) delete pu.pu_q[arr][key]
+      else pu.pu_q[arr][key] = value
     })
   } finally {
     pu.mode.qa = layer
   }
+  return group
+}
+
+// Remove every light-blue mark, number and line, as one undo step. Returns how
+// many of each went, and the undo group.
+export function clearMarks (pu) {
+  const cells = Object.keys(pu.pu_q.number).filter((key) => isMark(pu.pu_q.number[key]))
+  const lines = Object.keys(pu.pu_q.line).filter((key) => pu.pu_q.line[key] === MARK_LINE)
+  const group = batch(pu, (set) => {
+    for (const key of cells) set('number', key)
+    for (const key of lines) set('line', key)
+  })
+  return { cells: cells.length, lines: lines.length, group }
+}
+
+// The preview is not an answer: it stays out of the undo history, and only
+// edges with no line yet are drawn.
+export function drawPreview (pu, lines) {
+  pu.bridgePreview = lines.map(([a, b]) => `${a},${b}`).filter((key) => !pu.pu_q.line[key])
+  for (const key of pu.bridgePreview) pu.pu_q.line[key] = PREVIEW_LINE
+}
+
+// A line the setter has since changed is theirs, and stays.
+export function clearPreview (pu) {
+  for (const key of pu.bridgePreview ?? []) {
+    if (pu.pu_q.line[key] === PREVIEW_LINE) delete pu.pu_q.line[key]
+  }
+  pu.bridgePreview = []
 }
 
 // `answer` is {numbers: {index: values}, lines: [[index, index]]}. A cell
 // holding anything but a mark is a given, and a line already there stays.
-export function writeAnswer (pu, { numbers, lines }, maxValue) {
+// `group` joins the answer to an earlier batch's undo step.
+export function writeAnswer (pu, { numbers, lines }, maxValue, group) {
   batch(pu, (set) => {
     for (const [key, values] of Object.entries(numbers)) {
       const old = pu.pu_q.number[key]
@@ -76,5 +111,5 @@ export function writeAnswer (pu, { numbers, lines }, maxValue) {
       const key = `${a},${b}`
       if (!pu.pu_q.line[key]) set('line', key, MARK_LINE)
     }
-  })
+  }, group)
 }

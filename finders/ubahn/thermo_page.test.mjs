@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakePu } from '../penpa_bridge/fake_pu.mjs'
-import { answer, maxValue, read } from './thermo_page.mjs'
+import { answer, maxValue, preview, read } from './thermo_page.mjs'
 
 test('the board is the size, both layers\' thermometers and the givens', () => {
   const pu = fakePu({
@@ -44,4 +44,9 @@ test('a run cut short draws what it found, several values over one forced', () =
 
 test('an answer with no network draws nothing', () => {
   assert.deepEqual(answer({ status: 'infeasible', clash: [] }), { numbers: {}, lines: [] })
+})
+
+test('a show-one answer previews its edges', () => {
+  assert.deepEqual(preview({ edges: [[102, 103]] }), [[102, 103]])
+  assert.deepEqual(preview({ status: 'infeasible' }), [])
 })
