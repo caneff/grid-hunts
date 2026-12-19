@@ -140,9 +140,10 @@ test('show one draws grey outside the undo history, never sends it, and the next
 
 test('a grey line the setter drew is not the preview', async () => {
   const pu = fakePu({ line: { '110,111': 5 } })
-  await press(pu, { ...found, edges: [[102, 103]] }, { action: 'show_one' })
+  await press(pu, { ...found, edges: [[102, 103], [103, 104]] }, { action: 'show_one' })
+  pu.pu_q.line['103,104'] = 3 // and a previewed edge they redrew
   clear(pu)
-  assert.deepEqual(pu.pu_q.line, { '110,111': 5 })
+  assert.deepEqual(pu.pu_q.line, { '110,111': 5, '103,104': 3 })
 })
 
 test('clear removes every light-blue mark as one undo step, and the preview', async () => {
