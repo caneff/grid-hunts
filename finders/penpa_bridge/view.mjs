@@ -5,6 +5,11 @@
 
 import { ACTIONS } from './card.mjs'
 
+// The Windows link that starts the receiver's service
+// (penpa-bridge-protocol.reg). penpa-bridge.user.js offers it too, for a page
+// loaded with no receiver to serve this module.
+const START_LINK = 'penpa-bridge://start'
+
 const TABS = { solve: 'Solve', log: 'Log', settings: 'Settings' }
 
 const CSS = `
@@ -36,6 +41,10 @@ const CSS = `
 #penpa-bridge-card .pb-stop { width: 100%; padding: 8px; font-weight: 700; }
 #penpa-bridge-card .pb-find { width: 100%; padding: 8px; border-color: var(--ui-accent, #3b6fb6);
   background: var(--ui-accent, #3b6fb6); color: #fff; }
+#penpa-bridge-card .pb-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
+  background: var(--ui-bad, #c0392b); }
+#penpa-bridge-card .pb-start { display: inline-block; margin-top: 8px; padding: 8px 12px; text-decoration: none;
+  border-radius: var(--ui-radius-s, 4px); background: var(--ui-accent, #3b6fb6); color: #fff; }
 #penpa-bridge-card .pb-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
 #penpa-bridge-card article { border-left: 3px solid var(--ui-card-edge, #cfc9bb); padding: 2px 8px; margin: 0 0 8px; }
 #penpa-bridge-card article div { white-space: pre-wrap; font-size: 12px; }
@@ -46,10 +55,10 @@ const CSS = `
 
 // Build the card. `genres` maps a name to its page module, `picker` is
 // genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
-// resolves to a run, `stop()` cuts that run short and `clear()` removes the
-// marks (card.mjs). Returns `refresh`, to call when the title or the puzzle may
+// resolves to a run, `stop()` cuts that run short, `clear()` removes the marks
+// and `reachable()` resolves once the receiver answers (card.mjs). Returns `refresh`, to call when the title or the puzzle may
 // have changed.
-export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear }) {
+export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear, reachable }) {
   const window = document.defaultView
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props)
@@ -59,6 +68,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const button = (textContent, props) => el('button', { type: 'button', textContent, ...props })
   const runs = [] // newest first, for this page session
   let running = false
+  let down = false // the receiver does not answer
 
   const fold = button('', { ariaLabel: 'fold' })
   const name = el('span', { className: 'pb-title' })
@@ -83,6 +93,12 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   // Takes the buttons' place while a run is going.
   const halt = button('Stop', { className: 'pb-stop', title: 'ends the run; what it found is kept', hidden: true })
   const log = el('div')
+  // Takes the Solve tab while the receiver is not there.
+  const offer = el('div', { hidden: true },
+    el('div', {}, el('span', { className: 'pb-dot' }), 'The solver is not running.'),
+    el('a', { href: START_LINK, className: 'pb-start', textContent: 'Start server' }))
+  const note = el('div') // what a lost run left to say
+  offer.append(note)
 
   const number = (key, valid) => {
     const input = el('input', { type: 'number', min: '1', value: store.get(key) })
@@ -100,7 +116,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   }
 
   const panels = {
-    solve: el('div', {}, select, status, buttons, halt),
+    solve: el('div', {}, select, status, buttons, halt, offer),
     log: el('div', {}, log),
     settings: el('div', {},
       el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
@@ -142,8 +158,10 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       panels[key].hidden = key !== open
     }
     spin.hidden = !running
-    buttons.hidden = running
+    select.hidden = status.hidden = down
+    buttons.hidden = running || down
     halt.hidden = !running
+    offer.hidden = !down
     place()
     refresh()
   }
@@ -188,6 +206,13 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       showRuns()
       running = false
       halt.textContent = 'Stop'
+      down = Boolean(run.down)
+      render()
+      if (!down) return
+      note.textContent = run.undo ?? ''
+      await reachable()
+      down = false
+      say({ headline: '', lines: run.undo ? [run.undo] : [] })
       render()
     })
   }

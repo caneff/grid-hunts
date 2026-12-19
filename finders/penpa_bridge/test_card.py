@@ -8,6 +8,7 @@ naming the one-time command.
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,13 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+def free_port():
+    """A port with nothing on it, for the receiver the test starts later."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 def main():
     if not installed():
         check(f"the card test's tools are installed; run once: {INSTALL}", False)
@@ -72,6 +80,9 @@ def main():
                     "PAGE_URL": f"http://127.0.0.1:{pages.server_address[1]}/",
                     "BRIDGE_URL": line.split("listening on ")[1].split(",")[0],
                     "INSTALL": INSTALL,
+                    "DOWN_PORT": str(free_port()),
+                    "PYTHON": sys.executable,
+                    "SERVER_LOG": str(Path(tmp) / "down-log"),
                 },
                 capture_output=True,
                 text=True,

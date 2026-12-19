@@ -6,6 +6,8 @@ never one of Chris's drafts.
 """
 
 import json
+import shlex
+import socket
 import subprocess
 import sys
 import tempfile
@@ -332,6 +334,81 @@ def cuts():
     )
 
 
+def start(log, *args):
+    """A receiver on a free port and its address."""
+    server = subprocess.Popen(
+        [
+            sys.executable,
+            str(HERE / "bridge_server.py"),
+            *("--port", "0", "--log", str(log), *args),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    line = server.stdout.readline()
+    check(f"the receiver says where it listens ({line!r})", "http://" in line)
+    return server, line.split("listening on ")[-1].split(",")[0]
+
+
+def exit_code(server, seconds):
+    """The receiver's exit status, or None if it is still up after `seconds`."""
+    try:
+        return server.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def idle_exit(log):
+    """`--idle-exit`: up while requests come, gone after that long without."""
+    limit = 2
+    server, url = start(log, "--idle-exit", str(limit))
+    try:
+        for _ in range(8):  # twice the limit, a request every quarter of it
+            time.sleep(limit / 4)
+            fetch(f"{url}/ping")
+        check("requests in time keep the receiver up", server.poll() is None)
+        got = solve(url, board(), cap=10_000_000, seconds=limit + 1)
+        check(
+            f"a solve longer than the limit is answered (got {got.get('status')})",
+            got.get("status") == "found" and got.get("seconds") > limit,
+        )
+        check(
+            "the limit counts from the end of that solve",
+            exit_code(server, limit / 2) is None,
+        )
+        # A connection that sends nothing is no request.
+        with socket.create_connection(("127.0.0.1", int(url.rsplit(":", 1)[1]))):
+            code = exit_code(server, limit * 4)
+        check(f"the idle receiver exits cleanly (got {code})", code == 0)
+    finally:
+        server.kill()
+        server.wait()
+
+
+def install_files():
+    """The systemd unit and the Windows link that starts it."""
+    unit = (HERE / "penpa-bridge.service").read_text().splitlines()
+    for line in ("MemoryMax=512M", "Restart=on-failure"):
+        check(f"the unit has {line}", line in unit)
+    command = shlex.split(
+        next((u for u in unit if u.startswith("ExecStart=")), "ExecStart=")[10:]
+    )
+    after = command[
+        next((i + 1 for i, w in enumerate(command) if "bridge_server" in w), 0) :
+    ]
+    check(
+        f"the unit sets 30 idle minutes (got {after})", after == ["--idle-exit", "1800"]
+    )
+    link = (HERE / "penpa-bridge-protocol.reg").read_bytes()
+    check(
+        "the registry file maps penpa-bridge:// to the unit's start",
+        link.startswith(b"Windows Registry Editor Version 5.00\r\n")
+        and b"[HKEY_CURRENT_USER\\Software\\Classes\\penpa-bridge]" in link
+        and b'"URL Protocol"=""' in link
+        and b'@="wsl.exe systemctl --user start penpa-bridge"' in link,
+    )
+
+
 def run(url, log):
     with urllib.request.urlopen(f"{url}/ping", timeout=60) as response:
         check("ping answers", json.load(response) == {"ok": True})
@@ -465,6 +542,8 @@ def main():
         finally:
             server.kill()
             server.wait()
+        idle_exit(log)
+    install_files()
     cuts()
     finish()
 

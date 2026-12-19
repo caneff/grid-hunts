@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as genre from '../ubahn/thermo_page.mjs'
-import { clear, report, send, stop } from './card.mjs'
+import { clear, ping, report, send, stop, waitForServer } from './card.mjs'
 import { fakePu } from './fake_pu.mjs'
 
 const found = {
@@ -196,4 +196,31 @@ test('a stopped run says Stop cut it, and not the time limit', () => {
   const clash = { ...found, status: 'infeasible', count: 0 }
   assert.match(text(report({ ...clash, stopped: true })), /not named: stopped first/)
   assert.match(text(report(clash)), /not named: the time limit came first/)
+})
+
+test('ping is true only for a receiver that answers', async () => {
+  const asked = []
+  const answers = (ok) => async (url) => { asked.push(String(url)); return { ok } }
+  assert.equal(await ping({ base: 'http://localhost:1/', fetch: answers(true) }), true)
+  assert.deepEqual(asked, ['http://localhost:1/ping'])
+  assert.equal(await ping({ base: 'http://localhost:1/', fetch: answers(false) }), false)
+  assert.equal(await ping({ base: 'http://localhost:1/', fetch: async () => { throw new TypeError('Failed to fetch') } }), false)
+})
+
+test('waiting for the receiver retries until it answers', async () => {
+  let asked = 0
+  let paused = 0
+  const fetch = async () => { if (++asked < 4) throw new TypeError('Failed to fetch'); return { ok: true } }
+  await waitForServer({ base: 'http://localhost:1/', fetch, pause: async () => { paused++ } })
+  assert.deepEqual([asked, paused], [4, 3])
+})
+
+test('a run is marked down only when the receiver no longer answers a ping', async () => {
+  const run = (fetch, clearFirst) => send({ action: 'find_all', clearFirst, getPu: () => marked(), genre, name: 'g', base: 'http://localhost:1/', fetch, limits })
+  const gone = async () => { throw new TypeError('Failed to fetch') }
+  assert.equal((await run(gone)).down, true)
+  assert.equal((await run(gone)).undo, undefined)
+  assert.match((await run(gone, true)).undo, /undo restores them/)
+  const up = async (url) => { if (String(url).endsWith('/solve')) throw new TypeError('cut'); return { ok: true } }
+  assert.equal((await run(up)).down, false)
 })
