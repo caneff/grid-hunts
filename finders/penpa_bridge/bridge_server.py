@@ -47,7 +47,18 @@ import thermo_solve
 
 GENRES = {thermo_solve.GENRE: thermo_solve}
 SOLVE_LOCK = threading.Lock()
-MODULES = {name: HERE / name for name in ("main.mjs", "card.mjs", "marks.mjs")}
+MODULES = {
+    name: HERE / name
+    for name in (
+        "main.mjs",
+        "view.mjs",
+        "card.mjs",
+        "marks.mjs",
+        "settings.mjs",
+        "genre_pick.mjs",
+        "tipdrag.mjs",
+    )
+}
 # Penpa+ on the fork and upstream (whose links Chris's browser forwards to the
 # fork), and a page served from this box, as the card's test serves one.
 ALLOWED_ORIGIN = re.compile(

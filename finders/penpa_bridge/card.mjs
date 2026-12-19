@@ -1,82 +1,67 @@
-// The solver card: one button that sends the board to the local receiver and
-// writes the answer onto the puzzle as light-blue marks.
+// The card's one send, "find all", and what the card says about it. view.mjs
+// draws the card.
 import { isMark, readMarks, writeAnswer } from './marks.mjs'
 
-// The line(s) the card shows for an answer.
-export function describe (r) {
-  if (r.error) return `error: ${r.error}`
+const FIND_ALL = 'Find all + candidates'
+
+const marksUsed = (cells, lines) => cells || lines ? `${cells} cells, ${lines} lines` : 'none'
+
+// An answer as the card shows it: the headline in large and the lines under it.
+export function report (r) {
+  const marks = marksUsed(r.marks, r.mark_lines)
   const tail = [`thermos: ${r.thermos}, givens: ${r.givens}, ${r.seconds}s`, ...r.warnings]
-  const based = r.marks || r.mark_lines
-  if (based) tail.unshift(`using the light-blue marks: ${r.marks} cells, ${r.mark_lines} lines`)
+  if (marks !== 'none') tail.unshift(`based on the light-blue marks (${marks})`)
+  const show = (headline, lines) => ({ headline, lines: [...lines, ...tail], marks, seconds: r.seconds })
   if (r.status === 'infeasible') {
     const clash = r.clash?.length ? r.clash.map((c) => `  ${c}`) : ['  (the rules alone)']
-    return ['no network. These clash:', ...clash, ...tail].join('\n')
+    return show('No network', ['These clash:', ...clash])
   }
-  if (r.status !== 'found') return ['no network found before the time limit', ...tail].join('\n')
+  if (r.status !== 'found') return show('No answer yet', ['no network found before the time limit'])
+  const plus = r.count_status === 'exact' ? '' : '+'
   const why = {
-    exact: `${r.count} (every network found${based ? ', based on the light-blue marks' : ''})`,
-    capped: `${r.count}+ (stopped at the cap of ${r.cap})`,
-    timeout: `${r.count}+ (stopped at the time limit)`
+    exact: 'every network found',
+    capped: `stopped at the cap of ${r.cap}`,
+    timeout: 'stopped at the time limit'
   }[r.count_status]
-  const lines = [`networks: ${why}`]
-  if (r.count === 1 && r.count_status === 'exact') lines.push('unique!')
+  const lines = [`networks: ${r.count}${plus} (${why})`]
+  if (r.count === 1 && !plus) lines.push('unique!')
   lines.push(`forced numbers: ${Object.keys(r.forced_numbers).length}, forced edges: ${r.forced_edges.length}`)
   if (!r.forced_complete) lines.push('forced: cut short by the time limit, may be wrong (clear the marks to redo)')
   if (!r.possible_complete) lines.push('candidates: cut short by the time limit, may be too narrow (clear the marks to redo)')
-  return [...lines, ...tail].join('\n')
+  return show(`${r.count}${plus} network${r.count === 1 && !plus ? '' : 's'}`, lines)
 }
 
-// One "find all": post the board, write the answer, return what to say.
-export async function findAll ({ getPu, genre, name, base, fetch }) {
+// One "find all": post the board with the settings' limits, write the answer,
+// return the run for the card and its log.
+export async function findAll ({ getPu, genre, name, base, fetch, limits: { cap, seconds } }) {
+  const started = Date.now()
   const pu = getPu()
   const size = `${pu.nx}x${pu.ny}`
   const max = genre.maxValue(pu)
   const board = { ...genre.read(pu, isMark), ...readMarks(pu, max) }
+  const unanswered = (headline, line) => ({
+    action: FIND_ALL,
+    headline,
+    lines: [line],
+    marks: marksUsed(Object.keys(board.marks).length, board.mark_lines.length),
+    seconds: (Date.now() - started) / 1000
+  })
   let result
   try {
     const response = await fetch(new URL('solve', base), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ genre: name, action: 'find_all', board })
+      body: JSON.stringify({ genre: name, action: 'find_all', board, cap, seconds })
     })
     result = await response.json()
   } catch (error) {
-    return `no answer from ${base} (is the solver running?): ${error.message}`
+    return unanswered('Error', `no answer from ${base} (is the solver running?): ${error.message}`)
   }
-  if (!result.error) {
-    if (getPu() !== pu || `${pu.nx}x${pu.ny}` !== size) return 'the board changed during the solve: nothing written'
-    writeAnswer(pu, genre.answer(result), max)
-    pu.redraw()
+  if (result.error) return unanswered('Error', `error: ${result.error}`)
+  if (getPu() !== pu || `${pu.nx}x${pu.ny}` !== size) {
+    return unanswered('Nothing written', 'the board changed during the solve: nothing written')
   }
-  return describe(result)
-}
-
-// The card itself, floating at the bottom right. Its colours are its own:
-// the fork's dark theme would otherwise show pale text on the white box.
-export function mountCard (document, send) {
-  const card = document.createElement('div')
-  card.id = 'penpa-bridge-card'
-  card.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;background:#fff;color:#111;' +
-    'border:1px solid #888;padding:6px 8px;font:12px sans-serif;max-width:320px;box-shadow:0 1px 4px rgba(0,0,0,.3)'
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = 'Find all + candidates'
-  const status = document.createElement('div')
-  status.setAttribute('role', 'status')
-  status.style.whiteSpace = 'pre-wrap'
-  button.addEventListener('click', async () => {
-    button.disabled = true
-    status.textContent = 'solving...'
-    try {
-      status.textContent = await send()
-    } catch (error) {
-      status.textContent = `error: ${error.message}`
-    } finally {
-      button.disabled = false
-      button.blur() // Penpa+ hotkeys go on working
-    }
-  })
-  card.append(button, status)
-  document.body.append(card)
-  return card
+  writeAnswer(pu, genre.answer(result), max)
+  pu.redraw()
+  return { action: FIND_ALL, ...report(result) }
 }

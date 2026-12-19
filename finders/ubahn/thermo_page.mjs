@@ -2,6 +2,12 @@
 // Python module): what a board reads from Penpa+'s `pu`, and which marks an
 // answer draws. The bridge serves it to the page and owns the rest.
 
+// What the card's genre dropdown and header call it, and the puzzle titles
+// that pick it.
+export const label = 'U-Bahn slow thermometers'
+export const title = 'U-Bahn solver'
+export const matchesTitle = (puzzleTitle) => /u-bahn/i.test(puzzleTitle)
+
 // Number strips above and left of the grid: cross, branch, straight, turn.
 const STRIPS = 4
 

@@ -1,5 +1,6 @@
-"""The bridge's page modules under `node --test` (#255): the shell's marks and
-card, and each genre's page module, with a fake `pu` and a fake `fetch`.
+"""The bridge's page modules under `node --test` (#255): the shell's marks,
+card, settings, genre pick and tip-drag, and each genre's page module, with a
+fake `pu`, `fetch` and `localStorage`.
 
     uv run finders/penpa_bridge/test_page_modules.py
 """
@@ -16,6 +17,9 @@ from cli_checks import check, finish
 SUITES = (
     HERE / "marks.test.mjs",
     HERE / "card.test.mjs",
+    HERE / "settings.test.mjs",
+    HERE / "genre_pick.test.mjs",
+    HERE / "tipdrag.test.mjs",
     HERE.parent / "ubahn" / "thermo_page.test.mjs",
 )
 
