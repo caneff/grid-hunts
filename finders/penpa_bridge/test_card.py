@@ -37,11 +37,10 @@ def installed():
     wanted = json.loads((HERE / "package.json").read_text())["devDependencies"]
     try:
         have = json.loads((MODULES / ".package-lock.json").read_text())["packages"]
-        return (
-            have["node_modules/playwright"]["version"] == wanted["playwright"]
-            and all(
-                have[f"node_modules/{pin}"]["resolved"] == wanted[pin] for pin in PINS
-            )
+        return have["node_modules/playwright"]["version"] == wanted[
+            "playwright"
+        ] and all(
+            have[f"node_modules/{pin}"]["resolved"] == wanted[pin] for pin in PINS
         )
     except (OSError, KeyError):
         return False
