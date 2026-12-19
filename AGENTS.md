@@ -82,6 +82,9 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
   is the backstop: CI runs it nightly, and a local run is by hand (it needs
   the Pants launcher, `docs/pants.md`). Chris's ruling, 2026-11-17
   (agent-skills `docs/research/2026-11-17-pr-test-cost-survey.md`).
+- The solver bridge's card suite needs a one-time install per checkout
+  (`npm ci --prefix finders/penpa_bridge`, plus its browser once a box); a
+  suite that misses it fails, naming the command, and downloads nothing.
 - Suites run one at a time. `GATE_JOBS=<n>` (or `bash tests/all.sh --jobs <n>`)
   runs n at once; CI sets 4 on its 4-vCPU runner, and a local run leaves it
   unset because the box is shared.

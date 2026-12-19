@@ -84,6 +84,96 @@ def post(url, body):
         return error.code, json.load(error)
 
 
+FORK = "https://chinstrap45.github.io"
+
+
+def fetch(url, method="GET", headers=None, data=None):
+    """(HTTP status, headers, body) of a request as a page sends it."""
+    request = urllib.request.Request(
+        url, data=data, headers=headers or {}, method=method
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            return response.status, response.headers, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read()
+
+
+def page_side(url):
+    """What the page needs of the receiver: its modules, CORS and the
+    private-network preflight."""
+    status, headers, body = fetch(f"{url}/genres", headers={"Origin": FORK})
+    check(
+        f"the genres are listed to the fork's page (got {status} {body!r})",
+        status == 200
+        and json.loads(body) == {"genres": [GENRE]}
+        and headers["Access-Control-Allow-Origin"] == FORK,
+    )
+    for path, source in (
+        ("modules/main.mjs", HERE / "main.mjs"),
+        ("modules/card.mjs", HERE / "card.mjs"),
+        ("modules/marks.mjs", HERE / "marks.mjs"),
+        (f"genres/{GENRE}.mjs", HERE.parent / "ubahn" / "thermo_page.mjs"),
+    ):
+        status, headers, body = fetch(f"{url}/{path}", headers={"Origin": FORK})
+        check(
+            f"{path} is served from disk as a module, never cached (got {status})",
+            status == 200
+            and body == source.read_bytes()
+            and headers["Content-Type"].startswith("text/javascript")
+            and headers["Cache-Control"] == "no-store"
+            and headers["Access-Control-Allow-Origin"] == FORK,
+        )
+    for path in (
+        "modules/card.test.mjs",
+        "modules/bridge_server.py",
+        "modules/../bridge_server.py",
+        "genres/sudoku.mjs",
+    ):
+        status, _, _ = fetch(f"{url}/{path}")
+        check(f"{path} is not served (got {status})", status == 404)
+    preflight = {
+        "Origin": FORK,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Private-Network": "true",
+    }
+    status, headers, _ = fetch(f"{url}/solve", "OPTIONS", preflight)
+    check(
+        f"the preflight lets the fork post to the local solver (got {status})",
+        status == 204
+        and headers["Access-Control-Allow-Origin"] == FORK
+        and headers["Access-Control-Allow-Private-Network"] == "true"
+        and "POST" in headers["Access-Control-Allow-Methods"]
+        and "Content-Type" in headers["Access-Control-Allow-Headers"],
+    )
+    for origin in (
+        "https://swaroopg92.github.io",
+        "http://127.0.0.1:5000",
+        "http://localhost:8000",
+    ):
+        status, headers, _ = fetch(f"{url}/ping", headers={"Origin": origin})
+        check(
+            f"{origin} is answered (got {status})",
+            status == 200 and headers["Access-Control-Allow-Origin"] == origin,
+        )
+    for origin in (
+        "https://example.com",
+        "null",
+        "https://chinstrap45.github.io.example.com",
+    ):
+        for method, path in (("OPTIONS", "solve"), ("POST", "solve"), ("GET", "ping")):
+            status, headers, _ = fetch(
+                f"{url}/{path}",
+                method,
+                {"Origin": origin},
+                b"{}" if method == "POST" else None,
+            )
+            check(
+                f"{method} from {origin} is refused (got {status})",
+                status == 403 and headers["Access-Control-Allow-Origin"] is None,
+            )
+
+
 def solve(url, sent, **limits):
     status, answer = post(
         url, {"genre": GENRE, "action": "find_all", "board": sent, **limits}
@@ -95,6 +185,8 @@ def solve(url, sent, **limits):
 def run(url, log):
     with urllib.request.urlopen(f"{url}/ping", timeout=60) as response:
         check("ping answers", json.load(response) == {"ok": True})
+
+    page_side(url)
 
     got = solve(url, board(givens=LOOP_GIVENS))
     check(

@@ -47,6 +47,8 @@ import network
 
 GENRE = "ubahn-slow-thermo"
 PROGRAM = HERE / "thermo.lp"
+# The genre's page module, which the bridge serves to Penpa+.
+PAGE_MODULE = HERE / "thermo_page.mjs"
 MARGIN = 2
 STRIP_KINDS = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
 STRIPS = len(STRIP_KINDS)
