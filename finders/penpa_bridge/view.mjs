@@ -169,7 +169,11 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   for (const [pressed, action] of [[find, 'find_all'], [check, 'check'], [showOne, 'show_one']]) {
     pressed.addEventListener('click', async () => {
       running = true
-      say({ headline: 'solving...', lines: [] })
+      // While it runs the card names the action and counts its seconds.
+      const started = Date.now()
+      const tick = () => say({ headline: ACTIONS[action], lines: [`${Math.floor((Date.now() - started) / 1000)}s`] })
+      tick()
+      const ticking = window.setInterval(tick, 250)
       render()
       const at = new Date().toLocaleTimeString()
       let run
@@ -178,10 +182,12 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       } catch (error) {
         run = { action: ACTIONS[action], headline: 'Error', lines: [`error: ${error.message}`], marks: 'unknown', seconds: 0 }
       }
+      window.clearInterval(ticking)
       say(run)
       runs.unshift({ ...run, at })
       showRuns()
       running = false
+      halt.textContent = 'Stop'
       render()
     })
   }
@@ -189,7 +195,8 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     try {
       await stop()
     } catch (error) {
-      detail.textContent = `Stop failed: ${error.message}`
+      // In the button: the status is rewritten as the seconds count.
+      halt.textContent = `Stop failed: ${error.message}. Try again`
     }
   })
   wipe.addEventListener('click', () => say(clear()))

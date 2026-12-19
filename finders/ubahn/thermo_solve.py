@@ -69,7 +69,7 @@ STOP_POLL = 0.05
 # A count run keeps between this many and twice as many of its networks, spread
 # evenly over the run: a large cap counts millions, and they neither fit in
 # memory nor can be read through before Stop's answer is due.
-KEPT = 1000
+KEPT = 500
 # What a run that did not finish returns as its status.
 CUT = ("timeout", "stopped")
 # Threads for the ranges run alone: it is the slow one, and four of the shared

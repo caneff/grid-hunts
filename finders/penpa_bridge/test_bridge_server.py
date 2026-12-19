@@ -273,7 +273,7 @@ def stop_a_run(url):
     )
     running.join(timeout=30)
     took = time.monotonic() - began
-    check(f"the stopped run answers at once (took {took:.1f}s)", took < 20)
+    check(f"the stopped run answers within a second (took {took:.2f}s)", took < 1)
     running.join()
     got = answers[0] if answers else {}
     check(
