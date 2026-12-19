@@ -66,6 +66,20 @@ export async function stop ({ base, fetch }) {
   if (!response.ok) throw new Error(`the receiver answered ${response.status}`)
 }
 
+// Whether the receiver answers.
+export async function ping ({ base, fetch }) {
+  try {
+    return (await fetch(new URL('ping', base))).ok
+  } catch {
+    return false
+  }
+}
+
+// Ping until the receiver answers, `pause()` between tries.
+export async function waitForServer ({ base, fetch, pause }) {
+  while (!await ping({ base, fetch })) await pause()
+}
+
 // One button's run: post the board with the settings' limits, draw the answer,
 // return the run for the card and its log. With `clearFirst`, find all and
 // check start from the puzzle alone, and the marks' removal and the answer are
@@ -79,10 +93,11 @@ export async function send ({ action, getPu, genre, name, base, fetch, limits: {
   const cleared = clearFirst && action !== 'show_one' ? clearMarks(pu) : undefined
   pu.redraw()
   const board = { ...genre.read(pu, isMark), ...readMarks(pu, max) }
+  const undo = cleared?.cells || cleared?.lines ? 'the light-blue marks were cleared first: undo restores them' : undefined
   const unanswered = (headline, line) => ({
     action: ACTIONS[action],
     headline,
-    lines: cleared?.cells || cleared?.lines ? [line, 'the light-blue marks were cleared first: undo restores them'] : [line],
+    lines: undo ? [line, undo] : [line],
     marks: marksUsed(Object.keys(board.marks).length, board.mark_lines.length),
     seconds: (Date.now() - started) / 1000
   })
@@ -95,7 +110,8 @@ export async function send ({ action, getPu, genre, name, base, fetch, limits: {
     })
     result = await response.json()
   } catch (error) {
-    return unanswered('Error', `no answer from ${base} (is the solver running?): ${error.message}`)
+    const down = !await ping({ base, fetch })
+    return { ...unanswered('Error', `no answer from ${base} (is the solver running?): ${error.message}`), down, undo }
   }
   if (result.error) return unanswered('Error', `error: ${result.error}`)
   if (getPu() !== pu || `${pu.nx}x${pu.ny}` !== size) {

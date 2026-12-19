@@ -1,0 +1,11 @@
+Windows Registry Editor Version 5.00
+
+; penpa-bridge://start, from the card, starts the receiver in WSL. Per user,
+; no admin. The link's text is not passed on.
+
+[HKEY_CURRENT_USER\Software\Classes\penpa-bridge]
+@="URL:Penpa+ solver bridge"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\penpa-bridge\shell\open\command]
+@="wsl.exe systemctl --user start penpa-bridge"

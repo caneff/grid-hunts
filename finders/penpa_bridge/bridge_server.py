@@ -2,6 +2,7 @@
 board here, and the genre it names solves it.
 
     uv run finders/penpa_bridge/bridge_server.py [--port 8765] [--log DIR]
+        [--idle-exit SECONDS]
 
 `GET /ping` answers `{"ok": true}`. The page loads its code from here, read
 from disk each time: `GET /modules/NAME.mjs` (the shell's, `MODULES`),
@@ -32,6 +33,10 @@ git-ignored `.scratch/penpa-bridge/` unless `--log` names another: a unique
 answer's edges are a solution, and solutions are never published.
 
 `--port 0` takes a free port; the first line printed names it.
+
+`--idle-exit SECONDS` ends the receiver, with status 0, once that long has
+passed with no request in hand; without it, it runs until stopped.
+`penpa-bridge.service` sets it (AGENTS.md has the install).
 """
 
 import argparse
@@ -112,11 +117,50 @@ def write_log(log_dir, entry):
     (log_dir / "latest.json").write_text(json.dumps(entry, indent=1))
 
 
-def make_handler(log_dir):
+class Activity:
+    """The requests in hand, and when the last one ended."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.in_hand, self.last = 0, time.monotonic()
+
+    def count(self, step):
+        with self.lock:
+            self.in_hand += step
+            self.last = time.monotonic()
+
+    def idle_for(self):
+        with self.lock:
+            return 0 if self.in_hand else time.monotonic() - self.last
+
+
+def stop_when_idle(server, activity, limit):
+    """End `server.serve_forever` once `limit` seconds pass with no request."""
+    while (left := limit - activity.idle_for()) > 0:
+        time.sleep(left)
+    server.shutdown()
+
+
+def make_handler(log_dir, activity):
     # The Stop event of each solve in hand.
     stops, stops_lock = set(), threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        # A request is one once its first line has arrived: a connection that
+        # sends nothing does not keep an idle receiver up.
+        def handle_one_request(self):
+            self.counted = False
+            try:
+                super().handle_one_request()
+            finally:
+                if self.counted:
+                    activity.count(-1)
+
+        def parse_request(self):
+            self.counted = True
+            activity.count(1)
+            return super().parse_request()
+
         def _send(self, code, body=b"", content_type=None, headers=()):
             self.send_response(code)
             origin = self.headers["Origin"]
@@ -238,13 +282,19 @@ def main(argv):
     parser.add_argument(
         "--log", type=Path, default=HERE.parents[1] / ".scratch" / "penpa-bridge"
     )
+    parser.add_argument("--idle-exit", type=float, metavar="SECONDS")
     args = parser.parse_args(argv)
     args.log.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.log))
+    activity = Activity()
+    handler = make_handler(args.log, activity)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     print(
         f"listening on http://localhost:{server.server_address[1]}, log {args.log}",
         flush=True,
     )
+    if args.idle_exit:
+        watch = (server, activity, args.idle_exit)
+        threading.Thread(target=stop_when_idle, args=watch, daemon=True).start()
     server.serve_forever()
 
 

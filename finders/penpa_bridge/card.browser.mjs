@@ -5,16 +5,18 @@
 
 /* global pu */
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import test from 'node:test'
 import { chromium } from 'playwright'
 
-const { PAGE_URL, BRIDGE_URL, INSTALL } = process.env
+const { PAGE_URL, BRIDGE_URL, INSTALL, DOWN_PORT, PYTHON, SERVER_LOG } = process.env
 const here = (name) => fs.readFileSync(new URL(name, import.meta.url), 'utf8')
 
 // The empty 8x8 setting board, on the served copy of the fork.
 const hash = new URL(here('fixtures/empty-8x8.txt').trim()).hash
-const loader = here('penpa-bridge.user.js').replace('http://localhost:8765', BRIDGE_URL)
+const loaderFor = (url) => here('penpa-bridge.user.js').replace('http://localhost:8765', url)
+const loader = loaderFor(BRIDGE_URL)
 
 // Every number of a 2x2 loop in the top-left corner (rows and columns 1 and 2
 // hold 2 turns each, all else 0), but for row 3's cross and turn numbers,
@@ -34,8 +36,9 @@ const marks = (page) => page.evaluate(() => ({
   lines: Object.values(pu.pu_q.line).filter((v) => v === 9).length
 }))
 
-// A new page on the setting board, with the card loaded.
-async function withPage (run) {
+// A new page on the setting board, with the card loaded, or the loader given
+// to `open`.
+async function withPage (run, open = load) {
   let browser
   try {
     browser = await chromium.launch()
@@ -49,7 +52,7 @@ async function withPage (run) {
     // Nothing off this box: the gate downloads nothing.
     await page.route((url) => !['127.0.0.1', 'localhost'].includes(url.hostname), (route) => route.abort())
     await page.goto(`${PAGE_URL}index.html${hash}`)
-    await load(page)
+    await open(page)
     await run(page)
     assert.deepEqual(problems, [])
   } finally {
@@ -57,10 +60,14 @@ async function withPage (run) {
   }
 }
 
-async function load (page) {
+async function ready (page) {
   await page.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.point.length > 0)
   const welcome = page.getByRole('button', { name: 'Start setting' })
   if (await welcome.isVisible()) await welcome.click()
+}
+
+async function load (page) {
+  await ready(page)
   await page.addScriptTag({ content: loader })
   await page.locator('#penpa-bridge-card').waitFor()
 }
@@ -303,3 +310,65 @@ test('stop replaces the buttons while a run goes, and writes what was found', ()
   await tab('Log').click()
   assert.match(await card.locator('article').innerText(), /stopped by Stop/)
 }))
+
+// A receiver on the port nothing else is given.
+function startReceiver () {
+  const receiver = spawn(PYTHON, [new URL('bridge_server.py', import.meta.url).pathname,
+    '--port', DOWN_PORT, '--log', SERVER_LOG], { stdio: ['ignore', 'pipe', 'inherit'] })
+  return new Promise((resolve, reject) => {
+    receiver.stdout.once('data', () => resolve(receiver))
+    receiver.once('exit', (code) => reject(new Error(`the receiver exited ${code}`)))
+  })
+}
+
+const exited = (receiver) => new Promise((resolve) => { receiver.once('exit', resolve); receiver.kill() })
+
+// The links pressed that leave for another program: Chrome's own navigation
+// to them.
+async function opened (page) {
+  const links = []
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('Page.enable')
+  devtools.on('Page.frameRequestedNavigation', ({ url }) => links.push(url))
+  return links
+}
+
+test('with no receiver the card offers Start server and comes back when one answers', () => withPage(async (page) => {
+  const links = await opened(page)
+  await page.addScriptTag({ content: loaderFor(`http://localhost:${DOWN_PORT}`) })
+  const offer = page.getByText('The solver is not running.')
+  const start = page.getByRole('link', { name: 'Start server' })
+  const card = page.locator('#penpa-bridge-card')
+  await offer.waitFor()
+  await start.click()
+  await page.waitForTimeout(200)
+  assert.deepEqual(links, ['penpa-bridge://start'])
+  assert.equal(await card.count(), 0)
+  await page.evaluate(() => { window.stayed = true })
+
+  let receiver = await startReceiver()
+  try {
+    const find = card.getByRole('button', { name: 'Find all + candidates' })
+    await find.waitFor()
+    assert.equal(await page.locator('#penpa-bridge-down').count(), 0)
+
+    // The receiver goes away under a loaded card, as its idle exit does.
+    await exited(receiver)
+    await retitle(page, 'U-Bahn')
+    await find.click()
+    await offer.waitFor()
+    assert.equal(await find.isVisible(), false)
+    await start.click()
+    await page.waitForTimeout(200)
+    assert.deepEqual(links, ['penpa-bridge://start', 'penpa-bridge://start'])
+
+    receiver = await startReceiver()
+    await find.waitFor()
+    assert.equal(await offer.isVisible(), false)
+    assert.equal(await card.getByRole('status').innerText(), '', 'back to idle')
+    assert.match(await press(page, 'Check'), /^Not unique/)
+    assert.equal(await page.evaluate(() => window.stayed), true, 'no reload')
+  } finally {
+    receiver.kill()
+  }
+}, ready))

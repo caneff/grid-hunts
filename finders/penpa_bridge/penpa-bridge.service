@@ -1,0 +1,12 @@
+# The solver bridge's receiver (bridge_server.py), started by the card's Start
+# server link and gone after 30 idle minutes. Install: AGENTS.md beside this
+# file. It runs the primary checkout under ~/src.
+
+[Unit]
+Description=Penpa+ solver bridge receiver
+
+[Service]
+WorkingDirectory=%h/src/grid-hunts
+ExecStart=%h/.local/bin/uv run finders/penpa_bridge/bridge_server.py --idle-exit 1800
+MemoryMax=512M
+Restart=on-failure
