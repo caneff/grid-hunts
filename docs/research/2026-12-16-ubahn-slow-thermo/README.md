@@ -47,7 +47,7 @@ from the outside in). Built directly, no spec (Chris's go).
   to `.scratch/ubahn-thermo/boards.jsonl` and `latest.json` (git-ignored: a
   unique answer is a solution).
 - `thermo_solve.py` over `thermo.lp` (clingo; the network rules are
-  `hybrid_clingo.lp`'s by way of `zero_all.lp`): three passes, each under 20 s.
+  `hybrid_clingo.lp`'s by way of `zero_all.lp`): three runs, each under 20 s.
   Count networks up to 50 (one answer set per network); cautious mode for
   the forced numbers and edges (dropped on a timeout, since a cut-short
   cautious run over-claims); every value each number can take, asked one
@@ -164,13 +164,13 @@ may be too narrow, which later sends then hold.
 
 ## Ranges, one value at a time (#252, 2026-12-19)
 
-The same board with no marks now takes the whole solve 9 s at the default
-20 s per pass (8.9, 9.2 and 9.4 s, load about 15 on the 32-core box), and the
-ranges are complete and equal to the long brave run's 233 values.
+The same board with no marks now takes the whole solve about 4 s at the
+default 20 s per run (3.5, 4.1 and 4.5 s, load about 15 on the 32-core box),
+and the ranges are complete and equal to the long brave run's 233 values.
 `thermo.lp` holds each outside number order-encoded (`atleast(A,V)`), and
 `_possible` asks one grounded control for each (cell, value) as an
 assumption, highest values first, skipping values an earlier network showed,
-on `--configuration=frumpy`.
+on `--configuration=frumpy` with four threads (`RANGE_THREADS`).
 
 Measured on that board, ranges only, one thread, one run each with several
 running at once (load 15 to 29), so read them as rough; `-` was not measured:
@@ -190,10 +190,21 @@ no branch cell holds an even number of turns), a clause that a line's four
 numbers fit its width, and adding each refuted value back as a constraint.
 Seeding from the count run's networks was not tried.
 
+Threads, with no constraint added back, three runs each at load 11 to 19,
+ranges only, on that board and on the last board of 2026-12-16 with its marks
+stripped (a harder one, drawn later; 180 values):
+
+| Threads | Slow board | Later board |
+| --- | --- | --- |
+| 1 (one run) | 7 s | 23 s, cut short at the default |
+| 2 | 4.7 to 7.6 s | 11.5 to 12.4 s |
+| 3 | 4.9 to 5.1 s | 11.2 to 14.0 s |
+| 4 | 3.5 to 3.8 s | 8.8 to 9.5 s |
+
 Limits: the panel has the two SudokuMaker offers, how many networks to count
 ("networks up to", default 50) and how long each clingo run may take
-("seconds per run", default 20; there are three passes, count, forced and
-ranges, and the ranges limit covers all its values together). They are kept in the browser's localStorage and sent with each
-board. Checked on the fork: a cap of 7 reads "networks: 7+ (stopped at the
-cap of 7)"; a second send reads "using the light-blue marks: 64 cells,
-0 lines".
+("seconds per run", default 20; there are three runs, count, forced and
+ranges, and the ranges limit covers all its values together). They are kept
+in the browser's localStorage and sent with each board. Checked on the fork:
+a cap of 7 reads "networks: 7+ (stopped at the cap of 7)"; a second send
+reads "using the light-blue marks: 64 cells, 0 lines".

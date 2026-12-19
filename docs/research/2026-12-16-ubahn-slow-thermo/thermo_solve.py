@@ -15,7 +15,7 @@ The bridge's own marks come back as truth, as SudokuMaker holds pencil marks
 (README): `marks` (index -> the values a number cell may still take) and
 `mark_lines` (pairs of grid cell indices whose edge is on).
 
-Three clingo passes, each under a time limit:
+Three clingo runs, each under a time limit:
 - count: networks up to a cap, and why the count stopped (the cap, the time
   limit, or every network found); each answer set is one network, since the
   edge choice is the program's only choice;
@@ -48,6 +48,9 @@ STRIP_KINDS = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
 STRIPS = len(STRIP_KINDS)
 COUNT_CAP = 50
 TIME_LIMIT = 20.0
+# Threads for the ranges run alone: it is the slow one, and four of the shared
+# box's cores for a few seconds took Chris's hardest board under 10 s (README).
+RANGE_THREADS = 4
 
 
 class Board:
@@ -129,14 +132,21 @@ def _facts(board, thermos, givens, marks=(), mark_lines=()):
     return "\n".join(out)
 
 
-def _run(facts, switches, *, mode, models, time_limit, on_core=None):
-    """One clingo run. Returns (status, models seen as symbol lists, exhausted):
-    status "sat", "unsat" or "timeout"."""
-    ctl = clingo.Control([f"--models={models}", f"--enum-mode={mode}"])
+def _control(args, facts, switches):
+    """The grounded program and the assumptions that switch every thermometer,
+    given and mark on."""
+    ctl = clingo.Control(args)
     ctl.load(str(PROGRAM))
     ctl.add("base", [], facts)
     ctl.ground([("base", [])])
-    assumptions = [(clingo.Function("use", [s]), True) for s in switches]
+    return ctl, [(clingo.Function("use", [s]), True) for s in switches]
+
+
+def _run(facts, switches, *, mode, models, time_limit, on_core=None):
+    """One clingo run. Returns (status, models seen as symbol lists, exhausted):
+    status "sat", "unsat" or "timeout"."""
+    args = [f"--models={models}", f"--enum-mode={mode}"]
+    ctl, assumptions = _control(args, facts, switches)
     seen = []
     if on_core is not None:
         # clingo calls on_core on a synchronous solve only (an async one
@@ -159,15 +169,12 @@ def _run(facts, switches, *, mode, models, time_limit, on_core=None):
 def _possible(facts, switches, time_limit):
     """Every `n(A,V)` some network holds, and whether all were settled inside
     the limit. One grounded control is asked for one value at a time, as an
-    assumption, skipping those an earlier network already showed; on Chris's
-    slow board clingo's brave mode took six times as long (#252, README)."""
+    assumption, skipping those an earlier network already showed: far faster
+    than clingo's brave mode here (README, "Ranges, one value at a time")."""
     deadline = time.monotonic() + time_limit
     # frumpy and highest values first: the fastest of the settings measured.
-    ctl = clingo.Control(["--models=1", "--configuration=frumpy"])
-    ctl.load(str(PROGRAM))
-    ctl.add("base", [], facts)
-    ctl.ground([("base", [])])
-    assumptions = [(clingo.Function("use", [s]), True) for s in switches]
+    args = ["--models=1", "--configuration=frumpy", f"--parallel-mode={RANGE_THREADS}"]
+    ctl, assumptions = _control(args, facts, switches)
     atoms = sorted(
         ctl.symbolic_atoms.by_signature("n", 2),
         key=lambda a: (-a.symbol.arguments[1].number, str(a.symbol)),
