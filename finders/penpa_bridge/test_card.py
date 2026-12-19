@@ -1,6 +1,6 @@
-"""The card in real Penpa+ under Playwright (#255): serves the pinned
-penpa-edit commit's `docs/` from `node_modules`, starts the receiver and runs
-`card.browser.mjs`. It downloads nothing; a missing or stale install fails,
+"""The card in real Penpa+ under Playwright (#255): serves the `docs/` of the
+two pinned penpa-edit commits from `node_modules` (with the desk's `addCard`
+and, `-floating`, without), starts the receiver and runs `card.browser.mjs`. It downloads nothing; a missing or stale install fails,
 naming the one-time command.
 
     uv run finders/penpa_bridge/test_card.py
@@ -29,6 +29,9 @@ INSTALL = (
 )
 
 
+PINS = ("penpa-edit", "penpa-edit-floating")
+
+
 def installed():
     """Whether node_modules holds what package.json pins."""
     wanted = json.loads((HERE / "package.json").read_text())["devDependencies"]
@@ -36,7 +39,9 @@ def installed():
         have = json.loads((MODULES / ".package-lock.json").read_text())["packages"]
         return (
             have["node_modules/playwright"]["version"] == wanted["playwright"]
-            and have["node_modules/penpa-edit"]["resolved"] == wanted["penpa-edit"]
+            and all(
+                have[f"node_modules/{pin}"]["resolved"] == wanted[pin] for pin in PINS
+            )
         )
     except (OSError, KeyError):
         return False
@@ -45,6 +50,18 @@ def installed():
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def serve(pin):
+    """A server of one pinned commit's page."""
+    docs = MODULES / pin / "docs"
+    pages = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=docs))
+    threading.Thread(target=pages.serve_forever, daemon=True).start()
+    return pages
+
+
+def url_of(pages):
+    return f"http://127.0.0.1:{pages.server_address[1]}/"
 
 
 def free_port():
@@ -58,9 +75,7 @@ def main():
     if not installed():
         check(f"the card test's tools are installed; run once: {INSTALL}", False)
         finish()
-    docs = MODULES / "penpa-edit" / "docs"
-    pages = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=docs))
-    threading.Thread(target=pages.serve_forever, daemon=True).start()
+    pages, floating = map(serve, PINS)
     with tempfile.TemporaryDirectory() as tmp:
         receiver = subprocess.Popen(
             [
@@ -77,7 +92,8 @@ def main():
                 ["node", "--test", "--test-reporter=spec", HERE / "card.browser.mjs"],
                 env={
                     **os.environ,
-                    "PAGE_URL": f"http://127.0.0.1:{pages.server_address[1]}/",
+                    "PAGE_URL": url_of(pages),
+                    "FLOATING_URL": url_of(floating),
                     "BRIDGE_URL": line.split("listening on ")[1].split(",")[0],
                     "INSTALL": INSTALL,
                     "DOWN_PORT": str(free_port()),
@@ -92,8 +108,9 @@ def main():
             receiver.kill()
             receiver.wait()
             pages.shutdown()
+            floating.shutdown()
     print(run.stdout + run.stderr)
-    check("the card works in the pinned fork's page", run.returncode == 0)
+    check("the card works in the pinned fork's pages", run.returncode == 0)
     finish()
 
 

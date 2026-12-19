@@ -1,7 +1,7 @@
 # The solver bridge
 
 The shell of spec #253: the receiver (`bridge_server.py`, its docstring states
-the HTTP API), the card's page modules (`*.mjs`), the loader userscript
+the HTTP API), the card's page modules (`*.mjs`; `view.mjs` says where the card sits), the loader userscript
 (`penpa-bridge.user.js`). The one genre lives in `finders/ubahn/`.
 
 A change to the loader needs a higher `@version`, or Tampermonkey never takes
@@ -24,5 +24,7 @@ opens. Chrome asks before it opens the link. By hand instead:
 
 ## Card tests
 
-`test_card.py` needs a one-time `npm ci --prefix finders/penpa_bridge`; it
+`card.browser.mjs` runs the card in two pinned penpa-edit commits
+(`package.json`): one whose desk has `addCard`, where it is a desk card, and
+the last one without, where it floats. `test_card.py` needs a one-time `npm ci --prefix finders/penpa_bridge`; it
 names the command when the install is missing.

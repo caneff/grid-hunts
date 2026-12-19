@@ -1,9 +1,10 @@
 {
   "name": "penpa-bridge",
   "private": true,
-  "description": "The card tests' tools. penpa-edit is Chris's fork at the commit the card is tested on; move the sha on purpose.",
+  "description": "The card tests' tools. penpa-edit is Chris's fork at the commit the card is tested on (penpa-edit) and at the last one with no addCard hook, where it floats (penpa-edit-floating); move a sha on purpose.",
   "devDependencies": {
     "penpa-edit": "https://github.com/chinstrap45/penpa-edit/archive/3d3cd5ace0e11d1a066722bb3c5b1093da13d9be.tar.gz",
+    "penpa-edit-floating": "https://github.com/chinstrap45/penpa-edit/archive/da8613cfb7512a39a28f8a108e9e66d69661affb.tar.gz",
     "playwright": "1.64.1"
   }
 }
