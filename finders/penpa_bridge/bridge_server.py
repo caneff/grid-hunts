@@ -3,7 +3,15 @@ board here, and the genre it names solves it.
 
     uv run finders/penpa_bridge/bridge_server.py [--port 8765] [--log DIR]
 
-`GET /ping` answers `{"ok": true}`. `POST /solve` takes a JSON object:
+`GET /ping` answers `{"ok": true}`. The page loads its code from here, read
+from disk each time: `GET /modules/NAME.mjs` (the shell's, `MODULES`),
+`GET /genres` (the genre names) and `GET /genres/NAME.mjs` (that genre's page
+module). A request from a page is answered only for Chris's two Penpa+ hosts
+and a local page (`ALLOWED_ORIGIN`), with the CORS and private-network
+headers its browser asks for; any other origin gets 403, so no other site can
+make this solver run.
+
+`POST /solve` takes a JSON object:
 
 - `genre`: a key of `GENRES`;
 - `action`: one of that genre's `ACTIONS`;
@@ -24,6 +32,7 @@ answer's edges are a solution, and solutions are never published.
 
 import argparse
 import json
+import re
 import sys
 import threading
 import time
@@ -38,6 +47,13 @@ import thermo_solve
 
 GENRES = {thermo_solve.GENRE: thermo_solve}
 SOLVE_LOCK = threading.Lock()
+MODULES = {name: HERE / name for name in ("main.mjs", "card.mjs", "marks.mjs")}
+# Penpa+ on the fork and upstream (whose links Chris's browser forwards to the
+# fork), and a page served from this box, as the card's test serves one.
+ALLOWED_ORIGIN = re.compile(
+    r"https://(chinstrap45|swaroopg92)\.github\.io"
+    r"|http://(localhost|127\.0\.0\.1)(:\d+)?"
+)
 
 
 class Refused(Exception):
@@ -83,21 +99,70 @@ def write_log(log_dir, entry):
 
 def make_handler(log_dir):
     class Handler(BaseHTTPRequestHandler):
-        def _reply(self, code, payload):
-            body = json.dumps(payload).encode()
+        def _send(self, code, body=b"", content_type=None, headers=()):
             self.send_response(code)
-            self.send_header("Content-Type", "application/json")
+            origin = self.headers["Origin"]
+            if origin and ALLOWED_ORIGIN.fullmatch(origin):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+            if content_type:
+                self.send_header("Content-Type", content_type)
+            for name, value in headers:
+                self.send_header(name, value)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
+        def _reply(self, code, payload):
+            self._send(code, json.dumps(payload).encode(), "application/json")
+
+        def _refused_origin(self):
+            """Answer 403 to a page of another site; True when it did."""
+            origin = self.headers["Origin"]
+            if origin is None or ALLOWED_ORIGIN.fullmatch(origin):
+                return False
+            self._reply(403, {"error": f"not answered for {origin}"})
+            return True
+
+        def do_OPTIONS(self):
+            if self._refused_origin():
+                return
+            self._send(
+                204,
+                headers=(
+                    ("Access-Control-Allow-Methods", "GET, POST"),
+                    ("Access-Control-Allow-Headers", "Content-Type"),
+                    ("Access-Control-Allow-Private-Network", "true"),
+                ),
+            )
+
         def do_GET(self):
-            if self.path == "/ping":
+            if self._refused_origin():
+                return
+            folder, _, name = self.path.lstrip("/").partition("/")
+            module = None
+            if folder == "modules":
+                module = MODULES.get(name)
+            elif folder == "genres" and name.endswith(".mjs"):
+                genre = GENRES.get(name.removesuffix(".mjs"))
+                module = genre and genre.PAGE_MODULE
+            if module:
+                self._send(
+                    200,
+                    module.read_bytes(),
+                    "text/javascript; charset=utf-8",
+                    (("Cache-Control", "no-store"),),
+                )
+            elif self.path == "/ping":
                 self._reply(200, {"ok": True})
+            elif self.path == "/genres":
+                self._reply(200, {"genres": list(GENRES)})
             else:
                 self._reply(404, {"error": "not found"})
 
         def do_POST(self):
+            if self._refused_origin():
+                return
             if self.path != "/solve":
                 self._reply(404, {"error": "not found"})
                 return

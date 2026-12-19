@@ -11,7 +11,7 @@ process_execution_local_parallelism = 1
 local_cache = false
 # No trailing slash on `/.venv`: a worktree may borrow another checkout's
 # .venv through a symlink, and Pants stops on an absolute symlink it reads.
-pants_ignore = ["/.claude/", "/.scratch/", "/.venv", "/archive/", "/_binary_shims_*"]
+pants_ignore = ["/.claude/", "/.scratch/", "/.venv", "/archive/", "/_binary_shims_*", "node_modules/"]
 
 # Every directory a script puts on sys.path. Inference does not read
 # sys.path.insert; these roots are what make `import verified_io` resolve.

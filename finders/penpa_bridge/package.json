@@ -1,0 +1,9 @@
+{
+  "name": "penpa-bridge",
+  "private": true,
+  "description": "The card tests' tools. penpa-edit is Chris's fork at the commit the card is tested on; move the sha on purpose.",
+  "devDependencies": {
+    "penpa-edit": "https://github.com/chinstrap45/penpa-edit/archive/3d3cd5ace0e11d1a066722bb3c5b1093da13d9be.tar.gz",
+    "playwright": "1.64.1"
+  }
+}

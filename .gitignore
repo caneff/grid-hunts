@@ -15,3 +15,6 @@ PROGRESS_*.md
 
 # compiled C helpers, built on first import
 finders/*/target/
+
+# the one-time install of a node package (finders/penpa_bridge)
+node_modules/
