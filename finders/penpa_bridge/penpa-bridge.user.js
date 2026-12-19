@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Penpa+ solver bridge
 // @namespace    grid-hunts
-// @version      2
+// @version      5
 // @description  Put the local solver's card on the Penpa+ setting page
 // @match        https://chinstrap45.github.io/penpa-edit/*
 // @match        https://swaroopg92.github.io/penpa-edit/*

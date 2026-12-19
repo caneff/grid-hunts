@@ -115,8 +115,8 @@ digit.
 
 ### Solver bridge terms (`finders/penpa_bridge/`)
 
-- **light-blue mark** — a deduction the bridge wrote on the Penpa+ page (a
-  number cell's values, or a line), held as truth by the next send until it
+- **light-blue mark** — a bridge mark in the Problem layer of the Penpa+ page
+  (a number cell's values, or a line), held as truth on every send until it
   is cleared. Not a **mark** as the halver and Doppelganger sections use it:
   that one is checked and never posted as a constraint.
 

@@ -4,6 +4,10 @@ The shell of spec #253: the receiver (`bridge_server.py`, its docstring states
 the HTTP API), the card's page modules (`*.mjs`), the loader userscript
 (`penpa-bridge.user.js`). The one genre lives in `finders/ubahn/`.
 
+A change to the loader needs a higher `@version`, or Tampermonkey never takes
+it. `docs/research/2026-12-16-ubahn-slow-thermo/ubahn-bridge.user.js` is a
+frozen copy of version 5 that moves an installed old loader here; leave it.
+
 ## Install the receiver's service and link
 
 Once per box, by hand, from the primary checkout (`~/src/grid-hunts`, which
