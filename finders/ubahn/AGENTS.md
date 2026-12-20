@@ -16,6 +16,8 @@ arrive one at a time as finder rules. Preflight answers and measurements:
 slowest U-Bahn suites run in `just test-slow`, not the gate (#77; each is
 marked `slow` in its own file, their times
 `docs/research/2026-10-22-ubahn-suite-times.md`).
+The U-Bahn network core (choice, `arms`, `kind`, connectivity) lives once in
+`network.lp`, loaded ahead of `hybrid_clingo.lp` and `thermo.lp` by their loaders.
 `thermo_solve.py` with `thermo.lp` is U-Bahn with slow thermometers on the
 outside numbers, the one genre of the solver bridge
 (`finders/penpa_bridge/bridge_server.py`, spec #253): `ACTIONS` is what the

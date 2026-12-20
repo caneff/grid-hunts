@@ -265,6 +265,7 @@ def copy_sources(root):
         "penpa_bridge/bridge_server.py",
         "ubahn/thermo_solve.py",
         "ubahn/network.py",
+        "ubahn/network.lp",
         "ubahn/thermo.lp",
     ):
         (root / "finders" / name).parent.mkdir(parents=True, exist_ok=True)
@@ -342,8 +343,14 @@ def restart_on_new_code(root):
         assert cap_of(url) == 7, "the new code solves, on the same port"
         assert server.poll() is None, "the same process serves it"
 
-        for source in (finders / "ubahn" / "network.py", script):
-            source.write_text(source.read_text() + "\n# merged\n")
+        for source in (
+            finders / "ubahn" / "network.py",
+            finders / "ubahn" / "network.lp",
+            finders / "ubahn" / "thermo.lp",
+            script,
+        ):
+            mark = "%" if source.suffix == ".lp" else "#"
+            source.write_text(source.read_text() + f"\n{mark} merged\n")
             assert restarted(lines, url), f"a changed {source.name} restarts it"
 
         answers = []

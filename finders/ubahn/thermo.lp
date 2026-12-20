@@ -1,7 +1,5 @@
 % U-Bahn with slow thermometers on the outside numbers (2026-12-16). The
-% network rules are `hybrid_clingo.lp`'s, by way of
-% `docs/research/2026-12-13-ubahn-zero-all-given/zero_all.lp` (its choice,
-% network, kinds and connectivity sections), word for word; the outside numbers
+% network core is `network.lp`, loaded ahead of this file; the outside numbers
 % are order-encoded here (#252). `thermo_solve.py`
 % gives the board as `grid/2`, `edge/4`, `line/2` and `strip/1` facts, each
 % thermometer step as `step(T, A, B)` and each given as `given(G, A, V)`, a
@@ -10,29 +8,6 @@
 % (free, so the assumptions `thermo_solve.py` passes set it; a false default
 % would make every assumption a conflict),
 % so an unsatisfiable board yields a core of them.
-
-{ on(R,C,R2,C2) } :- edge(R,C,R2,C2).
-adj(R,C,R2,C2) :- on(R,C,R2,C2).
-adj(R2,C2,R,C) :- on(R,C,R2,C2).
-
-:- not on(_,_,_,_).
-arms(R,C,N) :- grid(R,C), N = #count { R2,C2 : adj(R,C,R2,C2) }.
-:- arms(R,C,1).
-
-straight(R,C) :- adj(R,C,R,C-1), adj(R,C,R,C+1).
-straight(R,C) :- adj(R,C,R-1,C), adj(R,C,R+1,C).
-kind(R,C,0) :- arms(R,C,2), not straight(R,C).
-kind(R,C,1) :- arms(R,C,2), straight(R,C).
-kind(R,C,2) :- arms(R,C,3).
-kind(R,C,3) :- arms(R,C,4).
-kind(R,C,4) :- arms(R,C,0).
-
-track(R,C) :- grid(R,C), not arms(R,C,0).
-after_track(R,C) :- track(R2,C2), grid(R,C), (R2,C2) < (R,C).
-root(R,C) :- track(R,C), not after_track(R,C).
-reached(R,C) :- root(R,C).
-reached(R2,C2) :- reached(R,C), adj(R,C,R2,C2).
-:- track(R,C), not reached(R,C).
 
 % The outside numbers: `atleast(A,V)` holds when line I has V or more cells of
 % kind K, and `n(A,N)` is the count read off it. Order-encoded (#252): a
