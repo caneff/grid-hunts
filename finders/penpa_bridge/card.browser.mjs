@@ -436,6 +436,15 @@ test('the solve link opens with no marks, takes the network as its answer and le
   const { card } = cardOf(page)
   const button = card.getByRole('button', { name: 'Solve link' })
   assert.equal(await button.isDisabled(), true, 'no answer yet')
+  // A mark typed by hand, before the card has run or linked anything.
+  const [plain, marked] = await page.evaluate(() => {
+    const plain = pu.maketext_solve()
+    pu.pu_q.line['102,103'] = 9
+    const marked = pu.maketext_solve()
+    delete pu.pu_q.line['102,103']
+    return [plain, marked]
+  })
+  assert.equal(marked, plain, 'a solve link drops it from the start')
   assert.match(await press(page, 'Find all + candidates'), /^1 network\n/)
   const network = await page.evaluate(() => Object.keys(pu.pu_q.line).filter((k) => pu.pu_q.line[k] === 9))
   assert.equal(network.length, 4)
