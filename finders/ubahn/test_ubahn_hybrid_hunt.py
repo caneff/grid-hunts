@@ -6,9 +6,9 @@ for those conditions, and no two examples the same grid under the symmetry
 those conditions leave. Then `verify DIR` over hand-written records, each a
 grid `test_ubahn_hybrid.py` works out by hand; the `classify` command against
 the decision log's table, § Hybrid; and the flags the finder refuses. Every
-run that solves names `--engine cpsat` but the last, which leaves the flag
+run that solves names `--engine pysat-lazy` but the last, which leaves the flag
 out and reads the default engine off the records; the refused runs stop
-before any engine is asked. One CP-SAT worker.
+before any engine is asked. One worker.
 
 A slow test, outside the gate: `just test-slow` runs it (its `slow`
 mark). Its time on one core is in
@@ -37,7 +37,7 @@ from dedupe import canonical_key
 from verified_io import read_verified
 
 FINDER = HERE / "hybrid_finder.py"
-BOARD = ["--rows", "4", "--cols", "4", "--timeout", "10", "--engine", "cpsat"]
+BOARD = ["--rows", "4", "--cols", "4", "--timeout", "10", "--engine", "pysat-lazy"]
 
 
 def finder_for(circles=(), exactly=None, blank_strip=False, rows=4, cols=4):
@@ -192,7 +192,7 @@ def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
         assert all(
             (ex["rows"], ex["cols"], ex["circles"], ex["exactly"]) == (4, 4, [], None)
             and ex["blank_strip"] is False
-            and ex["engine"] == "cpsat"
+            and ex["engine"] == "pysat-lazy"
             and ex["drawing"] == hybrid.drawing(net, 4, 4)
             for ex, net in zip(examples, nets, strict=True)
         ), (
@@ -203,7 +203,7 @@ def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
             (config["rows"], config["cols"], config["circles"], config["exactly"])
             == (4, 4, [], None)
             and config["blank_strip"] is False
-            and config["engine"] == "cpsat"
+            and config["engine"] == "pysat-lazy"
             and config["timeout"] == 10.0
         ), (
             "no condition: run.json records the board, the conditions, the engine "
@@ -457,13 +457,13 @@ def test_classify_stderr():
         )
         for limit in ("0", "-1"):
             r = run_cli(FINDER,
-                "classify", "--rows", "4", "--cols", "4", "--engine", "cpsat",
+                "classify", "--rows", "4", "--cols", "4", "--engine", "pysat-lazy",
                 *flags, f"--timeout={limit}",
             )  # fmt: skip
             assert r.returncode == 0 and r.stdout.splitlines() == [
                 "timeout: time limit reached"
             ], (
-                f"classify {label} on cpsat with a time limit of {limit}: timeout "
+                f"classify {label} on pysat-lazy with a time limit of {limit}: timeout "
                 f"({r.stdout.strip()!r}, stderr: {r.stderr[-200:]})"
             )
 
@@ -503,7 +503,7 @@ def test_classify_takes_r1_blank_with_the_blank_strip_on():
                 f"classify {' '.join(flags)} is refused, exit 2, naming {reason!r}"
             )
         r = run_cli(FINDER,
-            "classify", *board, "--engine", "cpsat", "--blank-strip",
+            "classify", *board, "--engine", "pysat-lazy", "--blank-strip",
             "--circles", "r1:blank",
         )  # fmt: skip
         assert r.returncode == 0 and r.stdout.startswith("infeasible: no grid"), (

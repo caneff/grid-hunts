@@ -15,9 +15,8 @@ connected.
 
 The hybrid's answers (#782) are pinned at the end: the valid hybrid grids of
 the whole 4x4 board with no condition, and the class of seven circle
-conditions. They are what each engine must match; `test_ubahn_hybrid_model.py`
-holds the CP-SAT engine to them (#783). After them, the answers under
-Battenberg markings (#21), which the PySAT engines must match.
+conditions. They are what each engine must match (`test_ubahn_engine_conformance.py`).
+After them, the answers under Battenberg markings (#21).
 
 A slow test, outside the gate: `just test-slow` runs it (its `slow`
 mark). Its time on one core is in

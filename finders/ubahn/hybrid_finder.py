@@ -3,9 +3,8 @@ Choco-Banana laid over the grid cells and the number cells (spec #781).
 
 Conditions in, valid hybrid grids out, one per seed, repeats removed. The
 model is built from the conditions and solved once per seed, steered by the
-seed (on cpsat its own random order and direction over the edges, on the
-PySAT engines its own random first guess for each edge, on clingo its seed
-with a random sign for each choice); nothing is sampled
+seed (on pysat-lazy its own random first guess for each edge, on clingo its
+seed with a random sign for each choice); nothing is sampled
 first and thrown away. The solver is given no outside number. `verify` re-reads every grid
 with `hybrid.py`, which states the rules with no solver.
 
@@ -40,22 +39,18 @@ Conditions are flags:
                                marking is not a checkerboard window, the
                                windows in the number strips included. An
                                engine that does not take one of the two
-                               conditions refuses it by name: cpsat takes
-                               neither.
-    --engine pysat-lazy        the solver the rules are written on: cpsat
-                               (`hybrid_model.py`, connectivity as a flow),
-                               pysat-lazy (`hybrid_sat.py`, a grid whose
-                               network is in several parts is cut and the
-                               solve goes on) or pysat-propagator (the same
-                               clauses, with a propagator that refuses a
-                               network broken apart before the grid is
-                               full) or clingo (`hybrid_clingo.py`, an ASP
-                               program with connectivity as reachability).
-                               pysat-lazy unless given.
+                               conditions refuses it by name.
+    --engine clingo            the solver the rules are written on: clingo
+                               (`hybrid_clingo.py`, an ASP program with
+                               connectivity as reachability) or pysat-lazy
+                               (`hybrid_sat.py`, a grid whose network is in
+                               several parts is cut and the solve goes on).
+                               clingo unless given. cpsat and
+                               pysat-propagator were retired (#245) and are
+                               refused.
     --timeout SECONDS          the limit on one solve, 60 unless given.
-                               `classify` makes up to two solves: on cpsat
-                               each has the whole limit, on the PySAT
-                               engines and clingo one limit covers both.
+                               `classify` makes up to two solves: one
+                               limit covers both.
 
     uv run finders/ubahn/hybrid_finder.py --out DIR --seeds 0:50 --workers 1 \\
         --rows 7 --cols 7 \\
@@ -69,8 +64,8 @@ first grid found drawn under the answer:
     uv run finders/ubahn/hybrid_finder.py classify --rows 4 --cols 4 \\
         --circles "c1:turn r2c4" [--workers 1]
 
-`--workers` is cpsat's and clingo's thread count: the PySAT engines run on
-one thread whatever it says.
+`--workers` is clingo's thread count: the PySAT engine runs on one thread
+whatever it says.
 
     infeasible: no grid
     unique: exactly one grid
@@ -131,8 +126,7 @@ is.
 
 A size is finished even when a set reaches `--timeout`: the set is named in
 the report and never read as "no grid". The minimum is called proven only
-when no set of its size or smaller reached the limit. `--engine cpsat` is
-refused: it has no model of a marking.
+when no set of its size or smaller reached the limit.
 
     uv run finders/ubahn/hybrid_finder.py fewest-markings --rows 4 --cols 4 \
         --out DIR [--max-size K] [--workers N]

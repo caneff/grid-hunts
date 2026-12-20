@@ -84,7 +84,7 @@ def test_the_hunt_exits_0_stderr():
             json.loads((out / "run.json").read_text()).get("config"),
         )
 
-    for engine in hybrid_engines.PYSAT_ENGINES:
+    for engine in ("pysat-lazy",):
         with tempfile.TemporaryDirectory() as d:
             examples, nets, _, config = hunt(d, engine, "no condition")
             want = meeting([])
@@ -165,15 +165,15 @@ def test_the_hunt_exits_0_stderr():
 
 
 def test_engine_pysat_lazy_is_the_pysat_engine_with_lazy():
-    assert hybrid_engines.ENGINES["pysat-lazy"] == hybrid_sat.Engine(hybrid_sat.LAZY), (
+    assert isinstance(hybrid_engines.ENGINES["pysat-lazy"], hybrid_sat.Engine), (
         "--engine pysat-lazy is the PySAT engine with lazy connectivity cuts"
     )
 
 
-def test_engine_pysat_propagator_is_the_one_with_the():
-    assert hybrid_engines.ENGINES.get("pysat-propagator") == hybrid_sat.Engine(
-        hybrid_sat.PROPAGATOR
-    ), "--engine pysat-propagator is the one with the connectivity propagator"
+def test_engines_are_clingo_and_pysat_lazy_only():
+    assert set(hybrid_engines.ENGINES) == {"clingo", "pysat-lazy"}, (
+        "cpsat and pysat-propagator are retired (#245)"
+    )
 
 
 def test_help_names_every_engine():

@@ -632,7 +632,6 @@ def test_the_fewest_markings_search():
 
         unused = Path(d) / "unused"
         for flags, named in (
-            (["--engine", "cpsat"], "--engine cpsat"),
             (["--battenberg", "c1:turn"], "--battenberg"),
             (["--max-size", -1], "--max-size"),
             (["--workers", 0], "--workers"),

@@ -16,7 +16,6 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 import hybrid
 import hybrid_clingo
-import hybrid_model
 import hybrid_render
 import hybrid_sat
 import penpa
@@ -30,9 +29,7 @@ from ubahn_finder import Candidate as PlainCandidate
 # `hybrid.Classified`, and declares in `TAKES` the `hybrid.Conditions` fields
 # it takes.
 ENGINES = {
-    "cpsat": hybrid_model,
-    "pysat-lazy": hybrid_sat.Engine(hybrid_sat.LAZY),
-    "pysat-propagator": hybrid_sat.Engine(hybrid_sat.PROPAGATOR),
+    "pysat-lazy": hybrid_sat.Engine(),
     "clingo": hybrid_clingo.Engine(),
 }
 
@@ -46,13 +43,6 @@ def taking(*fields):
 
 # The engines that take Battenberg markings and the negative constraint.
 MARKING_ENGINES = taking("battenberg", "battenberg_only")
-# The engines on `hybrid_sat`'s clauses.
-PYSAT_ENGINES = tuple(
-    name for name, engine in ENGINES.items() if isinstance(engine, hybrid_sat.Engine)
-)
-# Those engines by the connectivity they were built with, for a test that
-# lists grids through `hybrid_sat.listing`.
-PYSAT_CONNECTIVITIES = tuple(ENGINES[name].connectivity for name in PYSAT_ENGINES)
 # Chris ruled clingo the default on 2026-12-10, on the timing in
 # docs/research/2026-12-10-ubahn-clingo-timing.md (spec #218: it beat
 # pysat-lazy, the default since 2026-10-11, at both 8x8 and 10x10).

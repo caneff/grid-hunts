@@ -2,8 +2,8 @@
 spec #781). Run by hand, one engine at a time; no gate runs it (its test,
 `test_ubahn_time_engines.py`, covers the counting on a 4x4 board).
 
-    uv run finders/ubahn/time_engines.py run --engine cpsat \\
-        --progress DIR/cpsat.jsonl [--case NAME ...] [--seeds 0:100] \\
+    uv run finders/ubahn/time_engines.py run --engine clingo \\
+        --progress DIR/clingo.jsonl [--case NAME ...] [--seeds 0:100] \\
         [--timeout 60]
     uv run finders/ubahn/time_engines.py report [--against ENGINE] DIR/*.jsonl
 
@@ -11,8 +11,10 @@ spec #781). Run by hand, one engine at a time; no gate runs it (its test,
 one core, and appends one JSON line per solve to the progress file as the
 solve ends, so a kill loses nothing; run again with the same file, it skips
 the seeds the file already holds. `report` reads the progress files and
-prints the Markdown tables. It reads the bar against `cpsat`;
-`--against` names another engine to read it against.
+prints the Markdown tables. It reads the bar against `cpsat`, the engine the
+records of 2026-10-11 were read against; `--against` names another engine to
+read it against. `cpsat` and `pysat-propagator` were retired (#245): `run`
+refuses them, and `report` still reads their progress files.
 
 The cases are Chris's (spec #781): a grid for a seed with no condition at
 6x6, 7x7, 8x8 and 10x10, and the example condition at 7x7 for a grid and for
@@ -28,13 +30,12 @@ count is labelled capped, and its time is the limit, so it is left out of
 the time columns. An engine whose first 20 seeds of a case all time out
 stops on that case, and the case is labelled capped.
 
-Cuts and conflicts are the PySAT engines' own counts (`hybrid_sat.Listing`),
-added up over a case's timed solves.
+Cuts are the PySAT engine's own count (`hybrid_sat.Listing`), added up over a
+case's timed solves. A record of the retired propagator engine also holds its
+conflicts, which `report` still shows.
 
 `classify` takes no seed, so its seeds are repeats of one call. The limit is
-per solve inside the CP-SAT engine's `classify`, which makes up to two, and
-over the whole call in the PySAT engines'; a `classify` that proves there is
-no grid makes one solve in every engine, and the limit then means the same.
+over the whole call.
 """
 
 import argparse
@@ -63,8 +64,11 @@ CAP_AFTER = 20
 # given `--against`, #223) at every one of these cases.
 BAR = 2
 # The engine the bar is read against unless `report` is given another,
-# whatever the finder's default is.
+# whatever the finder's default is. It is retired, so a report of new runs
+# names `--against`; the records of 2026-10-11 still hold it.
 BASE_ENGINE = "cpsat"
+# Every engine a progress file may name, retired ones included.
+RECORDED_ENGINES = ("cpsat", "pysat-propagator", *ENGINES)
 BAR_CASES = ("8x8", "10x10")
 
 FOUND = ("found", "unique", "not_unique")
@@ -98,8 +102,9 @@ CASES = {
 
 
 class Solve(NamedTuple):
-    """One timed call; `cuts` and `conflicts` are the PySAT engines' counts
-    (`hybrid_sat.Listing`), None on the CP-SAT engine."""
+    """One timed call; `cuts` is the PySAT engine's count
+    (`hybrid_sat.Listing`), None on the others. `conflicts` is a retired
+    engine's: only records of 2026-10-11 hold one."""
 
     engine: str
     case: str
@@ -116,9 +121,9 @@ def _call(name, case, seed, timeout):
     if isinstance(engine, hybrid_sat.Engine):
         if case.call == "grid":
             found = engine.grid_listing(conditions, rng, time_limit=timeout)
-            return (*hybrid_sat.sampled(found), found.cuts, found.conflicts)
+            return (*hybrid_sat.sampled(found), found.cuts, None)
         found = engine.classify_listing(conditions, time_limit=timeout)
-        return (*hybrid_sat.classified(found), found.cuts, found.conflicts)
+        return (*hybrid_sat.classified(found), found.cuts, None)
     if case.call == "grid":
         return (*engine.grid(conditions, rng, time_limit=timeout), None, None)
     return (*engine.classify(conditions, time_limit=timeout, workers=1), None, None)
@@ -391,7 +396,7 @@ def main(argv):
     runs.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     reports = commands.add_parser("report")
     reports.add_argument("progress", nargs="+", metavar="FILE")
-    reports.add_argument("--against", choices=ENGINES, default=BASE_ENGINE)
+    reports.add_argument("--against", choices=RECORDED_ENGINES, default=BASE_ENGINE)
     args = parser.parse_args(argv)
     try:
         if args.command == "report":

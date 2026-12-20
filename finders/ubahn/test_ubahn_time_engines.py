@@ -129,10 +129,9 @@ def test_the_engine_timing_tool():
             f"{engine}: a run names its engine, case, call, seeds asked and limit"
         )
         assert all(
-            (s.cuts is not None and s.conflicts is not None)
-            == engine.startswith("pysat")
+            (s.cuts is not None) == engine.startswith("pysat") and s.conflicts is None
             for s in ran.solves
-        ), f"{engine}: cuts and conflicts are counted on the PySAT engines only"
+        ), f"{engine}: cuts are counted on the PySAT engine only, conflicts on none"
         ran = time_engines.run(engine, NO_GRID, range(2), timeout=60.0)
         assert [s.status for s in ran.solves] == ["infeasible"] * 2, (
             f"{engine}: r1c1 circled is proven to have no grid, each seed"
@@ -181,16 +180,16 @@ def test_the_engine_timing_tool():
         "a rerun over two recorded timeouts is capped with no new solve"
     )
 
-    real = ENGINES["cpsat"]
+    real = ENGINES["pysat-lazy"]
 
     try:
-        ENGINES["cpsat"] = Broken
+        ENGINES["pysat-lazy"] = Broken
         assert raises(
-            lambda: time_engines.run("cpsat", OPEN, range(1), timeout=60.0),
+            lambda: time_engines.run("pysat-lazy", OPEN, range(1), timeout=60.0),
             RuntimeError,
         ), "a found grid the rule reader refuses stops the run"
     finally:
-        ENGINES["cpsat"] = real
+        ENGINES["pysat-lazy"] = real
     TALLY = [
         ran_of(
             "cpsat",
@@ -324,7 +323,7 @@ def test_the_engine_timing_tool():
     ), "the cap is 20 seeds and the bar 2 times at 8x8 and 10x10"
 
     with tempfile.TemporaryDirectory() as tmp:
-        lazy, cpsat = Path(tmp) / "lazy.jsonl", Path(tmp) / "cpsat.jsonl"
+        lazy, clingo = Path(tmp) / "lazy.jsonl", Path(tmp) / "clingo.jsonl"
         run_lazy = ("run", "--engine", "pysat-lazy", "--progress", str(lazy))
         code, _, _ = cli(*run_lazy, "--case", "6x6", "--seeds", "0:2")
         assert code == 0 and solve_lines(lazy) == 2, (
@@ -346,18 +345,18 @@ def test_the_engine_timing_tool():
             "run: a file that holds the case at another limit is refused"
         )
 
-        run_cpsat = ("run", "--engine", "cpsat", "--progress", str(cpsat))
-        capped = (*run_cpsat, "--case", "8x8", "--seeds", "0:25", "--timeout", "0")
+        run_clingo = ("run", "--engine", "clingo", "--progress", str(clingo))
+        capped = (*run_clingo, "--case", "8x8", "--seeds", "0:25", "--timeout", "0")
         code, _, _ = cli(*capped)
-        assert code == 0 and solve_lines(cpsat) == 20, (
+        assert code == 0 and solve_lines(clingo) == 20, (
             "run: a capped case exits 0 after 20 solves"
         )
         cli(*capped)
-        assert solve_lines(cpsat) == 20, "run again: a capped case solves nothing more"
-        _, text, _ = cli("report", str(lazy), str(cpsat))
+        assert solve_lines(clingo) == 20, "run again: a capped case solves nothing more"
+        _, text, _ = cli("report", str(lazy), str(clingo))
         assert (
             "| 6x6 | pysat-lazy | 3 |" in text
-            and "| 8x8 | cpsat | 20 of 25 (capped: first 20 seeds all timed out) "
+            and "| 8x8 | clingo | 20 of 25 (capped: first 20 seeds all timed out) "
             "| 0 | 0 | 20 (capped) | 0 |"
             in text
         ), "report: two files are one table, the capped case labelled"
@@ -372,7 +371,7 @@ def test_the_engine_timing_tool():
                 return super().grid_listing(conditions, rng, time_limit=time_limit)
 
         try:
-            ENGINES["pysat-lazy"] = Dies(real.connectivity)
+            ENGINES["pysat-lazy"] = Dies()
             with contextlib.suppress(KeyboardInterrupt):
                 cli(
                     "run",
@@ -407,6 +406,20 @@ def test_the_engine_timing_tool():
             assert code == 2 and named in err, (
                 f"run: {' '.join(bad)} is refused, exit 2, naming {named!r}"
             )
+        for retired in ("cpsat", "pysat-propagator"):
+            code, _, err = cli("run", "--engine", retired, "--progress", str(lazy))
+            assert code == 2 and "pysat-lazy" in err and "clingo" in err, (
+                f"run: the retired {retired} is refused, exit 2, naming the two left"
+            )
+        record = (
+            HERE.parent.parent / "docs/research/2026-10-11-u-bahn-hybrid-engine-timing"
+        )
+        code, text, _ = cli("report", *map(str, sorted(record.glob("*.jsonl"))))
+        assert (
+            code == 0
+            and "| 8x8 | cpsat |" in text
+            and "| 8x8 | pysat-propagator |" in text
+        ), "report: the 2026-10-11 records of the retired engines still read"
         code, _, err = cli("run", "--engine", "no-such-engine", "--progress", str(lazy))
         assert code == 2 and "no-such-engine" in err, (
             "run: an unknown engine is refused, exit 2, naming it"

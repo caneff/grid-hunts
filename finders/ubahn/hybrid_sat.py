@@ -1,11 +1,10 @@
 """The hybrid's rules on PySAT with CaDiCaL (#784, #785): U-Bahn with
 Choco-Banana laid over the grid cells and the number cells (spec #781).
 
-Two engines beside `hybrid_model.py`, behind the finder's `--engine` flag,
-both on the clauses `rules` builds. The network's own rules are
-`sat_model.py`'s clauses. The hybrid's are stated here from the spec and from
+The `pysat-lazy` engine, behind the finder's `--engine` flag, on the clauses
+`rules` builds. The network's own rules are `sat_model.py`'s clauses. The hybrid's are stated here from the spec and from
 `hybrid.py`'s reader, not carried over from the CP-SAT model, so that the
-engines check each other:
+engines check each other (clingo and this one):
 
 - A cell's value: a grid cell's is its kind's, a number cell's is a count
   of one kind over its row or column, kept in unary by `_at_least`. Each
@@ -39,9 +38,8 @@ engines check each other:
 Connectivity is not encoded. `listing` solves, and a full grid whose network
 is in several parts is refused with `sat_model.cut_clauses`, the connectivity
 cut, and the solve goes on, on the same solver, so what it learned is kept.
-That is all the `lazy` engine does. The `propagator` engine also connects
-`_Watcher`, which follows the edges as the solver decides them and raises a
-conflict as soon as the edges that are on can no longer be joined.
+(A propagator engine that raised the conflict before the grid was full was
+retired in #245: `archive/finders/ubahn-hybrid-engines/`.)
 """
 
 import sys
@@ -49,7 +47,6 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from pysat.engines import Propagator
 from pysat.solvers import Cadical195
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,96 +54,16 @@ import hybrid
 import sat_model
 from network import BLANK, KINDS
 
-LAZY = "lazy"
-PROPAGATOR = "propagator"
-
 
 class Listing(NamedTuple):
     """Grids that meet a set of conditions, in the order found: all of them
     when there are fewer than the cap asked for and `timed_out` is False.
     `cuts` is how many connectivity cuts the solves added, each a clause for
-    a full grid whose network is in several parts, and `conflicts` how many
-    conflicts the propagator raised while some edge was still undecided."""
+    a full grid whose network is in several parts."""
 
     grids: tuple
     timed_out: bool
     cuts: int
-    conflicts: int
-
-
-class _Watcher(Propagator):
-    def __init__(self, edge):
-        super().__init__()
-        self.ends = {var: e for e, var in edge.items()}
-        self.on = {}
-        # The variables assigned at each decision level. One the solver has
-        # fixed is on no level and outlives every backtrack.
-        self.levels = [[]]
-        self.fixed = set()
-        self.changed = False
-        self.pending = []
-        self.conflicts = self.late = 0
-
-    def on_assignment(self, lit, fixed=False):
-        var = abs(lit)
-        self.on[var] = lit > 0
-        if fixed:
-            self.fixed.add(var)
-        else:
-            self.levels[-1].append(var)
-        self.changed = True
-
-    def on_new_level(self):
-        self.levels.append([])
-
-    def on_backtrack(self, to):
-        while len(self.levels) > to + 1:
-            for var in self.levels.pop():
-                if var not in self.fixed:
-                    self.on.pop(var, None)
-
-    def propagate(self):
-        if self.changed:
-            self.changed = False
-            clause = self._refusal()
-            if clause:
-                self.pending.append(clause)
-                if len(self.on) < len(self.ends):
-                    self.conflicts += 1
-                else:
-                    self.late += 1
-        return []
-
-    def add_clause(self):
-        return self.pending.pop() if self.pending else []
-
-    def _refusal(self):
-        """A clause the current assignment breaks, or None when the edges
-        that are on can still be joined. With the cells one of them reaches
-        over edges not turned off, and another edge that is on outside those
-        cells: if both are on, some edge leaving those cells is on. That
-        holds for every network, whatever is assigned."""
-        on = [var for var, is_on in self.on.items() if is_on]
-        if len(on) < 2:
-            return None
-        beside = {}
-        for var, (a, b) in self.ends.items():
-            if self.on.get(var, True):
-                beside.setdefault(a, []).append(b)
-                beside.setdefault(b, []).append(a)
-        reach, stack = set(), [self.ends[on[0]][0]]
-        while stack:
-            cell = stack.pop()
-            if cell not in reach:
-                reach.add(cell)
-                stack += beside[cell]
-        apart = next((var for var in on if self.ends[var][0] not in reach), None)
-        if apart is None:
-            return None
-        leaving = [
-            var for var, (a, b) in self.ends.items() if (a in reach) != (b in reach)
-        ]
-        return [-on[0], -apart, *leaving]
 
 
 def _at_least(pool, clauses, literals, top, true):
@@ -382,7 +299,7 @@ def rules(conditions):
     return clauses, edge, {cell: var for (cell, k), var in kind.items() if k == BLANK}
 
 
-def listing(conditions, connectivity, *, cap, time_limit, rng=None):
+def listing(conditions, *, cap, time_limit, rng=None):
     """Up to `cap` grids that meet the conditions, as a `Listing`. A time
     limit of zero or less is reached before any solve. `rng` steers the
     search: it picks which way each edge is tried first, so a seed gives the
@@ -390,12 +307,7 @@ def listing(conditions, connectivity, *, cap, time_limit, rng=None):
     deadline = time.monotonic() + time_limit
     clauses, edge, blank = rules(conditions)
     grids, cuts, answer = [], 0, True
-    watcher = _Watcher(edge)
     with Cadical195(bootstrap_with=clauses) as solver:
-        if connectivity == PROPAGATOR:
-            solver.connect_propagator(watcher)
-            for var in edge.values():
-                solver.observe(var)
         if rng is not None:
             solver.set_phases(
                 [var if rng.random() < 0.5 else -var for var in edge.values()]
@@ -412,8 +324,7 @@ def listing(conditions, connectivity, *, cap, time_limit, rng=None):
                 continue
             grids.append(found)
             sat_model.forbid(solver, edge, found)
-    # A conflict the propagator raised on a full set of edges is a cut.
-    return Listing(tuple(grids), answer is None, cuts + watcher.late, watcher.conflicts)
+    return Listing(tuple(grids), answer is None, cuts)
 
 
 def sampled(found):
@@ -433,24 +344,21 @@ def classified(found):
     return hybrid.Classified(status, next(iter(found.grids), None))
 
 
-class Engine(NamedTuple):
-    """A PySAT engine as `hybrid_engines.ENGINES` holds one: `connectivity`
-    says how it keeps the network in one part."""
+class Engine:
+    """The PySAT engine as `hybrid_engines.ENGINES` holds it: the network is
+    kept in one part by connectivity cuts."""
 
-    connectivity: str
     TAKES = TAKES
 
     def grid_listing(self, conditions, rng, *, time_limit):
         """The `Listing` behind `grid`: the one grid, with the solve's cut
-        and conflict counts."""
-        return listing(
-            conditions, self.connectivity, cap=1, time_limit=time_limit, rng=rng
-        )
+        count."""
+        return listing(conditions, cap=1, time_limit=time_limit, rng=rng)
 
     def classify_listing(self, conditions, *, time_limit):
         """The `Listing` behind `classify`: up to two grids, with the cut
-        and conflict counts."""
-        return listing(conditions, self.connectivity, cap=2, time_limit=time_limit)
+        count."""
+        return listing(conditions, cap=2, time_limit=time_limit)
 
     def grid(self, conditions, rng, *, time_limit):
         """One grid that meets the conditions, steered by `rng`: the same

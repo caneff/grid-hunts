@@ -47,29 +47,29 @@ conditions `--circles "r6:turn r2c3"`, `--exactly N:KIND:rK`,
 on every engine) in, valid grids out, one per seed, each re-read by
 `hybrid.py` in `verify`; `hybrid_finder.py classify` takes the same
 conditions and answers `infeasible`, `unique`, `not_unique` or `timeout`;
-`--help` prints the usage text. `--engine` picks the solver: `cpsat`
-(`hybrid_model.py`, the plain model plus the hybrid's rules), or
-`pysat-lazy` (the default from 2026-10-11 to 2026-12-10) and
-`pysat-propagator` (`hybrid_sat.py`, #784 and #785: the
+`--help` prints the usage text. `--engine` picks the solver: `pysat-lazy`
+(the default from 2026-10-11 to 2026-12-10; `hybrid_sat.py`, #784: the
 rules as clauses over `sat_model.py`'s, with connectivity kept by cuts on
-full grids or by a propagator during the search), and `clingo`
+full grids) or `clingo`
 (`hybrid_clingo.py` and its ASP program `hybrid_clingo.lp`, #220, spec #218:
 connectivity as native reachability from the first track cell, a seed given
 to clingo with a random sign heuristic; it takes circles, `--exactly`,
 `--blank-strip`, `--min-bananas` and `--number-circles` (#221), and
 `--battenberg` and `--battenberg-only` (#222)), the default by Chris's
 ruling of 2026-12-10 (`docs/research/2026-12-10-ubahn-clingo-timing.md`).
-`hybrid_sat.listing` returns up to a cap of grids with its cut and conflict
-counts.
+`hybrid_sat.listing` returns up to a cap of grids with its cut count.
+The `cpsat` (`hybrid_model.py`) and `pysat-propagator` engines were retired
+to `archive/finders/ubahn-hybrid-engines/` (#245); `--engine` refuses both,
+naming the two left, and records written under them still read.
 Each engine declares in `TAKES` the `hybrid.Conditions` fields it takes, and
 the finder refuses a flag whose field the chosen `--engine` does not take.
 **A new hybrid condition is written on clingo only** (Chris's ruling of
 2026-12-10, when clingo became the default; it replaces the PySAT-only
 ruling of 2026-10-12): its rules in `hybrid_clingo.lp` with the field added
 to clingo's `TAKES`, its reading in `hybrid.py` and its 4x4 answers from
-`brute.py` in the conformance suite. cpsat's and the PySAT engines' `TAKES`
-(`hybrid_model.py`, `hybrid_sat.py`) list their fields by name, so
-`--engine cpsat`, `pysat-lazy` and `pysat-propagator` refuse the new flag;
+`brute.py` in the conformance suite. The PySAT engine's `TAKES`
+(`hybrid_sat.py`) lists its fields by name, so
+`--engine pysat-lazy` refuses the new flag;
 the conditions already on them stay there.
 `--battenberg "c1:turn r3c1"` is the first such condition (spec #20, #22):
 each named window, a 2x2 of board cells named by its top-left cell, is a
@@ -117,7 +117,8 @@ that is a Battenberg marking of the hunt (#23); `--seed N --png FILE` draws one 
 `time_engines.py run --engine E --progress FILE` times one engine on
 Chris's six cases and `time_engines.py report FILE...` prints the table and
 the reading against the 2-times bar (#786; by hand, outside both gates),
-read against `cpsat` unless `--against ENGINE` names another (#223). The
+read against `cpsat` (retired; its 2026-10-11 records still read) unless
+`--against ENGINE` names another (#223). The
 run of record and its progress files:
 `docs/research/2026-10-10-u-bahn-optimization-queue.md`, § The three hybrid
 engines, timed.
