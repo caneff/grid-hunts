@@ -14,9 +14,10 @@ from pathlib import Path
 
 from connected import add_flow_connectivity
 from ortools.sat.python import cp_model
-from finders.hunt.render import GridCanvas
 from shapes import ORTH
 from sudoku_kit.cpsat import boxes, solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 N = 9
 TIME_LIMIT = 120.0
@@ -101,7 +102,9 @@ def controls(digits, shade):
     assert any("digits" in v for v in violations(swapped, shade)), "digit control"
     blank = [[False] * 9 for _ in range(9)]
     assert any("four" in v for v in violations(digits, blank)), "line control"
-    assert any("whisper" in v for v in violations(digits, [[True] * 9 for _ in range(9)])), "whisper control"
+    assert any(
+        "whisper" in v for v in violations(digits, [[True] * 9 for _ in range(9)])
+    ), "whisper control"
     apart = [[False] * 9 for _ in range(9)]
     apart[0][0] = apart[8][8] = True
     assert any("connected" in v for v in violations(digits, apart)), "connect control"
@@ -133,7 +136,9 @@ def main(out_dir):
             box = [(r, c) for r in range(br, br + 3) for c in range(bc, bc + 3)]
             count = sum(shade[r][c] for r, c in box)
             counts[f"r{br + 1}c{bc + 1}"] = count
-            spot = next((cell for cell in box if digits[cell[0]][cell[1]] == count), None)
+            spot = next(
+                (cell for cell in box if digits[cell[0]][cell[1]] == count), None
+            )
             circles[f"r{br + 1}c{bc + 1}"] = spot and f"r{spot[0] + 1}c{spot[1] + 1}"
             if spot:
                 canvas.circle(*spot, color="#c0392b", width=4)
@@ -142,19 +147,30 @@ def main(out_dir):
             canvas.digit(r, c, digits[r][c])
     canvas.box_lines(3, 3, thin=1, thick=5)
 
-    print("\n".join(
-        " ".join(("#" if shade[r][c] else ".") + str(digits[r][c]) for c in range(9))
-        for r in range(9)
-    ))
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[r][c] else ".") + str(digits[r][c]) for c in range(9)
+            )
+            for r in range(9)
+        )
+    )
     print("shaded total", sum(map(sum, shade)))
     print("shaded per box", counts)
     print("circle spot per box", circles)
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "grid-2.json").write_text(json.dumps(
-        {"digits": digits, "shaded": shade, "box_counts": counts, "circles": circles}
-    ))
+    (out / "grid-2.json").write_text(
+        json.dumps(
+            {
+                "digits": digits,
+                "shaded": shade,
+                "box_counts": counts,
+                "circles": circles,
+            }
+        )
+    )
     temp = out / "grid-2.tmp.png"
     canvas.image.save(temp)
     os.replace(temp, out / "grid-2.png")

@@ -14,9 +14,10 @@ from pathlib import Path
 
 from connected import add_flow_connectivity
 from ortools.sat.python import cp_model
-from finders.hunt.render import GridCanvas
 from shapes import ORTH
 from sudoku_kit.cpsat import boxes, solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 N = 9
 TIME_LIMIT = 120.0
@@ -141,19 +142,30 @@ def main(out_dir):
             canvas.digit(r, c, digits[r][c])
     canvas.box_lines(3, 3, thin=1, thick=5)
 
-    print("\n".join(
-        " ".join(("#" if shade[r][c] else ".") + str(digits[r][c]) for c in range(9))
-        for r in range(9)
-    ))
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[r][c] else ".") + str(digits[r][c]) for c in range(9)
+            )
+            for r in range(9)
+        )
+    )
     print("shaded total", sum(map(sum, shade)))
     print("shaded per box", counts)
     print("circle spot per box", circles)
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "grid-1.json").write_text(json.dumps(
-        {"digits": digits, "shaded": shade, "box_counts": counts, "circles": circles}
-    ))
+    (out / "grid-1.json").write_text(
+        json.dumps(
+            {
+                "digits": digits,
+                "shaded": shade,
+                "box_counts": counts,
+                "circles": circles,
+            }
+        )
+    )
     temp = out / "grid-1.tmp.png"
     canvas.image.save(temp)
     os.replace(temp, out / "grid-1.png")

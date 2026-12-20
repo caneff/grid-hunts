@@ -43,7 +43,9 @@ def usable(table, eight, c8, n):
         found = {}
         for e in table[c]:
             mask = e["mask"]
-            if mask & eight or any(mask >> (ROW * 9 + q) & 1 for q in range(9) if q != c):
+            if mask & eight or any(
+                mask >> (ROW * 9 + q) & 1 for q in range(9) if q != c
+            ):
                 continue
             able_8, shaded_7, unshaded_7, counts = e[c % 2 == parity]
             if able_8:
@@ -114,13 +116,17 @@ def join(free, pairs, ninth, tally):
     down = {c: {b for _, b in pairs[c]} for c in roots}
     for top_has in (True, False):
         top = Filler(free["top"], roots, up, ninth["top"] if top_has else set())
-        bottom = Filler(free["bottom"], roots, down, ninth["bottom"] if not top_has else set())
+        bottom = Filler(
+            free["bottom"], roots, down, ninth["bottom"] if not top_has else set()
+        )
         top_count, top_walk = fillings(top)
         bottom_count, bottom_walk = fillings(bottom)
         tally["top"] = tally.get("top", 0) + top_count
         tally["bottom"] = tally.get("bottom", 0) + bottom_count
         keep_top = top_count <= bottom_count
-        kept, streamed = (top_walk, bottom_walk) if keep_top else (bottom_walk, top_walk)
+        kept, streamed = (
+            (top_walk, bottom_walk) if keep_top else (bottom_walk, top_walk)
+        )
         stored = {}
         listed = 0
         for filling in kept:
@@ -141,7 +147,9 @@ def join(free, pairs, ninth, tally):
                     tally["listed"] = tally.get("listed", 0) + 1
                     yield entries
         if listed != top_count + bottom_count:
-            raise AssertionError(f"listed {listed} fillings, memo counted {top_count + bottom_count}")
+            raise AssertionError(
+                f"listed {listed} fillings, memo counted {top_count + bottom_count}"
+            )
 
 
 def strict(entries):
@@ -197,8 +205,16 @@ def self_check(pairs, eight):
     by_plain = {frozenset(e[0] for e in x) for x in plain}
     strict_join = {frozenset(e[0] for e in x) for x in joined if strict(x)}
     strict_plain = {frozenset(e[0] for e in x) for x in plain if strict(x)}
-    good = by_join == by_plain and frozenset(planted_masks) in by_join and strict_join == strict_plain and len(joined) == len(by_join)
-    print(f"check: join {len(by_join)} layouts of any class, plain search {len(by_plain)}, strict {len(strict_join)} and {len(strict_plain)}: {'ok' if good else 'FAILED'}", flush=True)
+    good = (
+        by_join == by_plain
+        and frozenset(planted_masks) in by_join
+        and strict_join == strict_plain
+        and len(joined) == len(by_join)
+    )
+    print(
+        f"check: join {len(by_join)} layouts of any class, plain search {len(by_plain)}, strict {len(strict_join)} and {len(strict_plain)}: {'ok' if good else 'FAILED'}",
+        flush=True,
+    )
     return good
 
 
@@ -254,9 +270,21 @@ def main(out):
         )
     with (out / "split-layouts.tmp").open("w") as f:
         for c8, n, region in layouts:
-            f.write(json.dumps({"c8": c8, "n": n, "region": [[region[r, q] for q in range(9)] for r in range(9)]}) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        "c8": c8,
+                        "n": n,
+                        "region": [[region[r, q] for q in range(9)] for r in range(9)],
+                    }
+                )
+                + "\n"
+            )
     (out / "split-layouts.tmp").replace(out / "split-layouts.jsonl")
-    print(f"ENUMERATION COMPLETE: {len(layouts):,} layouts across {len(found)} placements", flush=True)
+    print(
+        f"ENUMERATION COMPLETE: {len(layouts):,} layouts across {len(found)} placements",
+        flush=True,
+    )
     outcomes = {}
     for i, (c8, n, region) in enumerate(layouts, 1):
         outcome, digits, shade = attempt(region, ROW, n)

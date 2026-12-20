@@ -16,7 +16,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from nr import CLUES, WINDOWS, build, clue_name, is_sudoku, marks, outside, show, targets
+from nr import (
+    CLUES,
+    WINDOWS,
+    build,
+    clue_name,
+    is_sudoku,
+    marks,
+    outside,
+    show,
+    targets,
+)
 from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
 CAP = 200
@@ -36,13 +46,21 @@ class Board:
     def __init__(self, data, negative=False):
         self.negative = negative
         self.marks = frozenset(cell(n) for n in data.get("marks", []))
-        self.ring = {(k[0], int(k[1:]) - 1): v for k, v in data.get("outside", {}).items()}
+        self.ring = {
+            (k[0], int(k[1:]) - 1): v for k, v in data.get("outside", {}).items()
+        }
         self.items = (
             [("c", cell(n), 1) for n in data.get("pink", [])]
             + [("c", cell(n), 0) for n in data.get("green", [])]
             + [("d", cell(n), v) for n, v in data.get("digits", {}).items()]
-            + [("o", cell(n), tuple(int(d) for d in v)) for n, v in data.get("pencils", {}).items()]
-            + [("g", tuple(cell(n) for n in g["cells"]), g["digit"]) for g in data.get("corners", [])]
+            + [
+                ("o", cell(n), tuple(int(d) for d in v))
+                for n, v in data.get("pencils", {}).items()
+            ]
+            + [
+                ("g", tuple(cell(n) for n in g["cells"]), g["digit"])
+                for g in data.get("corners", [])
+            ]
         )
 
     def model(self, items):
@@ -78,7 +96,9 @@ class Board:
         return grid
 
     def reread(self, grid, items):
-        assert is_sudoku(grid) and (marks(grid) == self.marks if self.negative else self.marks <= marks(grid))
+        assert is_sudoku(grid) and (
+            marks(grid) == self.marks if self.negative else self.marks <= marks(grid)
+        )
         hit = targets(grid)
         ring = outside(grid)
         assert all(ring[k] == v for k, v in self.ring.items())
@@ -108,8 +128,14 @@ def bad_marks(board, items):
                 board.marks = all_marks | {k}
                 if board.solve([]):
                     add.append((nm(k), bool(board.solve(items))))
-        print("(mark, also with everything drawn) feasible after removing:", drop, flush=True)
-        print("(mark, also with everything drawn) feasible after adding:", add, flush=True)
+        print(
+            "(mark, also with everything drawn) feasible after removing:",
+            drop,
+            flush=True,
+        )
+        print(
+            "(mark, also with everything drawn) feasible after adding:", add, flush=True
+        )
         return
     core = set(all_marks)
     for k in sorted(all_marks):
@@ -121,14 +147,19 @@ def bad_marks(board, items):
         board.marks = all_marks - {k}
         alone = bool(board.solve([]))
         drawn = bool(alone and board.solve(items))
-        print(f"  remove {nm(k)}: marks {alone}, with everything drawn {drawn}", flush=True)
+        print(
+            f"  remove {nm(k)}: marks {alone}, with everything drawn {drawn}",
+            flush=True,
+        )
         if alone and not drawn:
             rest = list(items)
             for item in items:
                 trial = [i for i in rest if i != item]
                 if not board.solve(trial):
                     rest = trial
-            print("    conflict:", [(kind, nm(c), v) for kind, c, v in rest], flush=True)
+            print(
+                "    conflict:", [(kind, nm(c), v) for kind, c, v in rest], flush=True
+            )
 
 
 def main(path, *flags):
@@ -152,9 +183,13 @@ def main(path, *flags):
     print(show(grid), flush=True)
     found = [grid]
     while len(found) < CAP:
+
         def block(m, x, b, t):
             for g in found:
-                m.AddBoolOr([b[r, c, g[r][c]].Not() for r in range(9) for c in range(9)])
+                m.AddBoolOr(
+                    [b[r, c, g[r][c]].Not() for r in range(9) for c in range(9)]
+                )
+
         g = board.solve(items, block)
         if not g:
             break
@@ -175,8 +210,14 @@ def main(path, *flags):
     for r in range(9):
         row = ""
         for c in range(9):
-            yes = seen(lambda g, k=(r, c): k in targets(g), lambda m, x, b, t, r=r, c=c: m.Add(t[r, c] == 1))
-            no = seen(lambda g, k=(r, c): k not in targets(g), lambda m, x, b, t, r=r, c=c: m.Add(t[r, c] == 0))
+            yes = seen(
+                lambda g, k=(r, c): k in targets(g),
+                lambda m, x, b, t, r=r, c=c: m.Add(t[r, c] == 1),
+            )
+            no = seen(
+                lambda g, k=(r, c): k not in targets(g),
+                lambda m, x, b, t, r=r, c=c: m.Add(t[r, c] == 0),
+            )
             row += "X" if yes and not no else "." if no and not yes else "?"
         print(row, flush=True)
     print("digits with 4 or fewer options")
@@ -187,7 +228,10 @@ def main(path, *flags):
             allowed = [
                 d
                 for d in range(1, 10)
-                if seen(lambda g, r=r, c=c, d=d: g[r][c] == d, lambda m, x, b, t, r=r, c=c, d=d: m.Add(x[r, c] == d))
+                if seen(
+                    lambda g, r=r, c=c, d=d: g[r][c] == d,
+                    lambda m, x, b, t, r=r, c=c, d=d: m.Add(x[r, c] == d),
+                )
             ]
             options[nm((r, c))] = allowed
             row.append("".join(map(str, allowed)) if len(allowed) <= 4 else ".")
@@ -196,7 +240,10 @@ def main(path, *flags):
     if out:
         data = json.loads(Path(path).read_text())
         status = {
-            nm((r, c)): [any((r, c) in targets(g) for g in pool), any((r, c) not in targets(g) for g in pool)]
+            nm((r, c)): [
+                any((r, c) in targets(g) for g in pool),
+                any((r, c) not in targets(g) for g in pool),
+            ]
             for r in range(9)
             for c in range(9)
         }
@@ -205,7 +252,12 @@ def main(path, *flags):
                 name = nm((r, c))
                 for i, v in enumerate((1, 0)):
                     if not status[name][i]:
-                        status[name][i] = bool(board.solve(items, lambda m, x, b, t, r=r, c=c, v=v: m.Add(t[r, c] == v)))
+                        status[name][i] = bool(
+                            board.solve(
+                                items,
+                                lambda m, x, b, t, r=r, c=c, v=v: m.Add(t[r, c] == v),
+                            )
+                        )
         ring = {}
         for clue in CLUES:
             name = clue_name(clue)
@@ -215,13 +267,18 @@ def main(path, *flags):
                 if any(outside(g)[clue] == d for g in pool):
                     allowed.append(d)
                     continue
-                trial = Board({**data, "outside": {**data.get("outside", {}), name: d}}, board.negative)
+                trial = Board(
+                    {**data, "outside": {**data.get("outside", {}), name: d}},
+                    board.negative,
+                )
                 g = trial.solve(trial.items)
                 if g:
                     pool.append(g)
                     allowed.append(d)
             ring[name] = allowed
-        Path(out).write_text(json.dumps({"options": options, "status": status, "outside": ring}))
+        Path(out).write_text(
+            json.dumps({"options": options, "status": status, "outside": ring})
+        )
         print("wrote", out, flush=True)
 
 

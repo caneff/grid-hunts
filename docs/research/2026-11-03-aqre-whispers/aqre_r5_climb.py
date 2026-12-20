@@ -72,14 +72,23 @@ def propose(region, rng):
 def main(out):
     start = time.time()
     rng = random.Random(7)
-    pool = [x for seed in (21, 22, 23) for x in walk(seed, 20.0) if measure(x)["straight"] == 0]
+    pool = [
+        x
+        for seed in (21, 22, 23)
+        for x in walk(seed, 20.0)
+        if measure(x)["straight"] == 0
+    ]
     print(f"{len(pool)} layouts to start from", flush=True)
     best = 99
     evals = restarts = kept = 0
     while time.time() - start < BUDGET:
         raw = rng.choice(pool)
         assert touches(raw) == 8
-        pair = [c for c in range(9) if sum(raw[ROW, x] == raw[ROW, c] for x in range(9)) == 2]
+        pair = [
+            c
+            for c in range(9)
+            if sum(raw[ROW, x] == raw[ROW, c] for x in range(9)) == 2
+        ]
         n = rng.choice(pair)
         region = relabel(raw, ROW, n)
         got = evaluate(region, n)
@@ -87,19 +96,31 @@ def main(out):
         if not got:
             continue
         restarts += 1
-        print(f"restart {restarts}: {got[0]} groups, {time.time() - start:.0f}s, {evals} evals", flush=True)
+        print(
+            f"restart {restarts}: {got[0]} groups, {time.time() - start:.0f}s, {evals} evals",
+            flush=True,
+        )
         stall = 0
         while stall < STALL and time.time() - start < BUDGET:
             if got[0] < best:
                 best = got[0]
-                print(f"  best {best} groups, {evals} evals, {time.time() - start:.0f}s", flush=True)
-                (out / "climb-best.json").write_text(json.dumps({
-                    "groups": best,
-                    "n": n,
-                    "digits": got[1],
-                    "shaded": got[2],
-                    "region": [[region[r, c] for c in range(9)] for r in range(9)],
-                }))
+                print(
+                    f"  best {best} groups, {evals} evals, {time.time() - start:.0f}s",
+                    flush=True,
+                )
+                (out / "climb-best.json").write_text(
+                    json.dumps(
+                        {
+                            "groups": best,
+                            "n": n,
+                            "digits": got[1],
+                            "shaded": got[2],
+                            "region": [
+                                [region[r, c] for c in range(9)] for r in range(9)
+                            ],
+                        }
+                    )
+                )
             if got[0] == 1:
                 print(f"evals {evals}, restarts {restarts}, kept {kept}", flush=True)
                 finish(got[1], got[2], region, n, out)
@@ -113,7 +134,10 @@ def main(out):
                 region, got = new, trial
             else:
                 stall += 1
-    print(f"budget spent, no grid: best {best} groups, {evals} evals, {restarts} restarts, {kept} kept", flush=True)
+    print(
+        f"budget spent, no grid: best {best} groups, {evals} evals, {restarts} restarts, {kept} kept",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

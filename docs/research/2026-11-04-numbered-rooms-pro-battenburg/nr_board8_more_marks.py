@@ -39,7 +39,7 @@ def grids(mark_set, want=2, exclude=()):
         ring = outside(grid)
         assert all(ring[k] == v for k, v in RING.items())
         found.append(grid)
-    return found[len(exclude):]
+    return found[len(exclude) :]
 
 
 def classify(mark_set):
@@ -132,7 +132,9 @@ def main():
             cells = [
                 (r, c) for r in range(9) for c in range(9) if r in (0, 8) or c in (0, 8)
             ]
-            m.AddBoolOr([b[r, c, d].Not() for (r, c), d in zip(cells, edge, strict=True)])
+            m.AddBoolOr(
+                [b[r, c, d].Not() for (r, c), d in zip(cells, edge, strict=True)]
+            )
         s = solver(120.0)
         status = s.Solve(m)
         if status == UNKNOWN:
@@ -143,7 +145,13 @@ def main():
         m_edges[edge_of(grid)] = grid
     print("edges the board allows:", len(m_edges))
     for edge, grid in m_edges.items():
-        print("  completions", completions(grid), "of", "".join(map(str, grid[0])), "".join(map(str, grid[8])))
+        print(
+            "  completions",
+            completions(grid),
+            "of",
+            "".join(map(str, grid[0])),
+            "".join(map(str, grid[8])),
+        )
 
 
 if __name__ == "__main__":

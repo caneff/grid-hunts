@@ -55,7 +55,9 @@ def add_digit_layers(m, y, g, row, value, even_low):
     """
     digits = range(1, 10)
     d = {cell: {v: m.new_bool_var(f"d{cell}{v}") for v in digits} for cell in CELLS}
-    t = {cell: [m.new_bool_var(f"t{cell}{kind}") for kind in range(3)] for cell in CELLS}
+    t = {
+        cell: [m.new_bool_var(f"t{cell}{kind}") for kind in range(3)] for cell in CELLS
+    }
     for r, c in CELLS:
         shaded = g[r * 9 + c]
         m.add_exactly_one(t[r, c])
@@ -82,8 +84,10 @@ def add_digit_layers(m, y, g, row, value, even_low):
                     for b in digits:
                         if a != 5 and b != 5 and (a < 5) != (b < 5) and abs(a - b) < 5:
                             m.add_bool_or(
-                                shaded.Not(), g[other[0] * 9 + other[1]].Not(),
-                                d[r, c][a].Not(), d[other][b].Not(),
+                                shaded.Not(),
+                                g[other[0] * 9 + other[1]].Not(),
+                                d[r, c][a].Not(),
+                                d[other][b].Not(),
                             )
     for i in range(9):
         for v in digits:
@@ -220,7 +224,9 @@ def fill(region, shade, row, n, seed):
     s = solver(FILL_LIMIT, seed)
     status = s.solve(m)
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return s.status_name(status), [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
+        return s.status_name(status), [
+            [s.value(x[r, c]) for c in range(9)] for r in range(9)
+        ]
     return s.status_name(status), None
 
 
@@ -229,7 +235,9 @@ def read_back(digits, shade, region, row, n):
     controls(digits, shade, regions)
     broken = violations(digits, shade, regions)
     broken += [
-        f"region {k} split" for k, cells in enumerate(regions) if not connected(cells) or len(cells) != 9
+        f"region {k} split"
+        for k, cells in enumerate(regions)
+        if not connected(cells) or len(cells) != 9
     ]
     counts = [sum(shade[r][c] for r, c in cells) for cells in regions]
     if digits[row][n] != 9:
@@ -245,7 +253,9 @@ def read_back(digits, shade, region, row, n):
 
 
 def straight(regions):
-    return sum(len({c for _, c in x}) == 1 or len({r for r, _ in x}) == 1 for x in regions)
+    return sum(
+        len({c for _, c in x}) == 1 or len({r for r, _ in x}) == 1 for x in regions
+    )
 
 
 def staged(out, budget, layout_limit):
@@ -260,31 +270,47 @@ def staged(out, budget, layout_limit):
         m, y, g = build_layout(4, n)
         for shade_old, region_old in forbidden[n]:
             m.add_bool_or(
-                [g[r * 9 + c].Not() if shade_old[r][c] else g[r * 9 + c] for r, c in CELLS]
+                [
+                    g[r * 9 + c].Not() if shade_old[r][c] else g[r * 9 + c]
+                    for r, c in CELLS
+                ]
                 + [y[cell][region_old[cell]].Not() for cell in CELLS]
             )
         s = solver(min(layout_limit, budget - (time.time() - start)), seed)
         status = s.solve(m)
         tries += 1
-        print(f"try {tries}, 9 in r5c{n + 1}: layout {s.status_name(status)} in {s.wall_time:.1f}s", flush=True)
+        print(
+            f"try {tries}, 9 in r5c{n + 1}: layout {s.status_name(status)} in {s.wall_time:.1f}s",
+            flush=True,
+        )
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             continue
         shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
-        region = {cell: next(k for k in range(9) if s.value(y[cell][k])) for cell in CELLS}
+        region = {
+            cell: next(k for k in range(9) if s.value(y[cell][k])) for cell in CELLS
+        }
         name, digits = fill(region, shade, 4, n, seed)
         fills += 1
         print(f"  fill {name}, shaded {sum(map(sum, shade))}", flush=True)
         with log.open("a") as f:
-            f.write(json.dumps({
-                "n": n,
-                "fill": name,
-                "shaded": shade,
-                "region": [[region[r, c] for c in range(9)] for r in range(9)],
-            }) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        "n": n,
+                        "fill": name,
+                        "shaded": shade,
+                        "region": [[region[r, c] for c in range(9)] for r in range(9)],
+                    }
+                )
+                + "\n"
+            )
         if digits:
             return finish(digits, shade, region, n, out)
         forbidden[n].append((shade, region))
-    print(f"staged budget spent: {tries} layout solves, {fills} fills, no grid", flush=True)
+    print(
+        f"staged budget spent: {tries} layout solves, {fills} fills, no grid",
+        flush=True,
+    )
     return False
 
 
@@ -292,20 +318,39 @@ def finish(digits, shade, region, n, out):
     broken, regions, counts = read_back(digits, shade, region, 4, n)
     print(f"FOUND. reader violations {broken or 'none'} (controls fired)", flush=True)
     print(f"straight regions {straight(regions)} of 9", flush=True)
-    print("\n".join("".join(str(region[r, c]) for c in range(9)) for r in range(9)), flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
-    print(f"region counts by r5 column {counts}, shaded total {sum(counts)}", flush=True)
+    print(
+        "\n".join("".join(str(region[r, c]) for c in range(9)) for r in range(9)),
+        flush=True,
+    )
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
+    print(
+        f"region counts by r5 column {counts}, shaded total {sum(counts)}", flush=True
+    )
     spots = [(4, c) for c in range(9) if c != n]
-    ninth = next((x for x in regions[n] if digits[x[0]][x[1]] == counts[n] and x[0] != 4), None)
+    ninth = next(
+        (x for x in regions[n] if digits[x[0]][x[1]] == counts[n] and x[0] != 4), None
+    )
     if ninth:
         spots.append(ninth)
     print(f"ninth region circle {ninth}", flush=True)
-    (out / "grid-9-r5.json").write_text(json.dumps({
-        "digits": digits, "shaded": shade, "regions": regions, "counts": counts,
-    }))
+    (out / "grid-9-r5.json").write_text(
+        json.dumps(
+            {
+                "digits": digits,
+                "shaded": shade,
+                "regions": regions,
+                "counts": counts,
+            }
+        )
+    )
     draw(digits, shade, region, spots, out / "grid-9-r5.png")
     print("picture", out / "grid-9-r5.png", flush=True)
     return not broken
@@ -315,7 +360,9 @@ def control(out):
     """The known grid through both stages, with one refusal each."""
     known = json.loads((out / "grid-8-r1.json").read_text())
     shade = known["shaded"]
-    region = {tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells}
+    region = {
+        tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells
+    }
     n = 4
     m, y, g = build_layout(0, n, straight_ok=True, flip_cut=False)
     for r, c in CELLS:
@@ -338,7 +385,12 @@ def control(out):
     bad[3] = [True] * 9
     name2, _ = fill(region, bad, 0, n, 1)
     print(f"fill with a fully shaded r4: {name2}", flush=True)
-    ok = first in ("OPTIMAL", "FEASIBLE") and second == "INFEASIBLE" and not broken and name2 == "INFEASIBLE"
+    ok = (
+        first in ("OPTIMAL", "FEASIBLE")
+        and second == "INFEASIBLE"
+        and not broken
+        and name2 == "INFEASIBLE"
+    )
     refused = kept = 0
     for line in (out / "layouts-r5.jsonl").read_text().splitlines():
         old = json.loads(line)
@@ -351,7 +403,9 @@ def control(out):
             refused += 1
         else:
             kept += 1
-    print(f"failed layouts from the last run: {refused} refused, {kept} kept", flush=True)
+    print(
+        f"failed layouts from the last run: {refused} refused, {kept} kept", flush=True
+    )
     print("controls", "pass" if ok else "FAIL", flush=True)
     return ok
 

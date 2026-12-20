@@ -10,7 +10,7 @@ import os
 import sys
 
 from aqre_r5_region_max import lines_of
-from aqre_top_six_shapes import free_shapes, has_hole, holds, normal
+from aqre_top_six_shapes import free_shapes, has_hole, holds
 from PIL import Image, ImageDraw, ImageFont
 
 CELL = 40
@@ -55,14 +55,25 @@ def main(path):
         for root in shape:
             if not (holds(shape, 8, lines, root) or holds(shape, 7, lines, root)):
                 pairs.setdefault(pair_key(shape, root), (shape, root))
-    print(f"shapes alone: {len(alone)}; shape and circle pairs, free: {len(pairs)}", flush=True)
+    print(
+        f"shapes alone: {len(alone)}; shape and circle pairs, free: {len(pairs)}",
+        flush=True,
+    )
     tiles = [(s, None, "any circle") for s in alone]
-    tiles += [(s, r, f"circle ({r[0]},{r[1]})") for s, r in pairs.values() if s not in alone]
+    tiles += [
+        (s, r, f"circle ({r[0]},{r[1]})") for s, r in pairs.values() if s not in alone
+    ]
     print(f"tiles: {len(tiles)}", flush=True)
     for shape, root, label in tiles:
         print(label, "holds 6:", shade_of(shape, root, lines_of(set(shape))))
         for r in range(max(a for a, _ in shape) + 1):
-            print("  ", "".join("O" if (r, c) == root else "X" if (r, c) in shape else "." for c in range(max(b for _, b in shape) + 1)))
+            print(
+                "  ",
+                "".join(
+                    "O" if (r, c) == root else "X" if (r, c) in shape else "."
+                    for c in range(max(b for _, b in shape) + 1)
+                ),
+            )
     per_row = min(4, len(tiles))
     width = max(max(c for _, c in s) + 1 for s, _, _ in tiles)
     height = max(max(r for r, _ in s) + 1 for s, _, _ in tiles)
@@ -77,16 +88,38 @@ def main(path):
         cells = set(shape)
         for r, c in shape:
             x, y = ox + c * CELL, oy + r * CELL
-            draw.rectangle((x, y, x + CELL, y + CELL), fill=(232, 238, 248), outline=(190, 190, 190))
+            draw.rectangle(
+                (x, y, x + CELL, y + CELL),
+                fill=(232, 238, 248),
+                outline=(190, 190, 190),
+            )
             if (r, c) == root:
-                draw.ellipse((x + 6, y + 6, x + CELL - 6, y + CELL - 6), outline=(20, 20, 20), width=3)
+                draw.ellipse(
+                    (x + 6, y + 6, x + CELL - 6, y + CELL - 6),
+                    outline=(20, 20, 20),
+                    width=3,
+                )
         for r, c in shape:
             x, y = ox + c * CELL, oy + r * CELL
-            for (dr, dc), edge in (((-1, 0), (x, y, x + CELL, y)), ((1, 0), (x, y + CELL, x + CELL, y + CELL)), ((0, -1), (x, y, x, y + CELL)), ((0, 1), (x + CELL, y, x + CELL, y + CELL))):
+            for (dr, dc), edge in (
+                ((-1, 0), (x, y, x + CELL, y)),
+                ((1, 0), (x, y + CELL, x + CELL, y + CELL)),
+                ((0, -1), (x, y, x, y + CELL)),
+                ((0, 1), (x + CELL, y, x + CELL, y + CELL)),
+            ):
                 if (r + dr, c + dc) not in cells:
                     draw.line(edge, fill=(20, 20, 20), width=3)
-        caption = "tops out at 6 with any circle" if root is None else f"#{i}: 6 with this circle"
-        draw.text((ox, oy + (max(r for r, _ in shape) + 1) * CELL + 6), caption, fill=(20, 20, 20), font=font)
+        caption = (
+            "tops out at 6 with any circle"
+            if root is None
+            else f"#{i}: 6 with this circle"
+        )
+        draw.text(
+            (ox, oy + (max(r for r, _ in shape) + 1) * CELL + 6),
+            caption,
+            fill=(20, 20, 20),
+            font=font,
+        )
     tmp = path + ".tmp.png"
     image.save(tmp)
     os.replace(tmp, path)

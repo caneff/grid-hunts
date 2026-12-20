@@ -4,7 +4,9 @@ cell N+1 (if any) in another; clue = digit in cell N. Counting circles inside+ou
 newrule.py --out c1T,c2T,c3T,r1L,r2L --noout r3L --fullside B --firstcirc 5
           [--nout 12] [--total 36] [--forbid "r6c3=1"] [--time 120]
 """
+
 import argparse
+
 from ortools.sat.python import cp_model
 
 N, K, S = 6, 4, 9
@@ -63,8 +65,8 @@ for p in cells:
     m.AddExactlyOne(y[p, n] for n in range(1, 10))
     iv[p] = m.NewIntVar(1, 9, "")
     m.Add(iv[p] == sum(n * y[p, n] for n in range(1, 10)))
-lines = {f"r{i+1}": [(i, c) for c in range(N)] for i in range(N)}
-lines |= {f"c{i+1}": [(r, i) for r in range(N)] for i in range(N)}
+lines = {f"r{i + 1}": [(i, c) for c in range(N)] for i in range(N)}
+lines |= {f"c{i + 1}": [(r, i) for r in range(N)] for i in range(N)}
 for ln in lines.values():
     for n in range(1, 10):
         m.AddAtMostOne(y[p, n] for p in ln)
@@ -88,7 +90,9 @@ def seq(t):
     return ln[::-1] if t[-1] in "RB" else ln
 
 
-allpos = [f"r{i}{s}" for i in range(1, 7) for s in "LR"] + [f"c{i}{s}" for i in range(1, 7) for s in "TB"]
+allpos = [f"r{i}{s}" for i in range(1, 7) for s in "LR"] + [
+    f"c{i}{s}" for i in range(1, 7) for s in "TB"
+]
 ok, val = {}, {}
 for t in allpos:
     ln = seq(t)
@@ -156,7 +160,9 @@ if A.total:
 if A.extra == "tenhigh":
     ones = []
     for t in allpos:
-        m.AddLinearExpressionInDomain(val[t], cp_model.Domain.FromValues([1, 5, 6, 7, 8])).OnlyEnforceIf(oc[t])
+        m.AddLinearExpressionInDomain(
+            val[t], cp_model.Domain.FromValues([1, 5, 6, 7, 8])
+        ).OnlyEnforceIf(oc[t])
         e1 = m.NewBoolVar("")
         m.Add(val[t] == 1).OnlyEnforceIf(e1)
         m.Add(val[t] != 1).OnlyEnforceIf(e1.Not())
@@ -180,6 +186,8 @@ if st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         rg = "".join("ABCD"[s.Value(reg[(r, c)])] for c in range(N))
         dg = "".join(str(s.Value(iv[(r, c)])) for c in range(N))
         print(rg, dg)
-    print("outside:", " ".join(f"{t}={s.Value(val[t])}" for t in allpos if s.Value(oc[t])))
-    gcs = [f"r{p[0]+1}c{p[1]+1}" for p in cells if s.Value(gc[p])]
+    print(
+        "outside:", " ".join(f"{t}={s.Value(val[t])}" for t in allpos if s.Value(oc[t]))
+    )
+    gcs = [f"r{p[0] + 1}c{p[1] + 1}" for p in cells if s.Value(gc[p])]
     print(f"grid circles ({len(gcs)}):", " ".join(gcs))

@@ -17,10 +17,11 @@ import sys
 from pathlib import Path
 
 from connected import add_flow_connectivity
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from shapes import ORTH
 from sudoku_kit.cpsat import boxes, solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 N = 9
 TIME_LIMIT = 600.0
@@ -163,7 +164,10 @@ def solve(mode, out):
     digits = [[s.value(x[r, c]) - 1 for c in range(9)] for r in range(9)]
     shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
     controls(digits, shade, mode)
-    print(f"{mode}: reader violations {violations(digits, shade, mode) or 'none'}", flush=True)
+    print(
+        f"{mode}: reader violations {violations(digits, shade, mode) or 'none'}",
+        flush=True,
+    )
     spots = []
     counts = []
     for br, bc in BOXES:
@@ -172,12 +176,19 @@ def solve(mode, out):
         counts.append(count)
         spots.append(next(cell for cell in box if digits[cell[0]][cell[1]] == count))
     print(f"{mode}: box counts {counts}, shaded total {sum(counts)}", flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[r][c] else ".") + str(digits[r][c]) for c in range(9))
-        for r in range(9)
-    ), flush=True)
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[r][c] else ".") + str(digits[r][c]) for c in range(9)
+            )
+            for r in range(9)
+        ),
+        flush=True,
+    )
     (out / f"grid-3-{mode}.json").write_text(
-        json.dumps({"digits": digits, "shaded": shade, "counts": counts, "spots": spots})
+        json.dumps(
+            {"digits": digits, "shaded": shade, "counts": counts, "spots": spots}
+        )
     )
     draw(digits, shade, spots, out / f"grid-3-{mode}.png")
     print(f"{mode}: picture {out / f'grid-3-{mode}.png'}", flush=True)

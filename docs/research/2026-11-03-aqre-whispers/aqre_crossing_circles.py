@@ -17,10 +17,11 @@ from pathlib import Path
 
 from aqre_shaded_whispers_feasible import violations
 from connected import add_flow_connectivity
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from shapes import ORTH
 from sudoku_kit.cpsat import boxes, solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 TIME_LIMIT = 600.0
 LOCAL_LIMIT = 120.0
@@ -123,9 +124,11 @@ def main(out_dir):
         for (r, c), var in lx.items():
             m.add_hint(x[r, c], ls.value(var))
             m.add_hint(g[r * 9 + c], ls.value(lg[r, c]))
-        print("local:", [
-            f"r{r + 1}c{c + 1}={ls.value(lx[r, c])}" for r, c in CIRCLES
-        ], flush=True)
+        print(
+            "local:",
+            [f"r{r + 1}c{c + 1}={ls.value(lx[r, c])}" for r, c in CIRCLES],
+            flush=True,
+        )
     s = solver(TIME_LIMIT)
     status = s.solve(m)
     print(f"status {s.status_name(status)} in {s.wall_time:.1f}s", flush=True)
@@ -139,11 +142,18 @@ def main(out_dir):
     assert circle_errors(wrong, shade), "circle control did not fire"
     broken = violations(digits, shade) + circle_errors(digits, shade)
     print(f"reader violations {broken or 'none'} (circle control fired)", flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
-    print("circled", [f"r{r + 1}c{c + 1}={digits[r][c]}" for r, c in CIRCLES], flush=True)
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
+    print(
+        "circled", [f"r{r + 1}c{c + 1}={digits[r][c]}" for r, c in CIRCLES], flush=True
+    )
     print("shaded total", sum(map(sum, shade)), flush=True)
     for br, bc in BOXES:
         box = box_of(br, bc)

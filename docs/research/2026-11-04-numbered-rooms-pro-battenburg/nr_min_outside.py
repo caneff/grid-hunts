@@ -31,7 +31,12 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.rows = b, []
 
     def on_solution_callback(self):
-        self.rows.append("".join(str(next(d for d in range(1, 10) if self.Value(self.b[k, d]))) for k in BORDER))
+        self.rows.append(
+            "".join(
+                str(next(d for d in range(1, 10) if self.Value(self.b[k, d])))
+                for k in BORDER
+            )
+        )
 
 
 def main(path, max_k, out):
@@ -79,7 +84,12 @@ def main(path, max_k, out):
             seen.setdefault(col.tobytes(), []).append(clue)
     names = list(seen.values())
     cols = [columns[group[0]].astype(np.int64) for group in names]
-    print("distinct informative clues", len(cols), [[clue_name(c) for c in g] for g in names], flush=True)
+    print(
+        "distinct informative clues",
+        len(cols),
+        [[clue_name(c) for c in g] for g in names],
+        flush=True,
+    )
     with open(out, "w") as log:
         for k in range(1, max_k + 1):
             start = time.time()
@@ -95,16 +105,37 @@ def main(path, max_k, out):
                 if len(alone):
                     hits += 1
                     log.write(
-                        json.dumps({"k": k, "clues": [[clue_name(c) for c in names[i]] for i in combo], "keys": len(alone)}) + "\n"
+                        json.dumps(
+                            {
+                                "k": k,
+                                "clues": [
+                                    [clue_name(c) for c in names[i]] for i in combo
+                                ],
+                                "keys": len(alone),
+                            }
+                        )
+                        + "\n"
                     )
                     log.flush()
                     if hits <= 20:
                         for idx in np.flatnonzero(np.isin(key, alone[:20])):
                             grid = grids[int(idx)].tolist()
                             ring = outside(grid)
-                            print(k, [f"{clue_name(names[i][0])}={ring[names[i][0]]}" for i in combo], "grids alone", len(alone),
-                                  " ".join("".join(map(str, r)) for r in grid), flush=True)
-            print(f"k={k}: {sets} sets, {hits} leave some grid alone, {time.time() - start:.0f} s", flush=True)
+                            print(
+                                k,
+                                [
+                                    f"{clue_name(names[i][0])}={ring[names[i][0]]}"
+                                    for i in combo
+                                ],
+                                "grids alone",
+                                len(alone),
+                                " ".join("".join(map(str, r)) for r in grid),
+                                flush=True,
+                            )
+            print(
+                f"k={k}: {sets} sets, {hits} leave some grid alone, {time.time() - start:.0f} s",
+                flush=True,
+            )
             if hits:
                 print("minimum", k, flush=True)
                 return

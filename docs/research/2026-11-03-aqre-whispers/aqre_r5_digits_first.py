@@ -115,7 +115,9 @@ def find_regions(digits, shade, row, straight_ok=False, seed=0):
     s = one_worker(REGION_LIMIT, seed)
     status = s.solve(m)
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        region = {cell: next(k for k in range(9) if s.value(y[cell][k])) for cell in CELLS}
+        region = {
+            cell: next(k for k in range(9) if s.value(y[cell][k])) for cell in CELLS
+        }
         return s.status_name(status), region
     return s.status_name(status), None
 
@@ -132,7 +134,11 @@ def control(out):
     print(f"grid model holds grid-8-r1: {first}", flush=True)
     name, region = find_regions(digits, shade, 0, straight_ok=True)
     print(f"regions on grid-8-r1: {name}", flush=True)
-    broken = read_back(digits, shade, region, 0, digits[0].index(9))[0] if region else ["no regions"]
+    broken = (
+        read_back(digits, shade, region, 0, digits[0].index(9))[0]
+        if region
+        else ["no regions"]
+    )
     print(f"reader: {broken or 'none'}", flush=True)
     name2, _ = find_regions(digits, [[True] * 9 for _ in range(9)], 0, straight_ok=True)
     print(f"regions with every cell shaded: {name2}", flush=True)
@@ -150,9 +156,14 @@ def run(out):
         m, x, g = build_grid()
         s = one_worker(min(GRID_LIMIT, BUDGET - (time.time() - start)), seed)
         status = s.solve(m)
-        print(f"try {seed}: grid {s.status_name(status)} in {s.wall_time:.1f}s", flush=True)
+        print(
+            f"try {seed}: grid {s.status_name(status)} in {s.wall_time:.1f}s",
+            flush=True,
+        )
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            tally["grid " + s.status_name(status)] = tally.get("grid " + s.status_name(status), 0) + 1
+            tally["grid " + s.status_name(status)] = (
+                tally.get("grid " + s.status_name(status), 0) + 1
+            )
             continue
         digits = [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
         shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
@@ -162,11 +173,16 @@ def run(out):
         tally[key] = tally.get(key, 0) + 1
         print(f"  {key} in {time.time() - begun:.1f}s; tally {tally}", flush=True)
         with (out / "digits-first-r5.jsonl").open("a") as f:
-            f.write(json.dumps({"digits": digits, "shaded": shade, "regions": name}) + "\n")
+            f.write(
+                json.dumps({"digits": digits, "shaded": shade, "regions": name}) + "\n"
+            )
         if region:
             n = digits[ROW].index(9)
             finish(digits, shade, region, n, out)
-            print(f"straight check {straight([[c for c in CELLS if region[c] == k] for k in range(9)])}", flush=True)
+            print(
+                f"straight check {straight([[c for c in CELLS if region[c] == k] for k in range(9)])}",
+                flush=True,
+            )
             return
     print(f"budget spent, no grid: {seed} tries, tally {tally}", flush=True)
 

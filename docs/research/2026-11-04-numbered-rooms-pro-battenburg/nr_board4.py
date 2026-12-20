@@ -18,18 +18,71 @@ RING = {("T", 0): 6, ("L", 5): 9, ("L", 8): 4, ("R", 8): 9}
 MARKS = frozenset(
     (r - 1, c - 1)
     for r, c in [
-        (1, 3), (1, 5), (3, 1), (4, 1), (6, 1),
-        (6, 8), (7, 1), (8, 1), (8, 7), (8, 8),
+        (1, 3),
+        (1, 5),
+        (3, 1),
+        (4, 1),
+        (6, 1),
+        (6, 8),
+        (7, 1),
+        (8, 1),
+        (8, 7),
+        (8, 8),
     ]
 )
-PINK = (
-    "r1c4 r1c5 r1c9 r2c3 r2c6 r3c2 r3c3 r4c1 r5c2 r6c2 r6c6 r6c8 r7c1 r7c9 r8c2 r8c6 "
-    "r8c7 r8c9 r9c1 r9c6 r9c8"
-).split()
-GREEN = (
-    "r1c1 r1c2 r1c3 r1c6 r2c1 r2c2 r2c4 r2c5 r3c1 r3c6 r4c2 r4c6 r5c1 r5c6 r6c1 r6c9 "
-    "r7c2 r7c6 r7c8 r8c1 r8c3 r8c4 r8c5 r8c8 r9c2 r9c3 r9c7 r9c9"
-).split()
+PINK = [
+    "r1c4",
+    "r1c5",
+    "r1c9",
+    "r2c3",
+    "r2c6",
+    "r3c2",
+    "r3c3",
+    "r4c1",
+    "r5c2",
+    "r6c2",
+    "r6c6",
+    "r6c8",
+    "r7c1",
+    "r7c9",
+    "r8c2",
+    "r8c6",
+    "r8c7",
+    "r8c9",
+    "r9c1",
+    "r9c6",
+    "r9c8",
+]
+GREEN = [
+    "r1c1",
+    "r1c2",
+    "r1c3",
+    "r1c6",
+    "r2c1",
+    "r2c2",
+    "r2c4",
+    "r2c5",
+    "r3c1",
+    "r3c6",
+    "r4c2",
+    "r4c6",
+    "r5c1",
+    "r5c6",
+    "r6c1",
+    "r6c9",
+    "r7c2",
+    "r7c6",
+    "r7c8",
+    "r8c1",
+    "r8c3",
+    "r8c4",
+    "r8c5",
+    "r8c8",
+    "r9c2",
+    "r9c3",
+    "r9c7",
+    "r9c9",
+]
 DIGITS = {(0, 0): 9, (8, 0): 6, (8, 5): 4}
 LIMIT = 120.0
 
@@ -65,7 +118,11 @@ def feasible(items, negative=False, colours=(), digits=None, pencils=False):
 
 def label(item):
     kind, key, v = item
-    return f"{key[0]}{key[1] + 1}={v}" if kind == "g" else f"mark r{key[0] + 1}c{key[1] + 1}"
+    return (
+        f"{key[0]}{key[1] + 1}={v}"
+        if kind == "g"
+        else f"mark r{key[0] + 1}c{key[1] + 1}"
+    )
 
 
 def main():

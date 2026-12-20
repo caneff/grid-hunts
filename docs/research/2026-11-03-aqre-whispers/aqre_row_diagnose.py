@@ -22,7 +22,16 @@ from ortools.sat.python import cp_model
 CELLS = [(r, c) for r in range(9) for c in range(9)]
 LIMIT = 20.0
 WORKERS = 6
-RULES = ("connect", "rows", "columns", "regions", "cross whispers", "all whispers", "lines", "all circles")
+RULES = (
+    "connect",
+    "rows",
+    "columns",
+    "regions",
+    "cross whispers",
+    "all whispers",
+    "lines",
+    "all circles",
+)
 
 
 def build(region, row, n, off=(), circle_off=None):
@@ -58,7 +67,10 @@ def build(region, row, n, off=(), circle_off=None):
                 m.add(sum(g[r, a] for r in range(9) if (r + a) % 2 == colour) <= 4)
         if "lines" not in off:
             for b in range(6):
-                for line in ([g[a, b + i] for i in range(4)], [g[b + i, a] for i in range(4)]):
+                for line in (
+                    [g[a, b + i] for i in range(4)],
+                    [g[b + i, a] for i in range(4)],
+                ):
                     m.add_bool_or(line)
                     m.add_bool_or([v.Not() for v in line])
     for r, c in CELLS:
@@ -68,7 +80,9 @@ def build(region, row, n, off=(), circle_off=None):
             m.add(x[r, c] <= 4).only_enforce_if(s, low)
             m.add(x[r, c] >= 6).only_enforce_if(s, low.Not())
             for other in neighbours((r, c)):
-                if (r, c) < other and ("cross whispers" not in off or region[r, c] == region[other]):
+                if (r, c) < other and (
+                    "cross whispers" not in off or region[r, c] == region[other]
+                ):
                     t = g[other]
                     m.add(x[other] - x[r, c] >= 5).only_enforce_if(s, t, low)
                     m.add(x[r, c] - x[other] >= 5).only_enforce_if(s, t, low.Not())
@@ -100,30 +114,52 @@ def main():
     out = Path(sys.argv[1])
     row = int(sys.argv[3]) - 1
     known = json.loads((out / "grid-8-r1.json").read_text())
-    control = {tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells}
+    control = {
+        tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells
+    }
     print(f"control, grid-8-r1 regions, all rules: {status(control, 0, 4)}", flush=True)
     records = [json.loads(line) for line in Path(sys.argv[2]).read_text().splitlines()]
-    jobs = [(i, {(r, q): x["region"][r][q] for r in range(9) for q in range(9)}, row, x["n"]) for i, x in enumerate(records)]
+    jobs = [
+        (
+            i,
+            {(r, q): x["region"][r][q] for r in range(9) for q in range(9)},
+            row,
+            x["n"],
+        )
+        for i, x in enumerate(records)
+    ]
     tally = {}
     rescue = Counter()
     results = {}
     begun = time.time()
     saved = out / f"diagnose-r{row + 1}.jsonl"
     with multiprocessing.get_context("fork").Pool(WORKERS) as pool:
-        for done, (index, result, spent) in enumerate(pool.imap_unordered(one_layout, jobs), 1):
+        for done, (index, result, spent) in enumerate(
+            pool.imap_unordered(one_layout, jobs), 1
+        ):
             results[index] = result
             for rule, name in result.items():
                 tally.setdefault(rule, Counter())[name] += 1
-            drops = sorted(r for r, v in result.items() if v in ("OPTIMAL", "FEASIBLE") and r != "all rules")
+            drops = sorted(
+                r
+                for r, v in result.items()
+                if v in ("OPTIMAL", "FEASIBLE") and r != "all rules"
+            )
             unknown = sum(v == "UNKNOWN" for v in result.values())
             rescue[tuple(drops)] += 1
             with saved.open("a") as f:
                 f.write(json.dumps({"index": index, "result": result}) + "\n")
-            print(f"{done} of {len(jobs)}: layout {index}, all rules {result['all rules']}, feasible when dropped {drops or 'none'}, {unknown} unknown, {spent:.0f}s; {time.time() - begun:.0f}s in", flush=True)
+            print(
+                f"{done} of {len(jobs)}: layout {index}, all rules {result['all rules']}, feasible when dropped {drops or 'none'}, {unknown} unknown, {spent:.0f}s; {time.time() - begun:.0f}s in",
+                flush=True,
+            )
     for rule in ("all rules", *RULES, *[f"circle c{c + 1}" for c in range(9)]):
         if rule in tally:
             t = tally[rule]
-            print(f"{rule}: feasible {t['FEASIBLE'] + t['OPTIMAL']}, infeasible {t['INFEASIBLE']}, unknown {t['UNKNOWN']}", flush=True)
+            print(
+                f"{rule}: feasible {t['FEASIBLE'] + t['OPTIMAL']}, infeasible {t['INFEASIBLE']}, unknown {t['UNKNOWN']}",
+                flush=True,
+            )
     print("drops that make a layout feasible, by frequency:", flush=True)
     for drops, n in rescue.most_common(12):
         print(f"  {n}: {', '.join(drops) or 'none'}", flush=True)

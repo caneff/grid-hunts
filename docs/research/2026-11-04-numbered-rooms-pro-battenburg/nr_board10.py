@@ -41,7 +41,9 @@ def main():
     print("negative off, givens + marks:", bool(free()), flush=True)
     for cell in R5_NOT + R5_YES:
         yes, no = free([(cell, 1)]), free([(cell, 0)])
-        print(" ", name(cell), "target" if yes else "-", "not" if no else "-", flush=True)
+        print(
+            " ", name(cell), "target" if yes else "-", "not" if no else "-", flush=True
+        )
     print("negative off, r5 colours:", bool(free(R5)), flush=True)
     good = []
     for po, py in itertools.product((1, 0), repeat=2):
@@ -53,13 +55,31 @@ def main():
             good.append((word, colours))
             print("   ", " ".join("".join(map(str, row)) for row in grid), flush=True)
     status, size, bound, detail = F.minimum([])
-    print("negative on, marks + both 5s:", status, "extra", size, "bound", bound, flush=True)
+    print(
+        "negative on, marks + both 5s:",
+        status,
+        "extra",
+        size,
+        "bound",
+        bound,
+        flush=True,
+    )
     if detail:
         found, end = F.smallest_sets([], size)
         print("  smallest sets:", len(found), end, flush=True)
     for word, colours in good:
         status, size, bound, detail = F.minimum(colours)
-        print("negative on,", word, "colours held:", status, "extra", size, "bound", bound, flush=True)
+        print(
+            "negative on,",
+            word,
+            "colours held:",
+            status,
+            "extra",
+            size,
+            "bound",
+            bound,
+            flush=True,
+        )
         if detail:
             print("  set", " ".join(name(k) for k in sorted(detail[0])), flush=True)
 

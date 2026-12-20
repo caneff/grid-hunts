@@ -38,7 +38,12 @@ def read_targets(border):
         hit.add(cells[digit[cells[0]] - 1])
     found = set()
     for r, c in WINDOWS:
-        a, f, d, e = (r, c) in hit, (r, c + 1) in hit, (r + 1, c) in hit, (r + 1, c + 1) in hit
+        a, f, d, e = (
+            (r, c) in hit,
+            (r, c + 1) in hit,
+            (r + 1, c) in hit,
+            (r + 1, c + 1) in hit,
+        )
         if a == e and f == d and a != f:
             found.add((r, c))
     return hit, frozenset(found)
@@ -72,7 +77,12 @@ def sample(seed, min_marks, pinned):
 class Keep(cp_model.CpSolverSolutionCallback):
     def __init__(self, t):
         super().__init__()
-        self.t, self.yes, self.no, self.n = t, {c: 0 for c in CELLS}, {c: 0 for c in CELLS}, 0
+        self.t, self.yes, self.no, self.n = (
+            t,
+            dict.fromkeys(CELLS, 0),
+            dict.fromkeys(CELLS, 0),
+            0,
+        )
 
     def on_solution_callback(self):
         self.n += 1
@@ -140,7 +150,11 @@ def main(seconds, seed, min_marks, out):
         stuck = 0
         while time.time() < end and stuck < STUCK and hits < WANT:
             keep = rng.uniform(0.3, 0.8)
-            pinned = {cell: d for cell, d in zip(BORDER, border, strict=True) if rng.random() < keep}
+            pinned = {
+                cell: d
+                for cell, d in zip(BORDER, border, strict=True)
+                if rng.random() < keep
+            }
             cand = sample(rng.randrange(1 << 30), min_marks, pinned)
             stuck += 1
             if cand is None or cand == border:
@@ -155,16 +169,28 @@ def main(seconds, seed, min_marks, out):
                 border, cur = cand, value
                 if best is None or (value[0], value[1]) < best:
                     best = (value[0], value[1])
-                    write("best", open=value[0], borders=value[1], complete=value[2], marks=len(board),
-                          border="".join(map(str, cand)))
+                    write(
+                        "best",
+                        open=value[0],
+                        borders=value[1],
+                        complete=value[2],
+                        marks=len(board),
+                        border="".join(map(str, cand)),
+                    )
                 if value[0] == 0 and value[2]:
                     grid = prove(board, cand)
                     if isinstance(grid, str) or grid is None:
-                        write("hit_failed", why=str(grid), border="".join(map(str, cand)))
+                        write(
+                            "hit_failed", why=str(grid), border="".join(map(str, cand))
+                        )
                         continue
                     hits += 1
-                    write("HIT", marks=sorted(board), borders=value[1],
-                          grid=" ".join("".join(map(str, row)) for row in grid))
+                    write(
+                        "HIT",
+                        marks=sorted(board),
+                        borders=value[1],
+                        grid=" ".join("".join(map(str, row)) for row in grid),
+                    )
     write("done", hits=hits, best=best)
 
 

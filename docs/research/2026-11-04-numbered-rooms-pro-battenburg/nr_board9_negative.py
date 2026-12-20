@@ -38,7 +38,9 @@ def main():
     for label, ring in (("with T7=5", RING), ("without T7=5", {})):
         drop = [name(k) for k in sorted(BOARD) if feasible(BOARD - {k}, ring)]
         print(label, "feasible after removing one mark:", drop, flush=True)
-        add = [name(k) for k in WINDOWS if k not in BOARD and feasible(BOARD | {k}, ring)]
+        add = [
+            name(k) for k in WINDOWS if k not in BOARD and feasible(BOARD | {k}, ring)
+        ]
         print(label, "feasible after adding one mark:", add, flush=True)
 
 

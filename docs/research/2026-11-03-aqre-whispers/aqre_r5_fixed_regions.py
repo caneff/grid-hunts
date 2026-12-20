@@ -20,8 +20,8 @@ import sys
 import time
 from pathlib import Path
 
-from aqre_jigsaw_r5_staged import finish, read_back
 from aqre_jigsaw_feasible import neighbours
+from aqre_jigsaw_r5_staged import finish, read_back
 from connected import add_flow_connectivity
 from jigsaw_r5_diversity import measure, touches, walk
 from ortools.sat.python import cp_model
@@ -48,7 +48,9 @@ def region_holds(cells, count, fixed):
     m = cp_model.CpModel()
     inside = set(cells)
     g = {cell: m.new_bool_var(f"g{cell}") for cell in cells}
-    d = {cell: {v: m.new_bool_var(f"d{cell}{v}") for v in range(1, 10)} for cell in cells}
+    d = {
+        cell: {v: m.new_bool_var(f"d{cell}{v}") for v in range(1, 10)} for cell in cells
+    }
     even_low = m.new_bool_var("even_low")
     m.add(sum(g.values()) == count)
     for v in range(1, 10):
@@ -69,7 +71,12 @@ def region_holds(cells, count, fixed):
                 for a in range(1, 10):
                     for b in range(1, 10):
                         if abs(a - b) < 5:
-                            m.add_bool_or(g[cell].Not(), g[other].Not(), d[cell][a].Not(), d[other][b].Not())
+                            m.add_bool_or(
+                                g[cell].Not(),
+                                g[other].Not(),
+                                d[cell][a].Not(),
+                                d[other][b].Not(),
+                            )
         r, c = cell
         for line in ([(r, c + i) for i in range(4)], [(r + i, c) for i in range(4)]):
             if all(x in inside for x in line):
@@ -167,7 +174,10 @@ def attempt(region, row, n, hint=None):
             rm.add_hint(rg[r * 9 + c], int(hint["shaded"][r][c]))
     rs = one_worker(RELAX_LIMIT)
     rstatus = rs.solve(rm)
-    print(f"  no connectivity: {rs.status_name(rstatus)} in {rs.wall_time:.1f}s", flush=True)
+    print(
+        f"  no connectivity: {rs.status_name(rstatus)} in {rs.wall_time:.1f}s",
+        flush=True,
+    )
     if rstatus == cp_model.INFEASIBLE:
         return "relaxed infeasible", None, None
     m, x, g = build(region, row, n, True)
@@ -187,7 +197,9 @@ def attempt(region, row, n, hint=None):
 
 def control(out):
     known = json.loads((out / "grid-8-r1.json").read_text())
-    region = {tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells}
+    region = {
+        tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells
+    }
     n = 4
     passed, options = region_filter(region, 0, n)
     print(f"filter on grid-8-r1: {passed}, {options}", flush=True)
@@ -202,12 +214,16 @@ def control(out):
     refused = kept = 0
     for line in (out / "layouts-r5.jsonl").read_text().splitlines():
         old = json.loads(line)
-        layout = relabel({cell: old["region"][cell[0]][cell[1]] for cell in CELLS}, ROW, old["n"])
+        layout = relabel(
+            {cell: old["region"][cell[0]][cell[1]] for cell in CELLS}, ROW, old["n"]
+        )
         if region_filter(layout, ROW, old["n"])[0]:
             kept += 1
         else:
             refused += 1
-    print(f"filter on the 15 failed layouts: {refused} refused, {kept} kept", flush=True)
+    print(
+        f"filter on the 15 failed layouts: {refused} refused, {kept} kept", flush=True
+    )
     ok = passed and seven and not eight and outcome == "found" and not broken
     print("controls", "pass" if ok else "FAIL", flush=True)
     return ok
@@ -231,7 +247,8 @@ def run(out):
             region = pool.pop()
             assert touches(region) == 8
             pair = [
-                c for c in range(9)
+                c
+                for c in range(9)
                 if sum(region[ROW, x] == region[ROW, c] for x in range(9)) == 2
             ]
             for n in pair:
@@ -241,16 +258,26 @@ def run(out):
                 if not passed:
                     tally["filter refused"] = tally.get("filter refused", 0) + 1
                     continue
-                print(f"case {seen}, 9 in r5c{n + 1}: filter passed, {time.time() - start:.0f}s", flush=True)
+                print(
+                    f"case {seen}, 9 in r5c{n + 1}: filter passed, {time.time() - start:.0f}s",
+                    flush=True,
+                )
                 outcome, digits, shade = attempt(layout, ROW, n)
                 tally[outcome] = tally.get(outcome, 0) + 1
                 print(f"  tally {tally}", flush=True)
                 with (out / "fixed-r5.jsonl").open("a") as f:
-                    f.write(json.dumps({
-                        "n": n,
-                        "outcome": outcome,
-                        "region": [[layout[r, c] for c in range(9)] for r in range(9)],
-                    }) + "\n")
+                    f.write(
+                        json.dumps(
+                            {
+                                "n": n,
+                                "outcome": outcome,
+                                "region": [
+                                    [layout[r, c] for c in range(9)] for r in range(9)
+                                ],
+                            }
+                        )
+                        + "\n"
+                    )
                 if digits:
                     finish(digits, shade, layout, n, out)
                     print(f"cases {seen}, tally {tally}", flush=True)

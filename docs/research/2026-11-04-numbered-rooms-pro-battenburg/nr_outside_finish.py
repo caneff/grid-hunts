@@ -104,7 +104,15 @@ def main(path, border, pin_text):
     assert all(all(r[k] == v for k, v in given.items()) for r in rings)
     groups = collections.Counter(tuple(r[c] for c in CLUES) for r in rings)
     alone = [i for i, r in enumerate(rings) if groups[tuple(r[c] for c in CLUES)] == 1]
-    print("groups", len(groups), "grids fixed by all 36", len(alone), "largest group", max(groups.values()), flush=True)
+    print(
+        "groups",
+        len(groups),
+        "grids fixed by all 36",
+        len(alone),
+        "largest group",
+        max(groups.values()),
+        flush=True,
+    )
     inner = sorted({c for c in targets(grids[0]) if 0 < c[0] < 8 and 0 < c[1] < 8})
     print("inner target cells", len(inner), [f"r{r + 1}c{c + 1}" for r, c in inner])
     if not alone:

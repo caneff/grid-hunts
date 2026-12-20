@@ -31,8 +31,10 @@ def pieces(layout):
                 if rr < 9 and cc < 9 and shade[rr][cc]:
                     out.append(("whisper", (r, c), (rr, cc)))
     for c in range(9):
-        count = 9 if c == n else sum(
-            shade[a][b] for a, b in CELLS if region[a][b] == region[ROW][c]
+        count = (
+            9
+            if c == n
+            else sum(shade[a][b] for a, b in CELLS if region[a][b] == region[ROW][c])
         )
         out.append(("given", (ROW, c), count))
     return out
@@ -87,7 +89,10 @@ def main(path, limit):
         print(f"layout {i + 1}: 9 in r5c{layout['n'] + 1}")
         print("  all rules:", status(layout, every))
         for family in ("given", "whisper", "sign", "region"):
-            print(f"  without {family}:", status(layout, [p for p in every if p[0] != family]))
+            print(
+                f"  without {family}:",
+                status(layout, [p for p in every if p[0] != family]),
+            )
         core = list(every)
         for piece in every:
             trial = [p for p in core if p != piece]
@@ -97,8 +102,11 @@ def main(path, limit):
         for piece in core:
             print("    ", piece)
         for r in range(9):
-            print("    ", "".join("#" if layout["shaded"][r][c] else "." for c in range(9)),
-                  "".join(str(layout["region"][r][c]) for c in range(9)))
+            print(
+                "    ",
+                "".join("#" if layout["shaded"][r][c] else "." for c in range(9)),
+                "".join(str(layout["region"][r][c]) for c in range(9)),
+            )
 
 
 if __name__ == "__main__":

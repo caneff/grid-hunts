@@ -11,10 +11,11 @@ from pathlib import Path
 
 from aqre_shaded_whispers_feasible import violations
 from connected import add_flow_connectivity
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from shapes import ORTH
 from sudoku_kit.cpsat import boxes, solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 TIME_LIMIT = 300.0
 BOXES = [(r, c) for r in (0, 3, 6) for c in (0, 3, 6)]
@@ -58,7 +59,10 @@ def one_box_table():
 
     for k in range(10):
         masks = list(combinations(cells, k))
-        print(f"one box, {k} shaded: {sum(fits(set(m)) for m in masks)} of {len(masks)} layouts", flush=True)
+        print(
+            f"one box, {k} shaded: {sum(fits(set(m)) for m in masks)} of {len(masks)} layouts",
+            flush=True,
+        )
 
 
 def build():
@@ -100,7 +104,9 @@ def negative_errors(digits, shade):
             for rr, cc in ((r, c + 1), (r + 1, c)):
                 if rr < 9 and cc < 9 and not shade[r][c] and not shade[rr][cc]:
                     if abs(digits[r][c] - digits[rr][cc]) > 4:
-                        found.append(f"unshaded far r{r + 1}c{c + 1}-r{rr + 1}c{cc + 1}")
+                        found.append(
+                            f"unshaded far r{r + 1}c{c + 1}-r{rr + 1}c{cc + 1}"
+                        )
     return found
 
 
@@ -118,10 +124,15 @@ def main(out_dir):
     assert negative_errors(apart, [[False] * 9 for _ in range(9)]), "negative control"
     broken = violations(digits, shade) + negative_errors(digits, shade)
     print(f"reader violations {broken or 'none'} (negative control fired)", flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
     print("shaded total", sum(map(sum, shade)), flush=True)
     canvas = GridCanvas(9, 9, cell=64, margin=24)
     for i in range(9):
@@ -132,7 +143,10 @@ def main(out_dir):
         box = box_of(br, bc)
         count = sum(shade[i][j] for i, j in box)
         spot = next(cell for cell in box if digits[cell[0]][cell[1]] == count)
-        print(f"box r{br + 1}c{bc + 1}: count {count}, circle r{spot[0] + 1}c{spot[1] + 1}", flush=True)
+        print(
+            f"box r{br + 1}c{bc + 1}: count {count}, circle r{spot[0] + 1}c{spot[1] + 1}",
+            flush=True,
+        )
         canvas.circle(*spot, color="#2471a3", width=4)
     for i in range(9):
         for j in range(9):

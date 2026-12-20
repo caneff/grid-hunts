@@ -38,13 +38,23 @@ def narrowed_cases(one, two, c8):
             if (k - n) % 2 or n not in two[k]:
                 continue
             if any(x[1] for x in two[k][n]):
-                raise ValueError(f"a region with circle c{k + 1} and 9 c{n + 1}, both wrong colour, can be the 7")
+                raise ValueError(
+                    f"a region with circle c{k + 1} and 9 c{n + 1}, both wrong colour, can be the 7"
+                )
             for seven in roots:
                 if seven == k:
                     continue
                 lists = {}
                 for c in roots:
-                    pool = two[c][n] if c == k else [x for x in one[c] if not x[0] >> (e.STATE["row"] * 9 + n) & 1]
+                    pool = (
+                        two[c][n]
+                        if c == k
+                        else [
+                            x
+                            for x in one[c]
+                            if not x[0] >> (e.STATE["row"] * 9 + n) & 1
+                        ]
+                    )
                     lists[c] = [x for x in pool if x[1] == (c == seven)]
                 if all(lists.values()):
                     yield n, k, seven, roots, lists
@@ -62,18 +72,34 @@ def all_placements(out, screen, workers):
         with path.open("rb") as f:
             return pickle.load(f)
     begun = time.time()
-    with_one = [(i, x) for i, x in enumerate(screen) if sum(v["live_one"] for v in x["rows"].values())]
-    jobs = [(i, [tuple(c) for c in x["cells"]], row) for i, x in with_one for row in ROWS]
+    with_one = [
+        (i, x)
+        for i, x in enumerate(screen)
+        if sum(v["live_one"] for v in x["rows"].values())
+    ]
+    jobs = [
+        (i, [tuple(c) for c in x["cells"]], row) for i, x in with_one for row in ROWS
+    ]
     found = []
     with e.FORK.Pool(workers) as pool:
-        for done, (index, row, here) in enumerate(pool.imap_unordered(placements_of, jobs), 1):
+        for done, (index, row, here) in enumerate(
+            pool.imap_unordered(placements_of, jobs), 1
+        ):
             expected = screen[index]["rows"][f"r{row + 1}"]["live_one"]
             if len(here) != expected:
-                raise SystemExit(f"PLACEMENT COUNT FAILED: shape {index}, r{row + 1}, {len(here)} here, {expected} in the screen")
+                raise SystemExit(
+                    f"PLACEMENT COUNT FAILED: shape {index}, r{row + 1}, {len(here)} here, {expected} in the screen"
+                )
             found.extend((index, *p) for p in here)
             if done % 500 == 0:
-                print(f"placements: {done} of {len(jobs)} shape-rows, {len(found):,} so far, {time.time() - begun:.0f}s", flush=True)
-    print(f"{len(with_one)} shapes, {len(found):,} placements, {time.time() - begun:.0f}s; screen total {sum(sum(v['live_one'] for v in x['rows'].values()) for _, x in with_one):,}", flush=True)
+                print(
+                    f"placements: {done} of {len(jobs)} shape-rows, {len(found):,} so far, {time.time() - begun:.0f}s",
+                    flush=True,
+                )
+    print(
+        f"{len(with_one)} shapes, {len(found):,} placements, {time.time() - begun:.0f}s; screen total {sum(sum(v['live_one'] for v in x['rows'].values()) for _, x in with_one):,}",
+        flush=True,
+    )
     found.sort()
     random.Random(7).shuffle(found)
     tmp = path.with_suffix(".tmp")
@@ -117,12 +143,24 @@ def main(out, workers):
             if x["layouts"] and first is None:
                 first = (x["row"], x["eight"], x["c8"], x["layouts"][0])
     todo = [j for j in jobs if (j[1], j[2]) not in done]
-    print(f"{len(jobs):,} placements, {len(done):,} on file, {len(todo):,} to run on {workers} processes", flush=True)
+    print(
+        f"{len(jobs):,} placements, {len(done):,} on file, {len(todo):,} to run on {workers} processes",
+        flush=True,
+    )
     begun = last = time.time()
     with e.FORK.Pool(workers, initializer=s.set_up) as pool:
         for i, x in enumerate(pool.imap_unordered(work, todo), 1):
             with results.open("a") as f:
-                f.write(json.dumps({k: v for k, v in x.items() if k not in ("digits", "shade", "region")}) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            k: v
+                            for k, v in x.items()
+                            if k not in ("digits", "shade", "region")
+                        }
+                    )
+                    + "\n"
+                )
             tally[x["result"]] += 1
             outcomes.update(x.get("outcomes", {}))
             by_row[x["row"] + 1] += len(x["layouts"])
@@ -131,11 +169,17 @@ def main(out, workers):
                 first = (x["row"], x["eight"], x["c8"], x["layouts"][0])
             now = time.time()
             if x["layouts"] or x["result"] != "done":
-                print(f"shape {x['shape']}, r{x['row'] + 1}, 8 in c{x['c8'] + 1}: {x['result']}, {x['cases']} cases, {x['boards']:,} boards, {len(x['layouts'])} layouts, solves {x.get('outcomes', {})}, {x['seconds']:.0f}s", flush=True)
+                print(
+                    f"shape {x['shape']}, r{x['row'] + 1}, 8 in c{x['c8'] + 1}: {x['result']}, {x['cases']} cases, {x['boards']:,} boards, {len(x['layouts'])} layouts, solves {x.get('outcomes', {})}, {x['seconds']:.0f}s",
+                    flush=True,
+                )
             if now - last >= 60 or i == len(todo):
                 last = now
                 left = (now - begun) / i * (len(todo) - i)
-                print(f"{i:,} of {len(todo):,}, {now - begun:.0f}s, about {left / 3600:.1f} h left; totals {dict(tally)}, layouts {layouts} by row {dict(by_row)}, solves {dict(outcomes)}", flush=True)
+                print(
+                    f"{i:,} of {len(todo):,}, {now - begun:.0f}s, about {left / 3600:.1f} h left; totals {dict(tally)}, layouts {layouts} by row {dict(by_row)}, solves {dict(outcomes)}",
+                    flush=True,
+                )
             if x["result"] == "found":
                 region = {(r, q): x["region"][r][q] for r in range(9) for q in range(9)}
                 e.save_grid(x["digits"], x["shade"], region, x["row"], x["n"], out)
@@ -147,7 +191,10 @@ def main(out, workers):
         s.control(*first)
     else:
         print("control not run: no layout found", flush=True)
-    print(f"RUN DONE: totals {dict(tally)}, {layouts} layouts, by row {dict(by_row)}, solves {dict(outcomes)}", flush=True)
+    print(
+        f"RUN DONE: totals {dict(tally)}, {layouts} layouts, by row {dict(by_row)}, solves {dict(outcomes)}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

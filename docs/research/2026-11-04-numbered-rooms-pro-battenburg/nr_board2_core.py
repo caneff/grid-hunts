@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from nr import build, show
+from nr import build
 from nr_board2 import MARKS, RING
 from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
@@ -55,7 +55,9 @@ def main():
     print("minimal conflict:", [label(i) for i in core])
     for item in items:
         grid = solve([i for i in items if i != item])
-        print("drop", label(item), "->", "feasible" if grid else "infeasible", flush=True)
+        print(
+            "drop", label(item), "->", "feasible" if grid else "infeasible", flush=True
+        )
 
 
 if __name__ == "__main__":

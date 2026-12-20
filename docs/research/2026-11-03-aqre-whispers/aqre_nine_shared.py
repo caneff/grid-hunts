@@ -59,16 +59,25 @@ def build_shared(out, row):
     begun = time.time()
     with e.FORK.Pool(WORKERS) as pool:
         for c in range(5):
-            regions = [x for x in grow((row, c)) if not straight(x) and sum(r == row for r, _ in x) == 2]
+            regions = [
+                x
+                for x in grow((row, c))
+                if not straight(x) and sum(r == row for r, _ in x) == 2
+            ]
             nines = [next(q for r, q in x if r == row and q != c) for x in regions]
             jobs = [(cells, c, i % 500 == 0) for i, cells in enumerate(regions)]
             results = pool.map(e.classify, jobs, chunksize=200)
             if any(bad for _, bad in results):
                 raise SystemExit(f"catalogue check FAILED at r{row + 1}c{c + 1}")
             table[c] = [{**entry, "n": n} for (entry, _), n in zip(results, nines)]
-            print(f"r{row + 1}c{c + 1}: {len(regions):,} two-cell regions, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"r{row + 1}c{c + 1}: {len(regions):,} two-cell regions, {time.time() - begun:.0f}s",
+                flush=True,
+            )
     for c in range(5, 9):
-        table[c] = [{**x, "mask": mirror(x["mask"]), "n": 8 - x["n"]} for x in table[8 - c]]
+        table[c] = [
+            {**x, "mask": mirror(x["mask"]), "n": 8 - x["n"]} for x in table[8 - c]
+        ]
     with (out / f"nine-shared-row{row + 1}.tmp").open("wb") as f:
         pickle.dump(table, f)
     (out / f"nine-shared-row{row + 1}.tmp").replace(path)
@@ -159,7 +168,11 @@ def search_case(eight, row, roots, lists, k, n, ninth, free, below, cap_deadline
             used = eight
             for x in chosen:
                 used |= x[0]
-            if sum(x[1] for x in chosen) == 1 and len(components(FULL & ~used)) == 1 and can_match([x[2] for x in chosen if not x[1]]):
+            if (
+                sum(x[1] for x in chosen) == 1
+                and len(components(FULL & ~used)) == 1
+                and can_match([x[2] for x in chosen if not x[1]])
+            ):
                 layouts.append(chosen)
             return
         cell = e.sweep_key(left, row)
@@ -174,11 +187,16 @@ def search_case(eight, row, roots, lists, k, n, ninth, free, below, cap_deadline
         if spare:
             go(left ^ (1 << cell), tables, chosen, spare - 1)
 
-    for pieces in ([ninth, set()] if ninth else [set()]):
+    for pieces in [ninth, set()] if ninth else [set()]:
         total, walk = e.fillings(free, roots, by_up, row, pieces, {k: n})
         tops += total
         for filling in walk:
-            go(below, [by_low(i, p) for i, p in enumerate(filling)], [], 0 if pieces else 9)
+            go(
+                below,
+                [by_low(i, p) for i, p in enumerate(filling)],
+                [],
+                0 if pieces else 9,
+            )
     return layouts, tops, boards
 
 
@@ -194,7 +212,15 @@ def cases(one, two, c8):
             for seven in roots:
                 lists = {}
                 for c in roots:
-                    pool = two[c][n] if c == k else [x for x in one[c] if not x[0] >> (e.STATE["row"] * 9 + n) & 1]
+                    pool = (
+                        two[c][n]
+                        if c == k
+                        else [
+                            x
+                            for x in one[c]
+                            if not x[0] >> (e.STATE["row"] * 9 + n) & 1
+                        ]
+                    )
                     lists[c] = [x for x in pool if x[1] == (c == seven)]
                 if all(lists.values()):
                     yield n, k, seven, roots, lists
@@ -204,7 +230,11 @@ def region_grid(chosen, roots_of, eight, c8, n):
     region = {}
     for r, q in e.CELLS:
         bit = 1 << (r * 9 + q)
-        region[r, q] = c8 if eight & bit else next((roots_of[x[0]] for x in chosen if x[0] & bit), n)
+        region[r, q] = (
+            c8
+            if eight & bit
+            else next((roots_of[x[0]] for x in chosen if x[0] & bit), n)
+        )
     return region
 
 
@@ -217,19 +247,39 @@ def work(job):
     layouts = []
     try:
         one, two = lists_for(eight, c8, row)
-        free = sum(e.above_bit(r, q, row) for r in range(row) for q in range(9)) & ~e.to_above(eight, row)
-        below = FULL & ~eight & ~sum(1 << (r * 9 + q) for r in range(row + 1) for q in range(9))
+        free = sum(
+            e.above_bit(r, q, row) for r in range(row) for q in range(9)
+        ) & ~e.to_above(eight, row)
+        below = (
+            FULL
+            & ~eight
+            & ~sum(1 << (r * 9 + q) for r in range(row + 1) for q in range(9))
+        )
         ninth = e.pieces_above(free, row) if row else set()
         for n, k, seven, roots, lists in cases(one, two, c8):
             case_count += 1
-            found, t, b = search_case(eight, row, roots, lists, k, n, ninth, free, below)
+            found, t, b = search_case(
+                eight, row, roots, lists, k, n, ninth, free, below
+            )
             tops += t
             boards += b
             for chosen in found:
-                roots_of = {x[0]: next(c for c in roots if x in lists[c]) for x in chosen}
+                roots_of = {
+                    x[0]: next(c for c in roots if x in lists[c]) for x in chosen
+                }
                 layouts.append((n, k, chosen, roots_of))
     except TimeoutError:
-        return {"row": row, "eight": eight, "c8": c8, "result": "capped", "cases": case_count, "tops": tops, "boards": boards, "layouts": [], "seconds": time.time() - begun}
+        return {
+            "row": row,
+            "eight": eight,
+            "c8": c8,
+            "result": "capped",
+            "cases": case_count,
+            "tops": tops,
+            "boards": boards,
+            "layouts": [],
+            "seconds": time.time() - begun,
+        }
     finally:
         signal.alarm(0)
     enumerated = time.time() - begun
@@ -243,8 +293,35 @@ def work(job):
             outcome, digits, shade = attempt(region, row, n)
         outcomes[outcome] += 1
         if digits:
-            return {"row": row, "eight": eight, "c8": c8, "result": "found", "digits": digits, "shade": shade, "n": n, "region": grid, "cases": case_count, "tops": tops, "boards": boards, "layouts": records, "outcomes": dict(outcomes), "seconds": time.time() - begun}
-    return {"row": row, "eight": eight, "c8": c8, "result": "done", "cases": case_count, "tops": tops, "boards": boards, "layouts": records, "outcomes": dict(outcomes), "enumerated": enumerated, "seconds": time.time() - begun}
+            return {
+                "row": row,
+                "eight": eight,
+                "c8": c8,
+                "result": "found",
+                "digits": digits,
+                "shade": shade,
+                "n": n,
+                "region": grid,
+                "cases": case_count,
+                "tops": tops,
+                "boards": boards,
+                "layouts": records,
+                "outcomes": dict(outcomes),
+                "seconds": time.time() - begun,
+            }
+    return {
+        "row": row,
+        "eight": eight,
+        "c8": c8,
+        "result": "done",
+        "cases": case_count,
+        "tops": tops,
+        "boards": boards,
+        "layouts": records,
+        "outcomes": dict(outcomes),
+        "enumerated": enumerated,
+        "seconds": time.time() - begun,
+    }
 
 
 def control(row, eight, c8, record):
@@ -258,25 +335,41 @@ def control(row, eight, c8, record):
             groups.setdefault(label, []).append((r, q))
     planted = {mask_of(groups[c]) for c in roots}
     rng = random.Random(5)
-    free = sum(e.above_bit(r, q, row) for r in range(row) for q in range(9)) & ~e.to_above(eight, row)
-    below = FULL & ~eight & ~sum(1 << (r * 9 + q) for r in range(row + 1) for q in range(9))
+    free = sum(
+        e.above_bit(r, q, row) for r in range(row) for q in range(9)
+    ) & ~e.to_above(eight, row)
+    below = (
+        FULL & ~eight & ~sum(1 << (r * 9 + q) for r in range(row + 1) for q in range(9))
+    )
     ninth = e.pieces_above(free, row) if row else set()
     full = {}
     for c in roots:
-        pool = two[c][n] if c == k else [x for x in one[c] if not x[0] >> (row * 9 + n) & 1]
-        keep = {x for x in pool if x[0] in planted} | set(rng.sample(sorted(pool), min(SAMPLE, len(pool))))
+        pool = (
+            two[c][n]
+            if c == k
+            else [x for x in one[c] if not x[0] >> (row * 9 + n) & 1]
+        )
+        keep = {x for x in pool if x[0] in planted} | set(
+            rng.sample(sorted(pool), min(SAMPLE, len(pool)))
+        )
         full[c] = sorted(keep)
     by_search = set()
     for seven in roots:
         lists = {c: [x for x in full[c] if x[1] == (c == seven)] for c in roots}
         if all(lists.values()):
-            found, _, _ = search_case(eight, row, roots, lists, k, n, ninth, free, below)
+            found, _, _ = search_case(
+                eight, row, roots, lists, k, n, ninth, free, below
+            )
             by_search |= {frozenset(x[0] for x in chosen) for chosen in found}
     by_plain = set()
 
     def plain(i, used, chosen):
         if i == len(roots):
-            if sum(x[1] for x in chosen) == 1 and len(components(FULL & ~used)) == 1 and can_match([x[2] for x in chosen if not x[1]]):
+            if (
+                sum(x[1] for x in chosen) == 1
+                and len(components(FULL & ~used)) == 1
+                and can_match([x[2] for x in chosen if not x[1]])
+            ):
                 by_plain.add(frozenset(x[0] for x in chosen))
             return
         for x in full[roots[i]]:
@@ -285,7 +378,10 @@ def control(row, eight, c8, record):
 
     plain(0, eight, [])
     good = by_search == by_plain and frozenset(planted) in by_search
-    print(f"control: {sum(len(v) for v in full.values())} regions, search {len(by_search)} layouts, plain search {len(by_plain)}, planted found {frozenset(planted) in by_search}: {'ok' if good else 'FAILED'}", flush=True)
+    print(
+        f"control: {sum(len(v) for v in full.values())} regions, search {len(by_search)} layouts, plain search {len(by_plain)}, planted found {frozenset(planted) in by_search}: {'ok' if good else 'FAILED'}",
+        flush=True,
+    )
 
 
 def one_cell_placements(cells_of_shape, row):
@@ -297,12 +393,22 @@ def one_cell_placements(cells_of_shape, row):
             for dc in range(10 - width):
                 cells = frozenset((r + dr, c + dc) for r, c in image)
                 on_row = [c for r, c in cells if r == row]
-                if len(on_row) != 1 or on_row[0] > 4 or not holds_eight(cells, (row, on_row[0])):
+                if (
+                    len(on_row) != 1
+                    or on_row[0] > 4
+                    or not holds_eight(cells, (row, on_row[0]))
+                ):
                     continue
                 mask = mask_of(cells)
-                if not (canonical(mask, on_row[0]) if row == 4 else (on_row[0] < 4 or mask <= mirror(mask))):
+                if not (
+                    canonical(mask, on_row[0])
+                    if row == 4
+                    else (on_row[0] < 4 or mask <= mirror(mask))
+                ):
                     continue
-                if all(bin(part).count("1") % 9 == 0 for part in components(FULL & ~mask)):
+                if all(
+                    bin(part).count("1") % 9 == 0 for part in components(FULL & ~mask)
+                ):
                     found.append((row, mask, on_row[0]))
     return found
 
@@ -312,12 +418,24 @@ def main(out):
     with_one = [x for x in screen if sum(v["live_one"] for v in x["rows"].values())]
     sizes = sorted(sum(v["live_one"] for v in x["rows"].values()) for x in with_one)
     middle = statistics.median_low(sizes)
-    shape = next(x for x in with_one if sum(v["live_one"] for v in x["rows"].values()) == middle)
+    shape = next(
+        x for x in with_one if sum(v["live_one"] for v in x["rows"].values()) == middle
+    )
     cells = [tuple(c) for c in shape["cells"]]
     top, left = min(r for r, _ in cells), min(c for _, c in cells)
-    print(f"test shape, median {middle} live one-cell placements of {len(sizes)} shapes, total over all shapes {sum(sizes):,}:", flush=True)
+    print(
+        f"test shape, median {middle} live one-cell placements of {len(sizes)} shapes, total over all shapes {sum(sizes):,}:",
+        flush=True,
+    )
     for r in range(max(r for r, _ in cells) + 1 - top):
-        print("   ", "".join("X" if (r + top, c + left) in cells else "." for c in range(max(c for _, c in cells) + 1 - left)), flush=True)
+        print(
+            "   ",
+            "".join(
+                "X" if (r + top, c + left) in cells else "."
+                for c in range(max(c for _, c in cells) + 1 - left)
+            ),
+            flush=True,
+        )
     for row in ROWS:
         e.set_row(row)
         TABLES[row] = e.build_table(out, row)
@@ -341,11 +459,23 @@ def main(out):
     with e.FORK.Pool(WORKERS, initializer=set_up) as pool:
         for i, x in enumerate(pool.imap_unordered(work, jobs), 1):
             with results.open("a") as f:
-                f.write(json.dumps({k: v for k, v in x.items() if k not in ("digits", "shade", "region")}) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            k: v
+                            for k, v in x.items()
+                            if k not in ("digits", "shade", "region")
+                        }
+                    )
+                    + "\n"
+                )
             tally[x["result"]] += 1
             outcomes.update(x.get("outcomes", {}))
             layouts += len(x["layouts"])
-            print(f"{i} of {len(jobs)}: r{x['row'] + 1}, 8 in c{x['c8'] + 1}, {x['result']}, {x['cases']} cases, {x['tops']:,} fillings, {x['boards']:,} boards, {len(x['layouts'])} layouts, {x['seconds']:.0f}s; totals {dict(tally)}, {layouts} layouts, solves {dict(outcomes)}, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"{i} of {len(jobs)}: r{x['row'] + 1}, 8 in c{x['c8'] + 1}, {x['result']}, {x['cases']} cases, {x['tops']:,} fillings, {x['boards']:,} boards, {len(x['layouts'])} layouts, {x['seconds']:.0f}s; totals {dict(tally)}, {layouts} layouts, solves {dict(outcomes)}, {time.time() - begun:.0f}s",
+                flush=True,
+            )
             if x["layouts"] and first is None:
                 first = (x["row"], x["eight"], x["c8"], x["layouts"][0])
             if x["result"] == "found":
@@ -359,7 +489,10 @@ def main(out):
         control(*first)
     else:
         print("control not run: no layout found", flush=True)
-    print(f"TEST SHAPE DONE: {dict(tally)}, {layouts} layouts, solves {dict(outcomes)}, {time.time() - begun:.0f}s", flush=True)
+    print(
+        f"TEST SHAPE DONE: {dict(tally)}, {layouts} layouts, solves {dict(outcomes)}, {time.time() - begun:.0f}s",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

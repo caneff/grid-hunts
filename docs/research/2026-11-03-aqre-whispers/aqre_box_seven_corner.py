@@ -36,14 +36,41 @@ def main(out, limit):
     for k in range(9):
         for v in range(1, 8):
             if s.value(value[k, v]):
-                circles[k] = CENTRES[k] if v < 7 else next(cell for cell in BOXES[k] if digits[cell[0]][cell[1]] == 7)
+                circles[k] = (
+                    CENTRES[k]
+                    if v < 7
+                    else next(
+                        cell for cell in BOXES[k] if digits[cell[0]][cell[1]] == 7
+                    )
+                )
     problem = check(digits, shade, circles)
     print(f"plain check: {problem or 'all rules hold'}", flush=True)
     for r in range(9):
-        print(" ".join(f"{digits[r][c]}{'#' if shade[r][c] else '.'}{'o' if (r, c) in circles.values() else ' '}" for c in range(9)), flush=True)
-    print("circles (box, row, column, digit):", [(k + 1, cell[0] + 1, cell[1] + 1, digits[cell[0]][cell[1]]) for k, cell in sorted(circles.items())], flush=True)
+        print(
+            " ".join(
+                f"{digits[r][c]}{'#' if shade[r][c] else '.'}{'o' if (r, c) in circles.values() else ' '}"
+                for c in range(9)
+            ),
+            flush=True,
+        )
+    print(
+        "circles (box, row, column, digit):",
+        [
+            (k + 1, cell[0] + 1, cell[1] + 1, digits[cell[0]][cell[1]])
+            for k, cell in sorted(circles.items())
+        ],
+        flush=True,
+    )
     if not problem:
-        (out / "box-seven-corner.json").write_text(json.dumps({"digits": digits, "shade": shade, "circles": {str(k): cell for k, cell in circles.items()}}))
+        (out / "box-seven-corner.json").write_text(
+            json.dumps(
+                {
+                    "digits": digits,
+                    "shade": shade,
+                    "circles": {str(k): cell for k, cell in circles.items()},
+                }
+            )
+        )
 
 
 if __name__ == "__main__":

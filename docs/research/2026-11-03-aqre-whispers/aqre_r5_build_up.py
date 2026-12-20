@@ -73,12 +73,21 @@ def lines_ok(st):
     """No 4 in a line of one colour among placed cells; at most 4 per colour per line."""
     for a in range(9):
         for b in range(6):
-            for line in ([(a, b + i) for i in range(4)], [(b + i, a) for i in range(4)]):
-                if all(x in st.shade for x in line) and len({st.shade[x] for x in line}) == 1:
+            for line in (
+                [(a, b + i) for i in range(4)],
+                [(b + i, a) for i in range(4)],
+            ):
+                if (
+                    all(x in st.shade for x in line)
+                    and len({st.shade[x] for x in line}) == 1
+                ):
                     return False
         for house in ([(a, c) for c in range(9)], [(r, a) for r in range(9)]):
             for colour in (0, 1):
-                if sum(st.shade.get(x, False) and sum(x) % 2 == colour for x in house) > 4:
+                if (
+                    sum(st.shade.get(x, False) and sum(x) % 2 == colour for x in house)
+                    > 4
+                ):
                     return False
     return True
 
@@ -87,7 +96,11 @@ def digits_ok(st):
     """Every placed digit against rows, columns, regions, signs and whispers."""
     seen = set()
     for cell, value in st.digit.items():
-        for key in (("r", cell[0], value), ("c", cell[1], value), ("k", st.region[cell], value)):
+        for key in (
+            ("r", cell[0], value),
+            ("c", cell[1], value),
+            ("k", st.region[cell], value),
+        ):
             if key in seen:
                 return False
             seen.add(key)
@@ -147,7 +160,8 @@ def grow(root, st, rng, may_take_nine):
             other
             for cell in cells
             for other in neighbours(cell)
-            if other not in cells and other not in st.region
+            if other not in cells
+            and other not in st.region
             and (other[0] != st.row or (may_take_nine and other == (st.row, st.n)))
         }
         if not options:
@@ -164,17 +178,29 @@ def assign_digits(cells, shaded, fixed, st, rng):
     result = {}
 
     def allowed(cell, value):
-        if value in used or value in placed_row[cell[0]] or value in placed_col[cell[1]]:
+        if (
+            value in used
+            or value in placed_row[cell[0]]
+            or value in placed_col[cell[1]]
+        ):
             return False
         if cell in shaded:
             if value == 5 or (value < 5) != st.is_low(cell):
                 return False
             for other in neighbours(cell):
-                known = result.get(other) if other in shaded else st.digit.get(other) if st.shade.get(other) else None
+                known = (
+                    result.get(other)
+                    if other in shaded
+                    else st.digit.get(other)
+                    if st.shade.get(other)
+                    else None
+                )
                 if known is not None and abs(value - known) < 5:
                     return False
         for other, d in result.items():
-            if other[0] == cell[0] and d == value or other[1] == cell[1] and d == value:
+            if (other[0] == cell[0] and d == value) or (
+                other[1] == cell[1] and d == value
+            ):
                 return False
         return True
 
@@ -341,12 +367,22 @@ class Search:
         self.reached[depth] = self.reached.get(depth, 0) + 1
         if depth > self.deepest:
             self.deepest = depth
-            print(f"deepest {depth} regions placed, {time.time() - self.start:.0f}s, reached {sorted(self.reached.items())}, checks {self.checks}", flush=True)
-            (self.out / "build-up-deepest.json").write_text(json.dumps({
-                "depth": depth,
-                "n": st.n,
-                "cells": [[*cell, st.region[cell], st.digit[cell], st.shade[cell]] for cell in sorted(st.region)],
-            }))
+            print(
+                f"deepest {depth} regions placed, {time.time() - self.start:.0f}s, reached {sorted(self.reached.items())}, checks {self.checks}",
+                flush=True,
+            )
+            (self.out / "build-up-deepest.json").write_text(
+                json.dumps(
+                    {
+                        "depth": depth,
+                        "n": st.n,
+                        "cells": [
+                            [*cell, st.region[cell], st.digit[cell], st.shade[cell]]
+                            for cell in sorted(st.region)
+                        ],
+                    }
+                )
+            )
 
     def child_ok(self, st, count, cells, root, remaining_roots, remaining_counts):
         for cell in cells:
@@ -356,7 +392,9 @@ class Search:
             del st.region[cell]
         if not split:
             return None
-        got, name = solver_fill(st, count, cells, root, remaining_counts, self.rng.randrange(1 << 30))
+        got, name = solver_fill(
+            st, count, cells, root, remaining_counts, self.rng.randrange(1 << 30)
+        )
         self.checks[name] = self.checks.get(name, 0) + 1
         if not got:
             return None
@@ -376,7 +414,10 @@ class Search:
             self.reached["ninth tried"] = self.reached.get("ninth tried", 0) + 1
             if grid:
                 self.found = True
-                print(f"grid after {time.time() - self.start:.0f}s, reached {self.reached}", flush=True)
+                print(
+                    f"grid after {time.time() - self.start:.0f}s, reached {self.reached}",
+                    flush=True,
+                )
                 finish(grid[0], grid[1], grid[2], st.n, self.out)
             return
         count, rest = counts[0], counts[1:]
@@ -386,7 +427,11 @@ class Search:
             c = self.rng.choice(roots)
             root = (st.row, c)
             cells = grow(root, st, self.rng, may_take_nine=True)
-            if not cells or len({y for _, y in cells}) == 1 or len({x for x, _ in cells}) == 1:
+            if (
+                not cells
+                or len({y for _, y in cells}) == 1
+                or len({x for x, _ in cells}) == 1
+            ):
                 continue
             if holds_eight(cells, root):
                 continue
@@ -425,10 +470,16 @@ class Search:
 
 def control(out):
     known = json.loads((out / "grid-8-r1.json").read_text())
-    region = {tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells}
+    region = {
+        tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells
+    }
     digits, shade = known["digits"], known["shaded"]
     n = digits[0].index(9)
-    eight = next(k for k, cells in enumerate(known["regions"]) if len(cells) and k != n and sum(shade[r][c] for r, c in cells) == 8)
+    eight = next(
+        k
+        for k, cells in enumerate(known["regions"])
+        if len(cells) and k != n and sum(shade[r][c] for r, c in cells) == 8
+    )
     root = (0, eight)
     st = State(sum(root) % 2 != 0, n, row=0)
     results = []
@@ -442,22 +493,33 @@ def control(out):
         remaining = [known["counts"][j] for j in roots]
         split = free_ok(st, roots)
         name = completes(st, remaining)
-        print(f"  count {known['counts'][k]}: local {local}, free {split}, board {name}", flush=True)
+        print(
+            f"  count {known['counts'][k]}: local {local}, free {split}, board {name}",
+            flush=True,
+        )
         results.extend([*local, split, name != "INFEASIBLE"])
     last = final_solve(st)
     results.append(last is not None)
     print(f"  ninth solved: {last is not None}", flush=True)
-    print(f"checks along grid-8-r1, all should hold: {all(results)} of {len(results)}", flush=True)
+    print(
+        f"checks along grid-8-r1, all should hold: {all(results)} of {len(results)}",
+        flush=True,
+    )
     bad = State(sum(root) % 2 != 0, n, row=0)
     cells = known["regions"][eight]
     assign = {tuple(x): digits[x[0]][x[1]] for x in cells}
     wrong = sorted(assign)
     assign[wrong[0]], assign[wrong[1]] = assign[wrong[1]], assign[wrong[0]]
     bad.apply(eight, assign, {tuple(x) for x in cells if shade[x[0]][x[1]]})
-    refused = not (lines_ok(bad) and digits_ok(bad)) or completes(bad, list(range(1, 8))) == "INFEASIBLE"
+    refused = (
+        not (lines_ok(bad) and digits_ok(bad))
+        or completes(bad, list(range(1, 8))) == "INFEASIBLE"
+    )
     print(f"a swapped-digit 8 region refused: {refused}", flush=True)
     first = State(sum(root) % 2 != 0, n, row=0)
-    filled, name = solver_fill(first, 8, {tuple(x) for x in cells}, root, list(range(1, 8)), 1)
+    filled, name = solver_fill(
+        first, 8, {tuple(x) for x in cells}, root, list(range(1, 8)), 1
+    )
     print(f"solver fill of grid-8-r1's 8 region: {name}", flush=True)
     results.append(filled is not None and all(first_ok(first, eight, filled)))
     print("free_ok refuses a single free cell:", not free_ok_probe(), flush=True)
@@ -490,9 +552,15 @@ def main(out):
         restarts += 1
         search.restart(catalogue)
         if restarts % 200 == 0:
-            print(f"restarts {restarts}, {time.time() - search.start:.0f}s, reached {sorted((str(a), b) for a, b in search.reached.items())}, checks {search.checks}", flush=True)
+            print(
+                f"restarts {restarts}, {time.time() - search.start:.0f}s, reached {sorted((str(a), b) for a, b in search.reached.items())}, checks {search.checks}",
+                flush=True,
+            )
     if not search.found:
-        print(f"budget spent, no grid: restarts {restarts}, deepest {search.deepest}, reached {sorted((str(a), b) for a, b in search.reached.items())}, checks {search.checks}", flush=True)
+        print(
+            f"budget spent, no grid: restarts {restarts}, deepest {search.deepest}, reached {sorted((str(a), b) for a, b in search.reached.items())}, checks {search.checks}",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

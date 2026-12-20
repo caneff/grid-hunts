@@ -26,6 +26,7 @@ def solver(limit):
     s.parameters.num_workers = WORKERS
     return s
 
+
 RELAX_LIMIT = 300.0
 TIME_LIMIT = 1200.0
 ROW = 4
@@ -125,8 +126,10 @@ def build(connect, n):
                     for b in DIGITS:
                         if abs(a - b) < 5:
                             m.add_bool_or(
-                                shaded(*cell).Not(), shaded(*other).Not(),
-                                d[cell][a].Not(), d[other][b].Not(),
+                                shaded(*cell).Not(),
+                                shaded(*other).Not(),
+                                d[cell][a].Not(),
+                                d[other][b].Not(),
                             )
     if connect:
         add_flow_connectivity(m, g)
@@ -145,17 +148,39 @@ def attempt(n, out_dir):
     rm, rd, ry, rg = build(False, n)
     rs = solver(RELAX_LIMIT)
     rstatus = rs.solve(rm)
-    print(f"no shaded connectivity: status {rs.status_name(rstatus)} in {rs.wall_time:.1f}s", flush=True)
+    print(
+        f"no shaded connectivity: status {rs.status_name(rstatus)} in {rs.wall_time:.1f}s",
+        flush=True,
+    )
     if rstatus == cp_model.INFEASIBLE:
         return False
     if rstatus in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        (out / f"relaxed-r5c{n + 1}.json").write_text(json.dumps({
-            "digits": [[next(v for v in DIGITS if rs.value(rd[r, c][v])) for c in range(9)] for r in range(9)],
-            "shaded": [[bool(rs.value(rg[r * 9 + c])) for c in range(9)] for r in range(9)],
-            "region": [[next(k for k in range(9) if rs.value(ry[r, c][k])) for c in range(9)] for r in range(9)],
-        }))
+        (out / f"relaxed-r5c{n + 1}.json").write_text(
+            json.dumps(
+                {
+                    "digits": [
+                        [
+                            next(v for v in DIGITS if rs.value(rd[r, c][v]))
+                            for c in range(9)
+                        ]
+                        for r in range(9)
+                    ],
+                    "shaded": [
+                        [bool(rs.value(rg[r * 9 + c])) for c in range(9)]
+                        for r in range(9)
+                    ],
+                    "region": [
+                        [
+                            next(k for k in range(9) if rs.value(ry[r, c][k]))
+                            for c in range(9)
+                        ]
+                        for r in range(9)
+                    ],
+                }
+            )
+        )
     m, d, y, g = build(True, n)
     if rstatus in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         for cell in CELLS:
@@ -169,40 +194,73 @@ def attempt(n, out_dir):
     print(f"full: status {s.status_name(status)} in {s.wall_time:.1f}s", flush=True)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return False
-    digits = [[next(v for v in DIGITS if s.value(d[r, c][v])) for c in range(9)] for r in range(9)]
+    digits = [
+        [next(v for v in DIGITS if s.value(d[r, c][v])) for c in range(9)]
+        for r in range(9)
+    ]
     shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
     region = {cell: next(k for k in range(9) if s.value(y[cell][k])) for cell in CELLS}
     regions = [[cell for cell in CELLS if region[cell] == k] for k in range(9)]
     controls(digits, shade, regions)
     broken = violations(digits, shade, regions)
-    broken += [f"region {k} split" for k, cells in enumerate(regions) if not connected(cells) or len(cells) != 9]
+    broken += [
+        f"region {k} split"
+        for k, cells in enumerate(regions)
+        if not connected(cells) or len(cells) != 9
+    ]
     counts = [sum(shade[r][c] for r, c in cells) for cells in regions]
     circled = [c for c in range(9) if c != n]
     if digits[ROW][n] != 9:
         broken.append("r5's uncircled cell is not the 9")
-    broken += [f"r5c{c + 1} digit {digits[ROW][c]}, region count {counts[c]}" for c in circled if digits[ROW][c] != counts[c]]
+    broken += [
+        f"r5c{c + 1} digit {digits[ROW][c]}, region count {counts[c]}"
+        for c in circled
+        if digits[ROW][c] != counts[c]
+    ]
     if len(circled) != 8:
         broken.append(f"{len(circled)} circles in r5")
     print(f"reader violations {broken or 'none'} (controls fired)", flush=True)
     print("regions:")
-    print("\n".join("".join(str(region[r, c]) for c in range(9)) for r in range(9)), flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
-    print(f"region counts by r5 column {counts}, shaded total {sum(counts)}", flush=True)
+    print(
+        "\n".join("".join(str(region[r, c]) for c in range(9)) for r in range(9)),
+        flush=True,
+    )
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
+    print(
+        f"region counts by r5 column {counts}, shaded total {sum(counts)}", flush=True
+    )
     spots = [(ROW, c) for c in circled]
-    ninth = next((cell for cell in regions[n] if digits[cell[0]][cell[1]] == counts[n]), None)
+    ninth = next(
+        (cell for cell in regions[n] if digits[cell[0]][cell[1]] == counts[n]), None
+    )
     if ninth:
         spots.append(ninth)
     print(f"ninth region circle {ninth}", flush=True)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "grid-9-r5.json").write_text(json.dumps({
-        "digits": digits, "shaded": shade, "regions": regions, "counts": counts,
-    }))
+    (out / "grid-9-r5.json").write_text(
+        json.dumps(
+            {
+                "digits": digits,
+                "shaded": shade,
+                "regions": regions,
+                "counts": counts,
+            }
+        )
+    )
     draw(digits, shade, region, spots, out / "grid-9-r5.png")
-    straight = sum(len({c for _, c in cells}) == 1 or len({r for r, _ in cells}) == 1 for cells in regions)
+    straight = sum(
+        len({c for _, c in cells}) == 1 or len({r for r, _ in cells}) == 1
+        for cells in regions
+    )
     print(f"straight regions {straight} of 9", flush=True)
     print("picture", out / "grid-9-r5.png", flush=True)
     return True

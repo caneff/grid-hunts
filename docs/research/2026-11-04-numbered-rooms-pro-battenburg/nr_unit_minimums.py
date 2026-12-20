@@ -14,7 +14,11 @@ from sudoku_kit.cpsat import solver
 
 LIMIT = 120.0
 UNITS = {f"r{i + 1}": [(i, c) for c in range(9)] for i in range(5)}
-for name, (br, bc) in {"corner box": (0, 0), "edge box": (0, 3), "centre box": (3, 3)}.items():
+for name, (br, bc) in {
+    "corner box": (0, 0),
+    "edge box": (0, 3),
+    "centre box": (3, 3),
+}.items():
     UNITS[name] = [(br + r, bc + c) for r in range(3) for c in range(3)]
 
 

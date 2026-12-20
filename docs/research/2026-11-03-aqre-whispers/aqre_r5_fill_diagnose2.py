@@ -27,11 +27,11 @@ def single_houses(layout, every):
         cells = set(base.house_cells(house, region))
         chosen = [house]
         for p in every:
-            if p[0] == "sign" and p[1] in cells:
-                chosen.append(p)
-            elif p[0] == "whisper" and p[1] in cells and p[2] in cells:
-                chosen.append(p)
-            elif p[0] == "given" and p[1] in cells:
+            if (
+                (p[0] == "sign" and p[1] in cells)
+                or (p[0] == "whisper" and p[1] in cells and p[2] in cells)
+                or (p[0] == "given" and p[1] in cells)
+            ):
                 chosen.append(p)
         if base.status(layout, chosen) == "INFEASIBLE":
             failed.append(house)
@@ -62,7 +62,12 @@ def main(known_path, path, limit):
         print("  failing set with no whispers:", core_of(layout, rest))
         rest = [p for p in every if p[0] not in ("whisper", "given")]
         print("  no whispers, no r5 digits:", base.status(layout, rest))
-        print("  failing set:", core_of(layout, rest) if base.status(layout, rest) == "INFEASIBLE" else "none")
+        print(
+            "  failing set:",
+            core_of(layout, rest)
+            if base.status(layout, rest) == "INFEASIBLE"
+            else "none",
+        )
 
 
 if __name__ == "__main__":

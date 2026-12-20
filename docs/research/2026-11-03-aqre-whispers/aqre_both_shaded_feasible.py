@@ -12,10 +12,11 @@ from pathlib import Path
 
 from aqre_shaded_whispers_feasible import violations
 from connected import add_flow_connectivity
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from shapes import ORTH
 from sudoku_kit.cpsat import boxes, solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 TIME_LIMIT = 600.0
 RELAX_LIMIT = 180.0
@@ -60,7 +61,10 @@ def one_box_table():
 
     for k in range(10):
         masks = list(combinations(cells, k))
-        print(f"one box, {k} shaded: {sum(fits(set(m)) for m in masks)} of {len(masks)} layouts", flush=True)
+        print(
+            f"one box, {k} shaded: {sum(fits(set(m)) for m in masks)} of {len(masks)} layouts",
+            flush=True,
+        )
 
 
 def build(connect=True):
@@ -97,7 +101,7 @@ def build(connect=True):
                         (p, q, int(abs(p - q) >= 5))
                         for p in range(1, 10)
                         for q in range(1, 10)
-                        if p != q or i // 9 != j // 9 and i % 9 != j % 9
+                        if p != q or (i // 9 != j // 9 and i % 9 != j % 9)
                     ],
                 )
                 far_of[i].append(both)
@@ -119,7 +123,9 @@ def negative_errors(digits, shade):
                 if rr < 9 and cc < 9:
                     far = abs(digits[r][c] - digits[rr][cc]) >= 5
                     if far and not (shade[r][c] and shade[rr][cc]):
-                        found.append(f"far but not both shaded r{r + 1}c{c + 1}-r{rr + 1}c{cc + 1}")
+                        found.append(
+                            f"far but not both shaded r{r + 1}c{c + 1}-r{rr + 1}c{cc + 1}"
+                        )
     return found
 
 
@@ -127,7 +133,10 @@ def main(out_dir):
     rm, rx, rg = build(connect=False)
     rs = solver(RELAX_LIMIT)
     rstatus = rs.solve(rm)
-    print(f"relaxed, no connectivity: status {rs.status_name(rstatus)} in {rs.wall_time:.1f}s", flush=True)
+    print(
+        f"relaxed, no connectivity: status {rs.status_name(rstatus)} in {rs.wall_time:.1f}s",
+        flush=True,
+    )
     if rstatus == cp_model.INFEASIBLE:
         return 0
     m, x, g = build()
@@ -148,15 +157,27 @@ def main(out_dir):
     broken = violations(digits, shade) + negative_errors(digits, shade)
     for r in range(9):
         for c in range(9):
-            near = [(r + dr, c + dc) for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0))
-                    if 0 <= r + dr < 9 and 0 <= c + dc < 9]
-            if shade[r][c] != any(abs(digits[r][c] - digits[i][j]) >= 5 for i, j in near):
-                broken.append(f"shaded not matching a far neighbour at r{r + 1}c{c + 1}")
+            near = [
+                (r + dr, c + dc)
+                for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0))
+                if 0 <= r + dr < 9 and 0 <= c + dc < 9
+            ]
+            if shade[r][c] != any(
+                abs(digits[r][c] - digits[i][j]) >= 5 for i, j in near
+            ):
+                broken.append(
+                    f"shaded not matching a far neighbour at r{r + 1}c{c + 1}"
+                )
     print(f"reader violations {broken or 'none'} (negative control fired)", flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
     print("shaded total", sum(map(sum, shade)), flush=True)
     canvas = GridCanvas(9, 9, cell=64, margin=24)
     for i in range(9):
@@ -167,7 +188,10 @@ def main(out_dir):
         box = box_of(br, bc)
         count = sum(shade[i][j] for i, j in box)
         spot = next(cell for cell in box if digits[cell[0]][cell[1]] == count)
-        print(f"box r{br + 1}c{bc + 1}: count {count}, circle r{spot[0] + 1}c{spot[1] + 1}", flush=True)
+        print(
+            f"box r{br + 1}c{bc + 1}: count {count}, circle r{spot[0] + 1}c{spot[1] + 1}",
+            flush=True,
+        )
         canvas.circle(*spot, color="#2471a3", width=4)
     for i in range(9):
         for j in range(9):

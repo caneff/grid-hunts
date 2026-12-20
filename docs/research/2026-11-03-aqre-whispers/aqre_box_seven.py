@@ -20,7 +20,11 @@ from connected import add_flow_connectivity
 from ortools.sat.python import cp_model
 
 CELLS = [(r, c) for r in range(9) for c in range(9)]
-BOXES = [[(3 * a + r, 3 * b + c) for r in range(3) for c in range(3)] for a in range(3) for b in range(3)]
+BOXES = [
+    [(3 * a + r, 3 * b + c) for r in range(3) for c in range(3)]
+    for a in range(3)
+    for b in range(3)
+]
 CENTRES = [(3 * a + 1, 3 * b + 1) for a in range(3) for b in range(3)]
 
 
@@ -35,7 +39,10 @@ def build():
     even_low = m.new_bool_var("")
     for a in range(9):
         for b in range(6):
-            for line in ([g[a, b + i] for i in range(4)], [g[b + i, a] for i in range(4)]):
+            for line in (
+                [g[a, b + i] for i in range(4)],
+                [g[b + i, a] for i in range(4)],
+            ):
                 m.add_bool_or(line)
                 m.add_bool_or([v.Not() for v in line])
     for r, c in CELLS:
@@ -70,7 +77,9 @@ def check(digits, shade, circles):
     """Every rule, by plain Python. Returns the first failure, or None."""
     full = set(range(1, 10))
     for i in range(9):
-        if {digits[i][c] for c in range(9)} != full or {digits[r][i] for r in range(9)} != full:
+        if {digits[i][c] for c in range(9)} != full or {
+            digits[r][i] for r in range(9)
+        } != full:
             return f"line {i}"
     for k, cells in enumerate(BOXES):
         if {digits[r][c] for r, c in cells} != full:
@@ -79,7 +88,10 @@ def check(digits, shade, circles):
             return f"box {k} has no shaded cell"
     for a in range(9):
         for b in range(6):
-            if len({shade[a][b + i] for i in range(4)}) == 1 or len({shade[b + i][a] for i in range(4)}) == 1:
+            if (
+                len({shade[a][b + i] for i in range(4)}) == 1
+                or len({shade[b + i][a] for i in range(4)}) == 1
+            ):
                 return f"run of 4 at {a},{b}"
     shaded = [(r, c) for r, c in CELLS if shade[r][c]]
     seen = {shaded[0]}
@@ -125,14 +137,41 @@ def main(out, limit):
     for k in range(9):
         for v in range(1, 8):
             if s.value(value[k, v]):
-                circles[k] = CENTRES[k] if v < 7 else next(cell for cell in BOXES[k] if digits[cell[0]][cell[1]] == 7)
+                circles[k] = (
+                    CENTRES[k]
+                    if v < 7
+                    else next(
+                        cell for cell in BOXES[k] if digits[cell[0]][cell[1]] == 7
+                    )
+                )
     problem = check(digits, shade, circles)
     print(f"plain check: {problem or 'all rules hold'}", flush=True)
     for r in range(9):
-        print(" ".join(f"{digits[r][c]}{'#' if shade[r][c] else '.'}{'o' if (r, c) in circles.values() else ' '}" for c in range(9)), flush=True)
-    print("circles (box, row, column, digit):", [(k + 1, cell[0] + 1, cell[1] + 1, digits[cell[0]][cell[1]]) for k, cell in sorted(circles.items())], flush=True)
+        print(
+            " ".join(
+                f"{digits[r][c]}{'#' if shade[r][c] else '.'}{'o' if (r, c) in circles.values() else ' '}"
+                for c in range(9)
+            ),
+            flush=True,
+        )
+    print(
+        "circles (box, row, column, digit):",
+        [
+            (k + 1, cell[0] + 1, cell[1] + 1, digits[cell[0]][cell[1]])
+            for k, cell in sorted(circles.items())
+        ],
+        flush=True,
+    )
     if not problem:
-        (out / "box-seven.json").write_text(json.dumps({"digits": digits, "shade": shade, "circles": {str(k): cell for k, cell in circles.items()}}))
+        (out / "box-seven.json").write_text(
+            json.dumps(
+                {
+                    "digits": digits,
+                    "shade": shade,
+                    "circles": {str(k): cell for k, cell in circles.items()},
+                }
+            )
+        )
 
 
 if __name__ == "__main__":

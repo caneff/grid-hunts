@@ -37,7 +37,9 @@ def main(path):
             counts[text] = int(count)
     m, x, b, _ = build(BOARD, {})
     for text in counts:
-        m.AddBoolOr([b[r, c, int(d)].Not() for (r, c), d in zip(BORDER, text, strict=True)])
+        m.AddBoolOr(
+            [b[r, c, int(d)].Not() for (r, c), d in zip(BORDER, text, strict=True)]
+        )
     print("full model with all borders forbidden feasible:", run(m)[1], flush=True)
     for text, count in counts.items():
         found = []
@@ -46,7 +48,9 @@ def main(path):
             for (r, c), d in zip(BORDER, text, strict=True):
                 m.Add(x[r, c] == int(d))
             for grid in found:
-                m.AddBoolOr([b[r, c, grid[r][c]].Not() for r in range(9) for c in range(9)])
+                m.AddBoolOr(
+                    [b[r, c, grid[r][c]].Not() for r in range(9) for c in range(9)]
+                )
             s, ok = run(m)
             if not ok:
                 break
@@ -55,7 +59,14 @@ def main(path):
             found.append(grid)
         assert len(found) == min(count, CAP), (text, count, len(found))
     print("borders", len(counts), "with fills", sum(v > 0 for v in counts.values()))
-    print("total", sum(counts.values()), "min", min(counts.values()), "max", max(counts.values()))
+    print(
+        "total",
+        sum(counts.values()),
+        "min",
+        min(counts.values()),
+        "max",
+        max(counts.values()),
+    )
 
 
 if __name__ == "__main__":

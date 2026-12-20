@@ -25,7 +25,12 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.rows = b, []
 
     def on_solution_callback(self):
-        self.rows.append({k: next(d for d in range(1, 10) if self.Value(self.b[k, d])) for k in BORDER})
+        self.rows.append(
+            {
+                k: next(d for d in range(1, 10) if self.Value(self.b[k, d]))
+                for k in BORDER
+            }
+        )
 
 
 def ends(line):
@@ -44,7 +49,10 @@ def target(border, line):
 
 
 def main(path, binary, line_text, *choices):
-    board = frozenset((int(n[1]) - 1, int(n[3]) - 1) for n in json.loads(Path(path).read_text())["marks"])
+    board = frozenset(
+        (int(n[1]) - 1, int(n[3]) - 1)
+        for n in json.loads(Path(path).read_text())["marks"]
+    )
     m, b = model(board, True)
     s = solver(120.0)
     s.parameters.enumerate_all_solutions = True
@@ -69,9 +77,19 @@ def main(path, binary, line_text, *choices):
             if not ok:
                 continue
             text = "".join(str(border[k]) for k in BORDER)
-            done = subprocess.run([binary, *pins], input=text + "\n", capture_output=True, text=True, check=True)
+            done = subprocess.run(
+                [binary, *pins],
+                input=text + "\n",
+                capture_output=True,
+                text=True,
+                check=True,
+            )
             total += int(done.stdout.split()[1])
-        print(" ".join(f"{line}={d}" for line, d in zip(lines, digits, strict=True)), total, flush=True)
+        print(
+            " ".join(f"{line}={d}" for line, d in zip(lines, digits, strict=True)),
+            total,
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

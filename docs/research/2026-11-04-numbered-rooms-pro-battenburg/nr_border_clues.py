@@ -23,11 +23,19 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.rows = b, []
 
     def on_solution_callback(self):
-        self.rows.append("".join(str(next(d for d in range(1, 10) if self.Value(self.b[k, d]))) for k in BORDER))
+        self.rows.append(
+            "".join(
+                str(next(d for d in range(1, 10) if self.Value(self.b[k, d])))
+                for k in BORDER
+            )
+        )
 
 
 def main(path):
-    board = frozenset((int(n[1]) - 1, int(n[3]) - 1) for n in json.loads(Path(path).read_text())["marks"])
+    board = frozenset(
+        (int(n[1]) - 1, int(n[3]) - 1)
+        for n in json.loads(Path(path).read_text())["marks"]
+    )
     m, b = model(board, True)
     s = solver(60.0)
     s.parameters.enumerate_all_solutions = True

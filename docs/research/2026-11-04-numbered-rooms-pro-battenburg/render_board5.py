@@ -15,9 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from finders.hunt.render import GridCanvas
 from nr_board4 import cell
 from nr_board5 import BOARD, COLOURS, RING
+
+from finders.hunt.render import GridCanvas
 
 PINK = "#ee6a8c"
 GREEN = "#d3f492"
@@ -86,7 +87,10 @@ def main(out):
         x = left + i * CELL
         y = top + i * CELL
         edge = 0 if i in (0, 11) else 1
-        ends = (top + (CELL if i in (0, 11) else 0), top + 11 * CELL - (CELL if i in (0, 11) else 0))
+        ends = (
+            top + (CELL if i in (0, 11) else 0),
+            top + 11 * CELL - (CELL if i in (0, 11) else 0),
+        )
         canvas.draw.line((x, ends[0], x, ends[1]), fill="#c8c8c8", width=1 + edge * 0)
         canvas.draw.line((ends[0], y, ends[1], y), fill="#c8c8c8", width=1)
     for i in range(10):
@@ -94,7 +98,9 @@ def main(out):
         y = top + (i + 1) * CELL
         width = 5 if i % 3 == 0 else 1
         canvas.draw.line((x, top + CELL, x, top + 10 * CELL), fill="black", width=width)
-        canvas.draw.line((left + CELL, y, left + 10 * CELL, y), fill="black", width=width)
+        canvas.draw.line(
+            (left + CELL, y, left + 10 * CELL, y), fill="black", width=width
+        )
 
     for name in NEW_PINK + NEW_GREEN:
         r, c = cell(name)

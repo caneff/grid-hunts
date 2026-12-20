@@ -16,9 +16,10 @@ from pathlib import Path
 
 from aqre_both_shaded_feasible import BOXES, box_of, build, negative_errors
 from aqre_shaded_whispers_feasible import violations
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from sudoku_kit.cpsat import solver
+
+from finders.hunt.render import GridCanvas
 
 WALL_LIMIT = 900.0
 STEPS = ((0, 1), (1, 0), (0, -1), (-1, 0))
@@ -48,22 +49,34 @@ def main(out_dir):
     while True:
         left = WALL_LIMIT - (time.time() - start)
         if left <= 0:
-            print(f"UNKNOWN: wall limit after {rounds} rounds, {cuts} cuts; fewest components {fewest}", flush=True)
+            print(
+                f"UNKNOWN: wall limit after {rounds} rounds, {cuts} cuts; fewest components {fewest}",
+                flush=True,
+            )
             return 0
         s = solver(left)
         status = s.solve(m)
         rounds += 1
         if status == cp_model.INFEASIBLE:
-            print(f"INFEASIBLE after {rounds} rounds, {cuts} cuts, {time.time() - start:.1f}s", flush=True)
+            print(
+                f"INFEASIBLE after {rounds} rounds, {cuts} cuts, {time.time() - start:.1f}s",
+                flush=True,
+            )
             return 0
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            print(f"UNKNOWN: {s.status_name(status)} after {rounds} rounds, {cuts} cuts; fewest components {fewest}", flush=True)
+            print(
+                f"UNKNOWN: {s.status_name(status)} after {rounds} rounds, {cuts} cuts; fewest components {fewest}",
+                flush=True,
+            )
             return 0
         shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
         groups = components(shade)
         fewest = min(fewest, len(groups))
         if rounds % 25 == 1:
-            print(f"round {rounds}: {len(groups)} components, sizes {[len(a) for a in groups]}, {cuts} cuts, {time.time() - start:.0f}s", flush=True)
+            print(
+                f"round {rounds}: {len(groups)} components, sizes {[len(a) for a in groups]}, {cuts} cuts, {time.time() - start:.0f}s",
+                flush=True,
+            )
         if len(groups) == 1:
             break
         witness = next(iter(groups[0]))
@@ -82,13 +95,21 @@ def main(out_dir):
             cuts += 1
 
     digits = [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
-    print(f"FOUND after {rounds} rounds, {cuts} cuts, {time.time() - start:.1f}s", flush=True)
+    print(
+        f"FOUND after {rounds} rounds, {cuts} cuts, {time.time() - start:.1f}s",
+        flush=True,
+    )
     broken = violations(digits, shade) + negative_errors(digits, shade)
     print(f"reader violations {broken or 'none'}", flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
     print("shaded total", sum(map(sum, shade)), flush=True)
     canvas = GridCanvas(9, 9, cell=64, margin=24)
     for i in range(9):
@@ -99,7 +120,10 @@ def main(out_dir):
         box = box_of(br, bc)
         count = sum(shade[i][j] for i, j in box)
         spot = next(cell for cell in box if digits[cell[0]][cell[1]] == count)
-        print(f"box r{br + 1}c{bc + 1}: count {count}, circle r{spot[0] + 1}c{spot[1] + 1}", flush=True)
+        print(
+            f"box r{br + 1}c{bc + 1}: count {count}, circle r{spot[0] + 1}c{spot[1] + 1}",
+            flush=True,
+        )
         canvas.circle(*spot, color="#2471a3", width=4)
     for i in range(9):
         for j in range(9):

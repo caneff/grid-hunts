@@ -47,12 +47,22 @@ def has_hole(cells):
     cells = set(cells)
     rows = [r for r, _ in cells]
     cols = [c for _, c in cells]
-    top, bottom, left, right = min(rows) - 1, max(rows) + 1, min(cols) - 1, max(cols) + 1
+    top, bottom, left, right = (
+        min(rows) - 1,
+        max(rows) + 1,
+        min(cols) - 1,
+        max(cols) + 1,
+    )
     seen, stack = {(top, left)}, [(top, left)]
     while stack:
         r, c = stack.pop()
         for x, y in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-            if top <= x <= bottom and left <= y <= right and (x, y) not in cells and (x, y) not in seen:
+            if (
+                top <= x <= bottom
+                and left <= y <= right
+                and (x, y) not in cells
+                and (x, y) not in seen
+            ):
                 seen.add((x, y))
                 stack.append((x, y))
     return len(seen) + len(cells) != (bottom - top + 1) * (right - left + 1)
@@ -73,9 +83,15 @@ def main(out):
             continue
         placements += len(entries)
         families[box(cells), longest_run(cells)].append((len(entries), key, entries))
-    print(f"{holed} holed shapes left out; {len(by_shape) - holed} shapes, {placements} placements remain", flush=True)
+    print(
+        f"{holed} holed shapes left out; {len(by_shape) - holed} shapes, {placements} placements remain",
+        flush=True,
+    )
     order = sorted(families, key=lambda k: (k[0][1], k[0][0], k[1]))
-    print(f"{len(by_shape)} free shapes in {len(families)} families; {len(catalogue)} placements", flush=True)
+    print(
+        f"{len(by_shape)} free shapes in {len(families)} families; {len(catalogue)} placements",
+        flush=True,
+    )
     print("shapes per family:", sum(len(v) for v in families.values()), flush=True)
     rows = (len(order) + PER_ROW - 1) // PER_ROW
     width = PER_ROW * TILE + PAD
@@ -86,7 +102,9 @@ def main(out):
     for i, family in enumerate(order):
         members = families[family]
         _, _, entries = max(members, key=lambda m: (m[0], m[1]))
-        entry = next((e for e in entries if sum(x[0] == 4 for x in e["cells"]) == 1), entries[0])
+        entry = next(
+            (e for e in entries if sum(x[0] == 4 for x in e["cells"]) == 1), entries[0]
+        )
         cells = [tuple(x) for x in entry["cells"]]
         digits = {(r, c): d for r, c, d in entry["digits"]}
         hole = tuple(entry["hole"])
@@ -98,11 +116,25 @@ def main(out):
             x = tile_x + (c - left) * CELL
             y = tile_y + CAPTION + (r - top) * CELL
             shaded = (r, c) != hole
-            draw.rectangle((x, y, x + CELL, y + CELL), fill="#b8b8b8" if shaded else "white", outline="#888888")
+            draw.rectangle(
+                (x, y, x + CELL, y + CELL),
+                fill="#b8b8b8" if shaded else "white",
+                outline="#888888",
+            )
             digit = 5 if not shaded else digits[r, c]
-            draw.text((x + CELL / 2, y + CELL / 2), str(digit), font=digit_font, fill="black", anchor="mm")
+            draw.text(
+                (x + CELL / 2, y + CELL / 2),
+                str(digit),
+                font=digit_font,
+                fill="black",
+                anchor="mm",
+            )
             if digit == 8:
-                draw.ellipse((x + 2, y + 2, x + CELL - 2, y + CELL - 2), outline="#2471a3", width=2)
+                draw.ellipse(
+                    (x + 2, y + 2, x + CELL - 2, y + CELL - 2),
+                    outline="#2471a3",
+                    width=2,
+                )
         for r, c in cells:
             x = tile_x + (c - left) * CELL
             y = tile_y + CAPTION + (r - top) * CELL
@@ -115,7 +147,12 @@ def main(out):
                 if (r + dr, c + dc) not in cells:
                     draw.line(line, fill="black", width=3)
         (a, b), run = family
-        draw.text((tile_x, tile_y), f"{a}x{b} run {run}: {len(members)}", font=caption_font, fill="black")
+        draw.text(
+            (tile_x, tile_y),
+            f"{a}x{b} run {run}: {len(members)}",
+            font=caption_font,
+            fill="black",
+        )
     temp = out / "eight-shapes-2.tmp.png"
     image.save(temp)
     os.replace(temp, out / "eight-shapes-2.png")

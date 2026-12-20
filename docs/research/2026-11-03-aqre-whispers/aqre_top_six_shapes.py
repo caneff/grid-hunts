@@ -17,12 +17,12 @@ import json
 import sys
 import time
 from collections import Counter
+from itertools import combinations
 from pathlib import Path
 
 from aqre_r5_eight_sheet import has_hole
 from aqre_r5_fixed_regions import region_holds
 from aqre_r5_region_max import embed, lines_of
-from itertools import combinations
 from jigsaw_r5_diversity import shape_key
 
 
@@ -95,23 +95,45 @@ def main(out):
         lines = lines_of(set(shape))
         can_8 = holds(shape, 8, lines)
         can_7 = holds(shape, 7, lines)
-        if can_8 != region_holds(sorted(shape), 8, {}) or can_7 != region_holds(sorted(shape), 7, {}):
+        if can_8 != region_holds(sorted(shape), 8, {}) or can_7 != region_holds(
+            sorted(shape), 7, {}
+        ):
             disagree += 1
         tops[shape] = 8 if can_8 else 7 if can_7 else 6
         if tops[shape] < 8 and shape in eights:
-            raise SystemExit(f"CONTROL FAILED: {shape} is in the screen but cannot hold 8")
+            raise SystemExit(
+                f"CONTROL FAILED: {shape} is in the screen but cannot hold 8"
+            )
         for root in shape:
-            top = 8 if holds(shape, 8, lines, root) else 7 if holds(shape, 7, lines, root) else 6
+            top = (
+                8
+                if holds(shape, 8, lines, root)
+                else 7
+                if holds(shape, 7, lines, root)
+                else 6
+            )
             with_circle[top] += 1
             pairs_top_six += top == 6
         if i % 200 == 199:
-            print(f"{i + 1} of {len(open_shapes)}, {time.time() - begun:.0f}s, {sorted(Counter(tops.values()).items())}", flush=True)
+            print(
+                f"{i + 1} of {len(open_shapes)}, {time.time() - begun:.0f}s, {sorted(Counter(tops.values()).items())}",
+                flush=True,
+            )
     tally = Counter(tops.values())
     keys = {shape_key(list(s)) for s in tops}
-    print(f"{len(open_shapes)} open shapes in {time.time() - begun:.0f}s, shape_key groups {len(keys)}", flush=True)
+    print(
+        f"{len(open_shapes)} open shapes in {time.time() - begun:.0f}s, shape_key groups {len(keys)}",
+        flush=True,
+    )
     print(f"highest count on the shape alone: {sorted(tally.items())}", flush=True)
-    print(f"shape and circle cell pairs, before the shape's own symmetry: {sorted(with_circle.items())}", flush=True)
-    print(f"solver disagreements: {disagree}; screen shapes {len(eights)}, of them holding 8: {sum(tops.get(s) == 8 for s in eights)}", flush=True)
+    print(
+        f"shape and circle cell pairs, before the shape's own symmetry: {sorted(with_circle.items())}",
+        flush=True,
+    )
+    print(
+        f"solver disagreements: {disagree}; screen shapes {len(eights)}, of them holding 8: {sum(tops.get(s) == 8 for s in eights)}",
+        flush=True,
+    )
     six = [s for s, top in tops.items() if top == 6]
     (out / "top-six-shapes.json").write_text(json.dumps(six))
     print(f"TOP OUT AT 6: {len(six)}", flush=True)

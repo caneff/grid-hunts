@@ -34,7 +34,18 @@ def main(seconds, seed, limit, out):
     log = open(out, "a")
 
     def write(kind, **fields):
-        log.write(json.dumps({"kind": kind, "evals": evals, "limit": limit, "t": round(seconds - (end - time.time())), **fields}) + "\n")
+        log.write(
+            json.dumps(
+                {
+                    "kind": kind,
+                    "evals": evals,
+                    "limit": limit,
+                    "t": round(seconds - (end - time.time())),
+                    **fields,
+                }
+            )
+            + "\n"
+        )
         log.flush()
 
     while time.time() < end:
@@ -46,7 +57,9 @@ def main(seconds, seed, limit, out):
         stuck = 0
         while time.time() < end and stuck < STUCK:
             keep = rng.uniform(0.4, 0.9)
-            pinned = {k: d for k, d in zip(BORDER, border, strict=True) if rng.random() < keep}
+            pinned = {
+                k: d for k, d in zip(BORDER, border, strict=True) if rng.random() < keep
+            }
             cand = sample(rng.randrange(1 << 30), limit, pinned)
             stuck += 1
             if cand is None or cand == border:
@@ -61,13 +74,27 @@ def main(seconds, seed, limit, out):
             border, cur = cand, n
             if best is None or n < best:
                 best = n
-                write("best", patterns=n, complete=complete, open=opened, marks=len(board), border="".join(map(str, cand)))
+                write(
+                    "best",
+                    patterns=n,
+                    complete=complete,
+                    open=opened,
+                    marks=len(board),
+                    border="".join(map(str, cand)),
+                )
             if n <= WANT and complete:
                 grid = fill(board, cand, hit)
                 if grid is None:
                     write("no_fill", marks=len(board))
                     continue
-                write("HIT", count=len(board), patterns=n, open=opened, marks=sorted(board), grid=" ".join("".join(map(str, row)) for row in grid))
+                write(
+                    "HIT",
+                    count=len(board),
+                    patterns=n,
+                    open=opened,
+                    marks=sorted(board),
+                    grid=" ".join("".join(map(str, row)) for row in grid),
+                )
                 limit = len(board) - 1
                 best = None
                 break

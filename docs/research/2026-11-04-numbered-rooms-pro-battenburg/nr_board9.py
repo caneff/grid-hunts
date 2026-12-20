@@ -53,14 +53,16 @@ def solve(negative, fixed=(), extra=None):
     grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
     assert is_sudoku(grid)
     found = marks(grid)
-    assert found == BOARD if negative else BOARD <= found
+    assert found == BOARD if negative else found >= BOARD
     assert outside(grid)[("T", 6)] == 5
     assert all((cell in targets(grid)) == bool(v) for cell, v in fixed)
     return grid
 
 
 def pair(first, second, polarity):
-    return [(cell, polarity) for cell in first] + [(cell, 1 - polarity) for cell in second]
+    return [(cell, polarity) for cell in first] + [
+        (cell, 1 - polarity) for cell in second
+    ]
 
 
 def word(grid):
@@ -75,19 +77,32 @@ def main():
         print(tag, "+ r5 colours:", word(solve(negative, r5)), flush=True)
         for cell in R5_NOT + R5_YES:
             yes, no = solve(negative, [(cell, 1)]), solve(negative, [(cell, 0)])
-            print(" ", tag, name(cell), "target" if yes else "-", "not" if no else "-", flush=True)
+            print(
+                " ",
+                tag,
+                name(cell),
+                "target" if yes else "-",
+                "not" if no else "-",
+                flush=True,
+            )
         for po, py in itertools.product((1, 0), repeat=2):
             colours = pair(ORANGE, GREEN, po) + pair(YELLOW, BLUE, py)
             alone = solve(negative, colours)
             full = solve(negative, colours + r5)
             print(
                 f"  {tag} orange={'T' if po else 'N'} yellow={'T' if py else 'N'}:",
-                "pairs", word(alone), "| pairs + r5", word(full),
+                "pairs",
+                word(alone),
+                "| pairs + r5",
+                word(full),
                 flush=True,
             )
             if full:
                 print("   ", " ".join("".join(map(str, row)) for row in full))
-        for label, first, second in (("orange/green", ORANGE, GREEN), ("yellow/blue", YELLOW, BLUE)):
+        for label, first, second in (
+            ("orange/green", ORANGE, GREEN),
+            ("yellow/blue", YELLOW, BLUE),
+        ):
             both = [solve(negative, pair(first, second, p)) for p in (1, 0)]
             print(" ", tag, label, "alone:", [word(g) for g in both], flush=True)
 

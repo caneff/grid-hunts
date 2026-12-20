@@ -78,7 +78,9 @@ def solver_says(cells, root, want_shaded):
                 for a in range(1, 10):
                     for b in range(1, 10):
                         if abs(a - b) < 5:
-                            m.add_bool_or(g[x].Not(), g[y].Not(), d[x][a].Not(), d[y][b].Not())
+                            m.add_bool_or(
+                                g[x].Not(), g[y].Not(), d[x][a].Not(), d[y][b].Not()
+                            )
     for line in lines_of(inside):
         m.add_bool_or(g[x] for x in line)
         m.add_bool_or(g[x].Not() for x in line)
@@ -104,7 +106,12 @@ def main():
             strict[ways] += 1
             if ways == (False, True) and example is None:
                 example = sorted(cells), root
-    names = {(True, True): "either", (True, False): "shaded only", (False, True): "unshaded only", (False, False): "not a valid 7"}
+    names = {
+        (True, True): "either",
+        (True, False): "shaded only",
+        (False, True): "unshaded only",
+        (False, False): "not a valid 7",
+    }
     print("all regions:", {names[k]: v for k, v in overall.items()}, flush=True)
     print("cannot be a valid 8:", {names[k]: v for k, v in strict.items()}, flush=True)
     print("unshaded-only example, not 8-able:", example, flush=True)
@@ -113,7 +120,9 @@ def main():
     for cells, root, ways in picks:
         disagree += solver_says(cells, root, True) != ways[0]
         disagree += solver_says(cells, root, False) != ways[1]
-    print(f"solver cross-check: {len(picks) * 2} checks, {disagree} disagree", flush=True)
+    print(
+        f"solver cross-check: {len(picks) * 2} checks, {disagree} disagree", flush=True
+    )
 
 
 if __name__ == "__main__":

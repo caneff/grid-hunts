@@ -16,7 +16,10 @@ def main(rows):
     hit = targets(grid)
     print("targets", len(hit))
     for r in range(9):
-        print("".join(map(str, grid[r])), "".join("X" if (r, c) in hit else "." for c in range(9)))
+        print(
+            "".join(map(str, grid[r])),
+            "".join("X" if (r, c) in hit else "." for c in range(9)),
+        )
     assert all(sum((r, c) in hit for c in range(9)) == 4 for r in range(9))
     assert all(sum((r, c) in hit for r in range(9)) == 4 for c in range(9))
     ring = outside(grid)

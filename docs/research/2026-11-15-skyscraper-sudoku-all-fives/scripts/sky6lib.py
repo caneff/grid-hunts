@@ -5,7 +5,7 @@ looks for a second grid; the second grid becomes a cut.
 
 sky5.py <min_out> [cap_seconds]
 """
-import sys, time
+
 from ortools.sat.python import cp_model
 from sudoku_kit import cpsat
 
@@ -15,8 +15,8 @@ LINES = {}
 for i in range(N):
     row = [(i, c) for c in range(N)]
     col = [(r, i) for r in range(N)]
-    LINES[f"r{i+1}L"], LINES[f"r{i+1}R"] = row, row[::-1]
-    LINES[f"c{i+1}T"], LINES[f"c{i+1}B"] = col, col[::-1]
+    LINES[f"r{i + 1}L"], LINES[f"r{i + 1}R"] = row, row[::-1]
+    LINES[f"c{i + 1}T"], LINES[f"c{i + 1}B"] = col, col[::-1]
 NAMES = list(LINES)
 
 
@@ -54,17 +54,23 @@ def solver(t, w=4):
     return s
 
 
-
 def second(G, lay):
     m2, x2 = model()
     for p in cells:
-        if G[p] == 6: m2.Add(x2[p] == 6)
-    for t in lay: m2.Add(vis_expr(m2, x2, LINES[t], "q" + t) == 6)
+        if G[p] == 6:
+            m2.Add(x2[p] == 6)
+    for t in lay:
+        m2.Add(vis_expr(m2, x2, LINES[t], "q" + t) == 6)
     bs = []
     for p in cells:
-        b = m2.NewBoolVar(""); m2.Add(x2[p] != G[p]).OnlyEnforceIf(b); bs.append(b)
+        b = m2.NewBoolVar("")
+        m2.Add(x2[p] != G[p]).OnlyEnforceIf(b)
+        bs.append(b)
     m2.AddBoolOr(bs)
-    s2 = solver(600); st2 = s2.Solve(m2)
-    if st2 == cp_model.INFEASIBLE: return "INFEASIBLE", None
-    if st2 in (cp_model.OPTIMAL, cp_model.FEASIBLE): return "FEASIBLE", {p: s2.Value(x2[p]) for p in cells}
+    s2 = solver(600)
+    st2 = s2.Solve(m2)
+    if st2 == cp_model.INFEASIBLE:
+        return "INFEASIBLE", None
+    if st2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return "FEASIBLE", {p: s2.Value(x2[p]) for p in cells}
     return "UNKNOWN", None

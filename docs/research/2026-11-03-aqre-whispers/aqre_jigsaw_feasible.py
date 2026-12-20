@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 from connected import add_flow_connectivity
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from shapes import ORTH
 from sudoku_kit.cpsat import solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 TIME_LIMIT = 180.0
 SEEDS = (1, 2, 3)
@@ -156,9 +157,13 @@ def draw(digits, shade, region, spots, path):
         for c in range(9):
             x0, y0 = margin + c * size, margin + r * size
             if c < 8 and region[r, c] != region[r, c + 1]:
-                canvas.draw.line((x0 + size, y0, x0 + size, y0 + size), fill="black", width=5)
+                canvas.draw.line(
+                    (x0 + size, y0, x0 + size, y0 + size), fill="black", width=5
+                )
             if r < 8 and region[r, c] != region[r + 1, c]:
-                canvas.draw.line((x0, y0 + size, x0 + size, y0 + size), fill="black", width=5)
+                canvas.draw.line(
+                    (x0, y0 + size, x0 + size, y0 + size), fill="black", width=5
+                )
     temp = path.with_suffix(".tmp.png")
     canvas.image.save(temp)
     os.replace(temp, path)
@@ -169,31 +174,53 @@ def solve(seed, out):
     regions = [[cell for cell, k in region.items() if k == i] for i in range(9)]
     assert all(len(cells) == 9 and connected(cells) for cells in regions)
     print(f"seed {seed}: region rows")
-    print("\n".join("".join(str(region[r, c]) for c in range(9)) for r in range(9)), flush=True)
+    print(
+        "\n".join("".join(str(region[r, c]) for c in range(9)) for r in range(9)),
+        flush=True,
+    )
     m, x, g = build(regions)
     s = solver(TIME_LIMIT)
     status = s.solve(m)
-    print(f"seed {seed}: status {s.status_name(status)} in {s.wall_time:.1f}s", flush=True)
+    print(
+        f"seed {seed}: status {s.status_name(status)} in {s.wall_time:.1f}s", flush=True
+    )
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return
     digits = [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
     shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
     controls(digits, shade, regions)
-    print(f"seed {seed}: reader violations {violations(digits, shade, regions) or 'none'} (controls fired)", flush=True)
-    print("\n".join(
-        " ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9))
-        for i in range(9)
-    ), flush=True)
+    print(
+        f"seed {seed}: reader violations {violations(digits, shade, regions) or 'none'} (controls fired)",
+        flush=True,
+    )
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
     spots, counts = [], []
     for cells in regions:
         count = sum(shade[r][c] for r, c in cells)
         counts.append(count)
         spots.append(next(cell for cell in cells if digits[cell[0]][cell[1]] == count))
-    print(f"seed {seed}: region counts {counts}, shaded total {sum(counts)}", flush=True)
+    print(
+        f"seed {seed}: region counts {counts}, shaded total {sum(counts)}", flush=True
+    )
     print(f"seed {seed}: circles {[f'r{r + 1}c{c + 1}' for r, c in spots]}", flush=True)
-    (out / f"grid-7-seed{seed}.json").write_text(json.dumps({
-        "digits": digits, "shaded": shade, "regions": regions, "counts": counts,
-    }))
+    (out / f"grid-7-seed{seed}.json").write_text(
+        json.dumps(
+            {
+                "digits": digits,
+                "shaded": shade,
+                "regions": regions,
+                "counts": counts,
+            }
+        )
+    )
     draw(digits, shade, region, spots, out / f"grid-7-seed{seed}.png")
     print(f"seed {seed}: picture {out / f'grid-7-seed{seed}.png'}", flush=True)
 

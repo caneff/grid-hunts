@@ -22,9 +22,9 @@ def digits(mask):
 
 def main(path):
     union = {(r, c): 0 for r in range(9) for c in range(9)}
-    target_yes = {cell: 0 for cell in union}
-    target_no = {cell: 0 for cell in union}
-    ring = {clue: 0 for clue in CLUES}
+    target_yes = dict.fromkeys(union, 0)
+    target_no = dict.fromkeys(union, 0)
+    ring = dict.fromkeys(CLUES, 0)
     borders = 0
     known = "".join(str(GRID[r][c]) for r, c in BORDER)
     for line in Path(path).read_text().splitlines():
@@ -68,10 +68,26 @@ def main(path):
     print("forced digits", len(forced), forced)
     print("status (X target, . not, ? open)")
     for r in range(9):
-        print("".join("X" if not target_no[r, c] else "." if not target_yes[r, c] else "?" for c in range(9)))
-    print("forced target", sum(not v for v in target_no.values()), "forced not", sum(not v for v in target_yes.values()))
-    print("outside with 1 option", {clue_name(k): digits(v)[0] for k, v in ring.items() if len(digits(v)) == 1})
-    print("outside with 2 to 4", {clue_name(k): digits(v) for k, v in ring.items() if 1 < len(digits(v)) <= 4})
+        print(
+            "".join(
+                "X" if not target_no[r, c] else "." if not target_yes[r, c] else "?"
+                for c in range(9)
+            )
+        )
+    print(
+        "forced target",
+        sum(not v for v in target_no.values()),
+        "forced not",
+        sum(not v for v in target_yes.values()),
+    )
+    print(
+        "outside with 1 option",
+        {clue_name(k): digits(v)[0] for k, v in ring.items() if len(digits(v)) == 1},
+    )
+    print(
+        "outside with 2 to 4",
+        {clue_name(k): digits(v) for k, v in ring.items() if 1 < len(digits(v)) <= 4},
+    )
 
 
 if __name__ == "__main__":

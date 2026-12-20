@@ -39,11 +39,19 @@ def main(out):
             continue
         n = next(q for r, q in cells if r == ROW and q != c)
         places.setdefault((n, c % 2), set()).add(mask)
-    print(f"{sum(len(v) for v in places.values())} placements kept in {len(places)} cases", flush=True)
+    print(
+        f"{sum(len(v) for v in places.values())} placements kept in {len(places)} cases",
+        flush=True,
+    )
     tally = {}
     for (n, parity), masks in sorted(places.items()):
-        name, layouts, size, spent, done = solve_case(table, n, parity, True, out, tally, eight_only=masks)
-        print(f"forced 7, 9 in r5c{n + 1}, 8 on column parity {parity}: {name}, {layouts} layouts, {size} candidates, {len(masks)} placements, {spent:.1f}s; tally {tally}", flush=True)
+        name, layouts, size, spent, done = solve_case(
+            table, n, parity, True, out, tally, eight_only=masks
+        )
+        print(
+            f"forced 7, 9 in r5c{n + 1}, 8 on column parity {parity}: {name}, {layouts} layouts, {size} candidates, {len(masks)} placements, {spent:.1f}s; tally {tally}",
+            flush=True,
+        )
         if done:
             return
 

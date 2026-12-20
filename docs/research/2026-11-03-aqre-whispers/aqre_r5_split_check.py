@@ -18,7 +18,14 @@ from aqre_jigsaw_feasible import connected
 from aqre_r5_cover import mask_of
 from aqre_r5_fixed_regions import can_match
 from aqre_r5_split_count import ROW
-from aqre_r5_split_enumerate import halves, join, placements, plain_search, region_of, strict, usable
+from aqre_r5_split_enumerate import (
+    halves,
+    join,
+    placements,
+    plain_search,
+    strict,
+    usable,
+)
 
 SAMPLE = 15
 LIMIT = 600.0
@@ -67,14 +74,23 @@ def reread(table, record):
 def main(out):
     with (out / "oriented.pickle").open("rb") as f:
         table = pickle.load(f)
-    records = [json.loads(line) for line in (out / "split-layouts.jsonl").read_text().splitlines()]
+    records = [
+        json.loads(line)
+        for line in (out / "split-layouts.jsonl").read_text().splitlines()
+    ]
     errors = [e for e in (reread(table, x) for x in records) if e]
-    print(f"re-read {len(records)} layouts: {len(errors)} errors {errors[:3]}", flush=True)
+    print(
+        f"re-read {len(records)} layouts: {len(errors)} errors {errors[:3]}", flush=True
+    )
     good = not errors
     rng = random.Random(11)
     seen = set()
     for eight, c8, n in placements(out):
-        known = [x for x in records if x["c8"] == c8 and x["n"] == n and region_of_matches(x, eight, c8)]
+        known = [
+            x
+            for x in records
+            if x["c8"] == c8 and x["n"] == n and region_of_matches(x, eight, c8)
+        ]
         if not known or (eight, c8) in seen:
             continue
         seen.add((eight, c8))
@@ -100,18 +116,32 @@ def main(out):
         try:
             plain = plain_search(small, eight, time.time() + LIMIT)
         except TimeoutError:
-            print(f"8 in r5c{c8 + 1}, 9 in r5c{n + 1}: plain search capped, {sum(len(v) for v in small.values())} regions; join {len(by_join)} layouts", flush=True)
+            print(
+                f"8 in r5c{c8 + 1}, 9 in r5c{n + 1}: plain search capped, {sum(len(v) for v in small.values())} regions; join {len(by_join)} layouts",
+                flush=True,
+            )
             continue
         by_plain = {frozenset(e[0] for e in y) for y in plain}
         strict_plain = {frozenset(e[0] for e in y) for y in plain if strict(y)}
-        same = by_join == by_plain and strict_join == strict_plain and len(strict_join) >= len(known)
+        same = (
+            by_join == by_plain
+            and strict_join == strict_plain
+            and len(strict_join) >= len(known)
+        )
         good = good and same
-        print(f"8 in r5c{c8 + 1}, 9 in r5c{n + 1}: {sum(len(v) for v in small.values())} regions, join {len(by_join)} layouts and {len(strict_join)} strict, plain {len(by_plain)} and {len(strict_plain)}, known {len(known)}, {time.time() - begun:.0f}s: {'ok' if same else 'FAILED'}", flush=True)
+        print(
+            f"8 in r5c{c8 + 1}, 9 in r5c{n + 1}: {sum(len(v) for v in small.values())} regions, join {len(by_join)} layouts and {len(strict_join)} strict, plain {len(by_plain)} and {len(strict_plain)}, known {len(known)}, {time.time() - begun:.0f}s: {'ok' if same else 'FAILED'}",
+            flush=True,
+        )
     print(f"CHECK {'PASSED' if good else 'FAILED'}", flush=True)
 
 
 def region_of_matches(record, eight, c8):
-    return all(bool(eight >> (r * 9 + q) & 1) == (label == c8) for r, row in enumerate(record["region"]) for q, label in enumerate(row))
+    return all(
+        bool(eight >> (r * 9 + q) & 1) == (label == c8)
+        for r, row in enumerate(record["region"])
+        for q, label in enumerate(row)
+    )
 
 
 if __name__ == "__main__":

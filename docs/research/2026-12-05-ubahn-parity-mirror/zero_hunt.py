@@ -161,30 +161,44 @@ class Hunt:
                 on = {p[2]: v for p, v in self.pick.items() if p[:2] == line}
                 for k1, k2 in itertools.combinations(sorted(on), 2):
                     pair = {k1, k2}
-                    bad = (network.TURN not in pair) if line[0] == "c" else (
-                        network.BRANCH not in pair or network.TURN in pair)
+                    bad = (
+                        (network.TURN not in pair)
+                        if line[0] == "c"
+                        else (network.BRANCH not in pair or network.TURN in pair)
+                    )
                     if bad:
                         self.master.add_clause([-on[k1], -on[k2]])
         if getattr(a, "forced_box", False):
             self.forced_box()
         if getattr(a, "max_turn_zeros", None) is not None:
             for x in "rc":
-                on = [v for p, v in self.pick.items() if p[0] == x and p[2] == network.TURN]
+                on = [
+                    v
+                    for p, v in self.pick.items()
+                    if p[0] == x and p[2] == network.TURN
+                ]
                 for c in CardEnc.atmost(
-                    on, bound=a.max_turn_zeros, vpool=self.pool, encoding=EncType.seqcounter
+                    on,
+                    bound=a.max_turn_zeros,
+                    vpool=self.pool,
+                    encoding=EncType.seqcounter,
                 ).clauses:
                     self.master.add_clause(c)
         if getattr(a, "row_turns", None) is not None:
             # Exactly R inner rows have turn=0 given; the others, and rows 1
             # and n, are then the only rows that can hold the network's top
             # and bottom (Chris, 2026-12-09).
-            on = [v for p, v in self.pick.items() if p[0] == "r" and p[2] == network.TURN]
+            on = [
+                v for p, v in self.pick.items() if p[0] == "r" and p[2] == network.TURN
+            ]
             for c in CardEnc.equals(
                 on, bound=a.row_turns, vpool=self.pool, encoding=EncType.seqcounter
             ).clauses:
                 self.master.add_clause(c)
         if getattr(a, "max_col_turns", None) is not None:
-            on = [v for p, v in self.pick.items() if p[0] == "c" and p[2] == network.TURN]
+            on = [
+                v for p, v in self.pick.items() if p[0] == "c" and p[2] == network.TURN
+            ]
             for c in CardEnc.atmost(
                 on, bound=a.max_col_turns, vpool=self.pool, encoding=EncType.seqcounter
             ).clauses:
@@ -253,11 +267,18 @@ class Hunt:
             for i in range(n):
                 runs = []
                 for a_, b_ in itertools.combinations(range(n), 2):
-                    dead = [lit(x, i, network.TURN), lit(y, a_, network.TURN),
-                            lit(y, b_, network.TURN)]
+                    dead = [
+                        lit(x, i, network.TURN),
+                        lit(y, a_, network.TURN),
+                        lit(y, b_, network.TURN),
+                    ]
                     for j in range(a_ + 1, b_):
-                        st = either(lit(x, i, network.STRAIGHT), lit(y, j, network.STRAIGHT))
-                        br = either(lit(x, i, network.BRANCH), lit(y, j, network.BRANCH))
+                        st = either(
+                            lit(x, i, network.STRAIGHT), lit(y, j, network.STRAIGHT)
+                        )
+                        br = either(
+                            lit(x, i, network.BRANCH), lit(y, j, network.BRANCH)
+                        )
                         both = pool.id(("and", st, br))
                         add([-both, st])
                         add([-both, br])
@@ -288,8 +309,11 @@ class Hunt:
 
         def piece(x, i, lo, hi):  # line i holds a piece between lo and hi
             v = pool.id(("piece", x, i, lo, hi))
-            inside = [runvar[x, i, a_, b_] for a_ in range(lo, hi + 1)
-                      for b_ in range(a_ + 1, hi + 1)]
+            inside = [
+                runvar[x, i, a_, b_]
+                for a_ in range(lo, hi + 1)
+                for b_ in range(a_ + 1, hi + 1)
+            ]
             add([-v] + inside)
             for r_ in inside:
                 add([v, -r_])
@@ -298,8 +322,12 @@ class Hunt:
         boxes = []
         for t, b in itertools.combinations(range(n), 2):
             for l, r in itertools.combinations(range(n), 2):
-                parts = [piece("r", t, l, r), piece("r", b, l, r),
-                         piece("c", l, t, b), piece("c", r, t, b)]
+                parts = [
+                    piece("r", t, l, r),
+                    piece("r", b, l, r),
+                    piece("c", l, t, b),
+                    piece("c", r, t, b),
+                ]
                 v = pool.id(("box", t, b, l, r))
                 small = getattr(self.a, "min_box", None)
                 if small and (b - t + 1 < small or r - l + 1 < small):
@@ -308,7 +336,9 @@ class Hunt:
                     add([-v, q])
                 add([v] + [-q for q in parts])
                 boxes.append(v)
-        for c in CardEnc.atmost(boxes, bound=k, vpool=pool, encoding=EncType.seqcounter).clauses:
+        for c in CardEnc.atmost(
+            boxes, bound=k, vpool=pool, encoding=EncType.seqcounter
+        ).clauses:
             add(c)
 
     def nonzero(self, net):
@@ -359,7 +389,10 @@ class Hunt:
                 return False
         if getattr(a, "all_kinds", False):
             kinds = set(network.kind_grid(net, self.n, self.n))
-            if not {network.TURN, network.STRAIGHT, network.BRANCH, network.CROSS} <= kinds:
+            if (
+                not {network.TURN, network.STRAIGHT, network.BRANCH, network.CROSS}
+                <= kinds
+            ):
                 return False
         if getattr(a, "min_cols", None):
             if len({c for e in net for _, c in e}) < a.min_cols:
@@ -452,24 +485,46 @@ def main(argv):
         help="cut with N's and M's nonzero sets together; no seeds, no cuts file",
     )
     ap.add_argument("--answer-cuts", action="store_true")
-    ap.add_argument("--forced-box", action="store_true",
-                    help="exactly two rows and two columns can be the network's edge")
-    ap.add_argument("--max-boxes", type=int,
-                    help="with --forced-box: at most K boxes (top, bottom, left, right) "
-                    "whose four edge lines each hold a piece inside the box")
-    ap.add_argument("--min-box", type=int,
-                    help="with --max-boxes: every possible box is at least M by M")
-    ap.add_argument("--box-lines", type=int, default=2,
-                    help="with --forced-box: at most B rows and B columns can be an edge")
-    ap.add_argument("--resume", action="store_true",
-                    help="bar the sets --log lists and go on from its last clue count")
+    ap.add_argument(
+        "--forced-box",
+        action="store_true",
+        help="exactly two rows and two columns can be the network's edge",
+    )
+    ap.add_argument(
+        "--max-boxes",
+        type=int,
+        help="with --forced-box: at most K boxes (top, bottom, left, right) "
+        "whose four edge lines each hold a piece inside the box",
+    )
+    ap.add_argument(
+        "--min-box",
+        type=int,
+        help="with --max-boxes: every possible box is at least M by M",
+    )
+    ap.add_argument(
+        "--box-lines",
+        type=int,
+        default=2,
+        help="with --forced-box: at most B rows and B columns can be an edge",
+    )
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="bar the sets --log lists and go on from its last clue count",
+    )
     ap.add_argument("--row-turns", type=int, help="exactly R rows given turn=0")
     ap.add_argument("--max-col-turns", type=int, help="at most C columns given turn=0")
     ap.add_argument("--all-kinds", action="store_true", help="N has every kind")
-    ap.add_argument("--max-turn-zeros", type=int,
-                    help="at most T turn=0 givens among the rows, and T among the columns")
-    ap.add_argument("--double-style", action="store_true",
-                    help="a column's two givens include turn; a row's include branch, not turn")
+    ap.add_argument(
+        "--max-turn-zeros",
+        type=int,
+        help="at most T turn=0 givens among the rows, and T among the columns",
+    )
+    ap.add_argument(
+        "--double-style",
+        action="store_true",
+        help="a column's two givens include turn; a row's include branch, not turn",
+    )
     ap.add_argument("--all", action="store_true", help="list every minimal puzzle")
     ap.add_argument("--max-doubles", type=int, help="at most D lines hold two givens")
     ap.add_argument("--asymmetric", action="store_true")

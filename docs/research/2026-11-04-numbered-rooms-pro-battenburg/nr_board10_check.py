@@ -40,7 +40,12 @@ def main():
     print("all 12 marks:", bool(free(BOARD)), flush=True)
     for k in sorted(BOARD):
         grid = free(BOARD - {k})
-        print("remove", name(k), f"feasible, r1c7={grid[0][6]}" if grid else "INFEASIBLE", flush=True)
+        print(
+            "remove",
+            name(k),
+            f"feasible, r1c7={grid[0][6]}" if grid else "INFEASIBLE",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

@@ -120,10 +120,18 @@ def main(out, k):
                     nine = next((x for x in cells if x[0] == ROW and x != root), None)
                     fixed = {root: count, **({nine: 9} if nine else {})}
                     checked += 1
-                    disagree += holds(cells, root, count, lines_of(cells)) != region_holds(sorted(cells), count, fixed)
+                    disagree += holds(
+                        cells, root, count, lines_of(cells)
+                    ) != region_holds(sorted(cells), count, fixed)
         if i % 20000 == 19999:
-            print(f"{i + 1} done, {time.time() - begun:.0f}s, {sorted(tally.items())}", flush=True)
-    print(f"highest count: {sorted(tally.items())} of {len(picks)} in {time.time() - begun:.1f}s", flush=True)
+            print(
+                f"{i + 1} done, {time.time() - begun:.0f}s, {sorted(tally.items())}",
+                flush=True,
+            )
+    print(
+        f"highest count: {sorted(tally.items())} of {len(picks)} in {time.time() - begun:.1f}s",
+        flush=True,
+    )
     if k:
         print(f"solver cross-check: {checked} checks, {disagree} disagree", flush=True)
 

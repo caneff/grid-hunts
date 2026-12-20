@@ -23,7 +23,9 @@ def main(binary):
         grid = [[int(d) for d in row] for row in rows.split()]
         assert is_sudoku(grid)
         border = "".join(str(grid[r][c]) for r, c in BORDER)
-        done = subprocess.run([binary], input=border + "\n", capture_output=True, text=True, check=True)
+        done = subprocess.run(
+            [binary], input=border + "\n", capture_output=True, text=True, check=True
+        )
         count = done.stdout.split()[1]
         masks = [int(v) for v in done.stderr.split()[1:]]
         cells = [(r, c) for r in range(1, 8) for c in range(1, 8)]

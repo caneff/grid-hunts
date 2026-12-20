@@ -96,8 +96,10 @@ def second_model():
                     for b in range(9):
                         if abs(a - b) < 5:
                             m.add_bool_or(
-                                g[cell].Not(), g[other].Not(),
-                                d[cell][a].Not(), d[other][b].Not(),
+                                g[cell].Not(),
+                                g[other].Not(),
+                                d[cell][a].Not(),
+                                d[other][b].Not(),
                             )
     return m, g, d
 
@@ -115,24 +117,46 @@ def main():
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         digits = [[s.value(x[r, c]) - 1 for c in range(9)] for r in range(9)]
         shade = [[bool(s.value(g[r * 9 + c])) for c in range(9)] for r in range(9)]
-        rest = [v for v in first.violations(digits, shade, "none") if "box counts" not in v]
+        rest = [
+            v for v in first.violations(digits, shade, "none") if "box counts" not in v
+        ]
         counts = [sum(shade[r][c] for r, c in box) for box in boxes()]
-        print(f"control: reader violations {rest or 'none'}; box counts {counts}", flush=True)
+        print(
+            f"control: reader violations {rest or 'none'}; box counts {counts}",
+            flush=True,
+        )
 
     m, g, _ = shape_model()
     s, status = report("shape", m)
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        print("\n".join(
-            "".join("#" if s.value(g[r, c]) else "." for c in range(9)) for r in range(9)
-        ), flush=True)
-        print("shape counts", [sum(s.value(g[cell]) for cell in box) for box in boxes()], flush=True)
+        print(
+            "\n".join(
+                "".join("#" if s.value(g[r, c]) else "." for c in range(9))
+                for r in range(9)
+            ),
+            flush=True,
+        )
+        print(
+            "shape counts",
+            [sum(s.value(g[cell]) for cell in box) for box in boxes()],
+            flush=True,
+        )
 
     m, g, d = second_model()
     s, status = report("second", m)
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        digits = [[next(v for v in range(9) if s.value(d[r, c][v])) for c in range(9)] for r in range(9)]
+        digits = [
+            [next(v for v in range(9) if s.value(d[r, c][v])) for c in range(9)]
+            for r in range(9)
+        ]
         shade = [[bool(s.value(g[r, c])) for c in range(9)] for r in range(9)]
-        print("second: FOUND A GRID", digits, shade, first.violations(digits, shade, "distinct"), flush=True)
+        print(
+            "second: FOUND A GRID",
+            digits,
+            shade,
+            first.violations(digits, shade, "distinct"),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

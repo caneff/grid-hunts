@@ -94,7 +94,10 @@ def main(progress, seconds, restarts):
                         row["marks_alone_unique"] = alone is None
                     f.write(json.dumps(row) + "\n")
                     f.flush()
-                    print(f"{time.time() - began:.0f}s evals {evals} best {new_size}", flush=True)
+                    print(
+                        f"{time.time() - began:.0f}s evals {evals} best {new_size}",
+                        flush=True,
+                    )
             print(f"climb {climb} ended at {size}", flush=True)
     print(f"done: {evals} evals, best {best} completions (cap {CAP})", flush=True)
 

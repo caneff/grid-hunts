@@ -6,7 +6,10 @@ looks for a second grid; the second grid becomes a cut.
 
 sky5.py <min_out> [cap_seconds]
 """
-import sys, time
+
+import sys
+import time
+
 from ortools.sat.python import cp_model
 from sudoku_kit import cpsat
 
@@ -16,8 +19,8 @@ LINES = {}
 for i in range(N):
     row = [(i, c) for c in range(N)]
     col = [(r, i) for r in range(N)]
-    LINES[f"r{i+1}L"], LINES[f"r{i+1}R"] = row, row[::-1]
-    LINES[f"c{i+1}T"], LINES[f"c{i+1}B"] = col, col[::-1]
+    LINES[f"r{i + 1}L"], LINES[f"r{i + 1}R"] = row, row[::-1]
+    LINES[f"c{i + 1}T"], LINES[f"c{i + 1}B"] = col, col[::-1]
 NAMES = list(LINES)
 
 
@@ -62,7 +65,12 @@ m, x = model()
 oc = {t: m.NewBoolVar(t) for t in NAMES}
 for t in NAMES:
     m.Add(vis_expr(m, x, LINES[t], t) == 5).OnlyEnforceIf(oc[t])
-def boxnum(p): return (p[0] // 3) * 3 + p[1] // 3 + 1
+
+
+def boxnum(p):
+    return (p[0] // 3) * 3 + p[1] // 3 + 1
+
+
 five = {p: m.NewBoolVar("") for p in cells}  # cell holds its box's number
 for p in cells:
     m.Add(x[p] == boxnum(p)).OnlyEnforceIf(five[p])
@@ -80,7 +88,10 @@ while time.time() - t0 < CAP:
     s = solver(600)
     st = s.Solve(m)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        print(f"master {s.StatusName(st)} at >= {MIN} outside, {time.time()-t0:.0f}s", flush=True)
+        print(
+            f"master {s.StatusName(st)} at >= {MIN} outside, {time.time() - t0:.0f}s",
+            flush=True,
+        )
         break
     G = {p: s.Value(x[p]) for p in cells}
     L = [t for t in NAMES if s.Value(oc[t])]
@@ -98,14 +109,24 @@ while time.time() - t0 < CAP:
     m2.AddBoolOr(bs)
     s2 = solver(600)
     st2 = s2.Solve(m2)
-    print(f"it {it} outside {len(L)} ({s.StatusName(st)}) second {s2.StatusName(st2)} {time.time()-t0:.0f}s", flush=True)
+    print(
+        f"it {it} outside {len(L)} ({s.StatusName(st)}) second {s2.StatusName(st2)} {time.time() - t0:.0f}s",
+        flush=True,
+    )
     if st2 == cp_model.INFEASIBLE:
         found += 1
         print("FOUND", found, len(L) + 9, "clues:", len(L), "outside + 9 inside")
-        print("  grid   ", " ".join("".join(str(G[(r, c)]) for c in range(N)) for r in range(N)))
+        print(
+            "  grid   ",
+            " ".join("".join(str(G[(r, c)]) for c in range(N)) for r in range(N)),
+        )
         print("  outside", " ".join(L), flush=True)
-        if found >= MAXF: break
-        m.AddBoolOr([oc[t].Not() if t in L else oc[t] for t in NAMES] + [five[p].Not() for p in cells if G[p] == boxnum(p)])
+        if found >= MAXF:
+            break
+        m.AddBoolOr(
+            [oc[t].Not() if t in L else oc[t] for t in NAMES]
+            + [five[p].Not() for p in cells if G[p] == boxnum(p)]
+        )
         continue
     if st2 not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         print("check timeout", flush=True)

@@ -38,7 +38,11 @@ def entry_of(cells, root):
         unshaded_7 = holds_coloured(cells, root, 7, lines, root_high, False)
         counts = ()
         if not (eight or shaded_7 or unshaded_7):
-            counts = tuple(v for v in range(1, 7) if holds_coloured(cells, root, v, lines, root_high))
+            counts = tuple(
+                v
+                for v in range(1, 7)
+                if holds_coloured(cells, root, v, lines, root_high)
+            )
         entry[root_high] = (eight, shaded_7, unshaded_7, counts)
     return entry
 
@@ -63,8 +67,15 @@ def main(out):
         for root in shape:
             key = pair_key(shape, root)
             if key not in pairs:
-                pairs[key] = {"shape": shape, "root": root, "entry": entry_of(shape, root)}
-    print(f"{len(shapes)} shapes, {len(pairs)} free shape and circle pairs, {time.time() - begun:.0f}s", flush=True)
+                pairs[key] = {
+                    "shape": shape,
+                    "root": root,
+                    "entry": entry_of(shape, root),
+                }
+    print(
+        f"{len(shapes)} shapes, {len(pairs)} free shape and circle pairs, {time.time() - begun:.0f}s",
+        flush=True,
+    )
 
     with (out / "oriented.pickle").open("rb") as f:
         table = pickle.load(f)
@@ -79,32 +90,72 @@ def main(out):
             checked += 1
             have = pairs[key]["entry"]
             for root_high in (True, False):
-                if tuple(have[root_high][:3]) != tuple(x[root_high][:3]) or tuple(have[root_high][3]) != tuple(x[root_high][3]):
+                if tuple(have[root_high][:3]) != tuple(x[root_high][:3]) or tuple(
+                    have[root_high][3]
+                ) != tuple(x[root_high][3]):
                     wrong += 1
                     break
-    print(f"control against the r5 catalogue: {checked} one-cell regions, {wrong} differ", flush=True)
+    print(
+        f"control against the r5 catalogue: {checked} one-cell regions, {wrong} differ",
+        flush=True,
+    )
     if wrong or not checked:
         raise SystemExit("CONTROL FAILED")
 
     able = [p for p in pairs.values() if p["entry"][True][0]]
     other = [p for p in pairs.values() if not p["entry"][True][0]]
-    print(f"able to be the 8: {len(able)} pairs on {len({p['shape'] for p in able})} shapes; not able: {len(other)} pairs on {len({p['shape'] for p in other})} shapes", flush=True)
-    print(f"low-coloured root able to hold 8: {sum(bool(p['entry'][False][0]) for p in pairs.values())}", flush=True)
+    print(
+        f"able to be the 8: {len(able)} pairs on {len({p['shape'] for p in able})} shapes; not able: {len(other)} pairs on {len({p['shape'] for p in other})} shapes",
+        flush=True,
+    )
+    print(
+        f"low-coloured root able to hold 8: {sum(bool(p['entry'][False][0]) for p in pairs.values())}",
+        flush=True,
+    )
     joint = Counter((kind(p["entry"], True), kind(p["entry"], False)) for p in other)
-    print("not able to be the 8, by (circle on the 8's colour, circle on the other colour):", flush=True)
+    print(
+        "not able to be the 8, by (circle on the 8's colour, circle on the other colour):",
+        flush=True,
+    )
     for (high, low), n in sorted(joint.items()):
         print(f"  {high:6} {low:6} {n}", flush=True)
-    for root_high, name in ((True, "on the 8's colour"), (False, "on the other colour")):
+    for root_high, name in (
+        (True, "on the 8's colour"),
+        (False, "on the other colour"),
+    ):
         for want in ("seven", "top"):
             got = [p for p in other if kind(p["entry"], root_high) == want]
-            print(f"{name}, {want}: {len(got)} pairs on {len({p['shape'] for p in got})} shapes", flush=True)
-    for root_high, name in ((True, "on the 8's colour"), (False, "on the other colour")):
+            print(
+                f"{name}, {want}: {len(got)} pairs on {len({p['shape'] for p in got})} shapes",
+                flush=True,
+            )
+    for root_high, name in (
+        (True, "on the 8's colour"),
+        (False, "on the other colour"),
+    ):
         tops = [p for p in other if kind(p["entry"], root_high) == "top"]
-        print(f"{name}, tops by highest count: {sorted(Counter(max(p['entry'][root_high][3]) for p in tops).items())}", flush=True)
-        print(f"{name}, tops able to hold each count: {[sum(v in p['entry'][root_high][3] for p in tops) for v in range(1, 7)]}", flush=True)
-        print(f"{name}, tops by circle's neighbours in the shape: {sorted(Counter(neighbours_in(set(p['shape']), p['root']) for p in tops).items())}", flush=True)
-    usable = {s for p in other for s in [p["shape"]] if kind(p["entry"], True) == "top" or kind(p["entry"], False) == "top"}
-    print(f"shapes with a circle cell that tops out at 6 on at least one colour: {len(usable)} of {len(shapes)}", flush=True)
+        print(
+            f"{name}, tops by highest count: {sorted(Counter(max(p['entry'][root_high][3]) for p in tops).items())}",
+            flush=True,
+        )
+        print(
+            f"{name}, tops able to hold each count: {[sum(v in p['entry'][root_high][3] for p in tops) for v in range(1, 7)]}",
+            flush=True,
+        )
+        print(
+            f"{name}, tops by circle's neighbours in the shape: {sorted(Counter(neighbours_in(set(p['shape']), p['root']) for p in tops).items())}",
+            flush=True,
+        )
+    usable = {
+        s
+        for p in other
+        for s in [p["shape"]]
+        if kind(p["entry"], True) == "top" or kind(p["entry"], False) == "top"
+    }
+    print(
+        f"shapes with a circle cell that tops out at 6 on at least one colour: {len(usable)} of {len(shapes)}",
+        flush=True,
+    )
     with (out / "free-circle-classes.pickle").open("wb") as f:
         pickle.dump(pairs, f)
     print(f"done, {time.time() - begun:.0f}s", flush=True)
