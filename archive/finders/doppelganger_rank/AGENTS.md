@@ -4,7 +4,7 @@ Moved word for word from `finders/AGENTS.md` (2026-11-29); the rules
 every finder shares stay there.
 
 `finders/doppelganger_rank/` is the Doppelganger + Full Rank finder (spec
-#66; terms in `GLOSSARY.md`, rules and sources in
+#66; terms in its `README.md` § Terms, rules and sources in
 `docs/research/2026-10-22-doppelganger-full-rank-rules.md`), at 4x4, 6x6
 and 9x9: `model.py` the CP-SAT model (digits 0..n, a missing digit per
 unit, a clue's rank as 1 plus a count of strictly-less literals),
