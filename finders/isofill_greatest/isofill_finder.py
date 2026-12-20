@@ -58,7 +58,7 @@ from board import (
 from dedupe import IDENTITY
 from domains import board_domains
 from driver import run
-from joint import Joint, add_pool_args, pool_from, search, seed_phases, steer
+from joint import Joint, add_pool_args, pool_and_domains, search, seed_phases, steer
 from line_pool import crossed_twice
 from model import IsofillModel
 from pack import pack
@@ -120,7 +120,7 @@ class IsofillFinder:
         if board is None:
             return
         self.n, self.opener = read_board(board)
-        self.pool, self.diag, self.domains = pool_from(args, self.n, self.opener)
+        self.pool, self.diag, self.domains = pool_and_domains(args, self.n, self.opener)
         if args.domains is None:
             self.opener_domains[_opener_key(self.n, self.opener)] = self.domains
         # A computed map is not config: a pair timing out would change it and

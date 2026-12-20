@@ -23,7 +23,7 @@ import short_link
 from board import parse_cell
 from cli_checks import read_jsonl, run_cli
 from isofill_finder import IsofillFinder, _parser
-from joint import pool_from
+from joint import pool_and_domains
 from model import IsofillModel
 
 FINDER = HERE / "isofill_finder.py"
@@ -186,13 +186,22 @@ def check_map_by_default(tmp):
     opener = cells(OPENER)
     only_zero = {(0, 0): {0}}
     with domain_runs(lambda n, lines: only_zero) as asked:
-        _, _, got = pool_from(_parser().parse_args([]), N, opener)
+        _, _, got = pool_and_domains(_parser().parse_args([]), N, opener)
         assert (got, asked) == (only_zero, [(N, opener)]), (got, asked)
         path = Path(tmp) / "map.json"
         path.write_text(json.dumps({"domains": {"r1c1": [1]}}))
         args = _parser().parse_args(["--domains", str(path)])
-        _, _, got = pool_from(args, N, opener)
+        _, _, got = pool_and_domains(args, N, opener)
         assert (got, len(asked)) == ({(0, 0): {1}}, 1), (got, asked)
+
+
+def check_hunt_reuses_its_map(board, record):
+    """A hunt computes its map once: `verify` of its own opener takes it."""
+    args = _parser().parse_args([])
+    with domain_runs(lambda n, lines: {}) as asked:
+        finder = IsofillFinder(board, args)
+        verdict = finder.verify(finder.candidate_from_record(record))
+    assert verdict.ok and len(asked) == 1, (verdict, asked)
 
 
 def check_verify_takes_the_map(record, tmp):
@@ -230,6 +239,7 @@ def main():
         assert config["domains"] is None, config
         check_map_by_default(tmp)
         check_verify_takes_the_map(records[0], tmp)
+        check_hunt_reuses_its_map(board, records[0])
         check_verify(out, records)
         check_timeouts(out, records)
         check_summary(out, records)

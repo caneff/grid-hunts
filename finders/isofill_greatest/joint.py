@@ -232,7 +232,7 @@ def build_pool(n, lines, sizes, diag_sizes, shared):
 
 
 def add_pool_args(parser):
-    """The flags `pool_from` reads."""
+    """The flags `pool_and_domains` reads."""
     parser.add_argument("--sizes", default="3")
     parser.add_argument("--diagonal", default="3")
     parser.add_argument("--share-ends", action="store_true")
@@ -240,7 +240,7 @@ def add_pool_args(parser):
     parser.add_argument("--domains", type=Path)
 
 
-def pool_from(args, n, lines):
+def pool_and_domains(args, n, lines):
     """`(pool, diag, domains)` for the board with `lines`; `domains` is read
     from `--domains`, or computed."""
     sizes = {int(v) for v in args.sizes.split(",")} if args.sizes else set()
@@ -410,7 +410,7 @@ def main(argv):
         n, lines = a.size, []
     else:
         n, lines = read_board(a.board)
-    pool, diag, domains = pool_from(a, n, lines)
+    pool, diag, domains = pool_and_domains(a, n, lines)
     out = a.out.open("a")
 
     def log(rec):

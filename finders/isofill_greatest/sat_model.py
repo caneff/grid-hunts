@@ -196,6 +196,7 @@ class SatIsofill:
         if n > MAX_N:
             raise ValueError(f"boards up to {MAX_N}x{MAX_N}, not {n}x{n}")
         self.n = n
+        self.domains = domains or {}
         self.pool = pool = IDPool()
         self.cells = cells = [(r, c) for r in range(n) for c in range(n)]
         self.x = x = {(p, d): pool.id(("x", p, d)) for p in cells for d in range(n)}
@@ -242,7 +243,7 @@ class SatIsofill:
             self.solver.observe(v)
         # `domains` ({cell: possible digits}, from `domains.py`): every other
         # digit of the cell is false. Every grid of the board keeps them.
-        for p, possible in (domains or {}).items():
+        for p, possible in self.domains.items():
             for d in range(n):
                 if d not in possible:
                     add([-x[p, d]])
@@ -353,7 +354,12 @@ class SatIsofill:
     def second_to(self, target, time_limit=10.0):
         """Whether `target`, a grid of the board, is its only grid: one solve
         with the target forbidden. `unique`, `not_unique` with the second
-        grid, or `timeout`. Spends the solver: the target stays forbidden."""
+        grid, or `timeout`. `outside_domains` when the domain map excludes a
+        cell of the target: the map is wrong, and no solve under it can say
+        anything about the target. Spends the solver: the target stays
+        forbidden."""
+        if any(target[r][c] not in ds for (r, c), ds in self.domains.items()):
+            return RuleCheck("outside_domains", target)
         self.forbid(target)
         second = self.solve(time.monotonic() + time_limit)
         if second is None:

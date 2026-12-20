@@ -78,12 +78,14 @@ def _summary(n, domains, unknown, seconds):
 
 
 def board_domains(n, lines, path=None):
-    """The domain map of the board: read from `path`, or computed, with its
-    summary on stderr."""
+    """The domain map of the board: read from `path`, or computed, with a
+    line per query and a summary on stderr."""
     if path:
         return read_domains(path)
     t0 = time.monotonic()
-    domains, unknown = cell_domains(n, lines)
+    domains, unknown = cell_domains(
+        n, lines, log=lambda s: print(f"domains: {s}", file=sys.stderr, flush=True)
+    )
     summary = _summary(n, domains, unknown, time.monotonic() - t0)
     print(f"domains: {summary}", file=sys.stderr, flush=True)
     return domains
