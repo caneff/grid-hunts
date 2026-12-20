@@ -148,7 +148,6 @@ def test_each_engine_meets_the_banana_minimum(name):
 def larger_board(name, exactly, total):
     every = hybrid_sat.listing(
         hybrid.Conditions(5, 5, exactly=exactly),
-        hybrid_sat.LAZY,
         cap=total + 1,
         time_limit=TIME_LIMIT,
     )
@@ -161,28 +160,25 @@ def larger_board(name, exactly, total):
     kept = {}
     for n in range(1, most + 2):
         want = kept[n] = {net for net in count if count[net] >= n}
-        for connectivity in hybrid_engines.PYSAT_CONNECTIVITIES:
-            got = hybrid_sat.listing(
-                asked(5, n, exactly=exactly),
-                connectivity,
-                cap=len(want) + 1,
-                time_limit=TIME_LIMIT,
-            )
-            assert (
-                not got.timed_out
-                and set(got.grids) == want
-                and len(got.grids) == len(want)
-            ), (
-                f"{connectivity}, 5x5, {name}, at least {n}: the reader's "
-                f"{len(want)} grids exactly, each once"
-            )
-        status, found = hybrid_engines.ENGINES["cpsat"].classify(
-            asked(5, n, exactly=exactly), time_limit=TIME_LIMIT, workers=1
+        got = hybrid_sat.listing(
+            asked(5, n, exactly=exactly),
+            cap=len(want) + 1,
+            time_limit=TIME_LIMIT,
         )
-        word = WORDS[min(len(want), 2)]
-        assert status == word and (found in want or not want), (
-            f"cpsat, 5x5, {name}, at least {n}: {word}"
+        assert (
+            not got.timed_out and set(got.grids) == want and len(got.grids) == len(want)
+        ), (
+            f"pysat-lazy, 5x5, {name}, at least {n}: the reader's "
+            f"{len(want)} grids exactly, each once"
         )
+        for engine in BANANA_ENGINES:
+            status, found = hybrid_engines.ENGINES[engine].classify(
+                asked(5, n, exactly=exactly), time_limit=TIME_LIMIT, workers=1
+            )
+            word = WORDS[min(len(want), 2)]
+            assert status == word and (found in want or not want), (
+                f"{engine}, 5x5, {name}, at least {n}: {word}"
+            )
     return kept
 
 

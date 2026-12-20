@@ -51,7 +51,7 @@ def hunt(tmp, name, *flags):
     out = Path(tmp) / name
     r = run_cli(
         FINDER,
-        *("--rows", "4", "--cols", "4", "--timeout", "10", "--engine", "cpsat"),
+        *("--rows", "4", "--cols", "4", "--timeout", "10", "--engine", "pysat-lazy"),
         *flags,
         *("--out", str(out), "--seeds=0:6", "--workers", "1"),
     )

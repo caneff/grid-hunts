@@ -1,6 +1,6 @@
 """Spec #29 end to end, through the commands Chris runs: `fewest-markings`
 with a circle as fixed background, then `verify`, `render` and `links` on
-the example it wrote, and the refusal on `--engine cpsat`.
+the example it wrote.
 
 One chain on the 4x4 board with r2c4 circled, each step reading the files
 the step before wrote. The brute force gives the answer to expect: the

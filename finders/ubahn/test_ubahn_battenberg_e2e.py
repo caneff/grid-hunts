@@ -1,7 +1,7 @@
 """Spec #20 end to end, through the commands Chris runs: the enumeration
 with Battenberg markings, a hunt on the default engine with a marking,
 `verify`, `render`,
-`links --battenberg`, and the refusal on `--engine cpsat`.
+and `links --battenberg`.
 
 One chain on the 4x4 board, each step reading the files the step before
 wrote. The other Battenberg tests each take one command against the brute

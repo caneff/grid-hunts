@@ -325,37 +325,60 @@ def test_the_hunt_exits_0_stderr():
                 )
 
 
-def test_hunt_engine_cpsat_is_refused_exit_2_naming_the_flag():
+def test_retired_engines_are_refused_exit_2_naming_the_two_left():
+    """`cpsat` and `pysat-propagator` were retired (#245): every subcommand
+    that takes `--engine` refuses them, naming the engines left."""
     with tempfile.TemporaryDirectory() as d:
-        for i, (flags, named) in enumerate(
-            (
-                (["--battenberg", "c1:turn"], "--battenberg"),
-                (["--battenberg-only"], "--battenberg-only"),
+        for retired in ("cpsat", "pysat-propagator"):
+            for i, command in enumerate(
+                ("hunt", "classify", "climb", "fewest-markings")
+            ):
+                out = Path(d) / f"{retired}-{i}"
+                board = ["--rows", "4", "--cols", "4", "--engine", retired]
+                run = [] if command == "hunt" else [command]
+                tail = ["--out", str(out)] if command != "classify" else []
+                if command == "hunt":
+                    tail += ["--seeds=0:1", "--workers", "1"]
+                r = run_cli(FINDER, *run, *board, *tail)
+                assert (
+                    r.returncode == 2
+                    and "clingo" in r.stderr
+                    and "pysat-lazy" in r.stderr
+                    and retired in r.stderr
+                    and not r.stdout
+                    and not out.exists()
+                ), (
+                    f"{command} --engine {retired} is refused, exit 2, naming "
+                    f"clingo and pysat-lazy ({r.stderr.strip()[-160:]!r})"
+                )
+
+
+def test_a_hunt_recorded_under_a_retired_engine_still_reads():
+    """A hunt directory written when `cpsat` or `pysat-propagator` ran
+    (config and every record say so) still passes `verify` and prints
+    `summary` and `links`: nothing reads the engine back (#245)."""
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "hunt"
+        r = run_cli(FINDER, "--rows", "4", "--cols", "4", "--engine", "pysat-lazy",
+            "--out", str(out), "--seeds=0:2", "--workers", "1",
+        )  # fmt: skip
+        assert r.returncode == 0, r.stderr[-300:]
+        for retired in ("cpsat", "pysat-propagator"):
+            for path in out.rglob("*.json*"):
+                text = path.read_text()
+                path.write_text(text.replace("pysat-lazy", retired))
+            assert retired in (out / "run.json").read_text(), (
+                f"the hunt's config says {retired}"
             )
-        ):
-            out = Path(d) / str(i)
-            board = ["--rows", "4", "--cols", "4", "--engine", "cpsat"]
-            r = run_cli(
-                FINDER,
-                *board,
-                *flags,
-                "--out",
-                str(out),
-                "--seeds=0:1",
-                "--workers",
-                "1",
-            )
-            field = named.removeprefix("--").replace("-", "_")
-            reason = f"hybrid_finder: {named}: --engine cpsat does not take {field}"
-            assert r.returncode == 2 and reason in r.stderr and not out.exists(), (
-                f"hunt --engine cpsat {' '.join(flags)} is refused, exit 2, naming "
-                f"the flag ({r.stderr.strip()[-160:]!r})"
-            )
-            r = run_cli(FINDER, "classify", *board, *flags)
-            assert r.returncode == 2 and reason in r.stderr and not r.stdout, (
-                f"classify --engine cpsat {' '.join(flags)} is refused, exit 2, "
-                f"naming the flag"
-            )
+            for command in ("verify", "summary", "links"):
+                r = run_cli(FINDER, command, out)
+                assert r.returncode == 0, (
+                    f"{command} on a hunt recorded under {retired}: "
+                    f"exit {r.returncode} ({r.stderr[-200:]!r})"
+                )
+            # The next loop's retired name replaces this one.
+            for path in out.rglob("*.json*"):
+                path.write_text(path.read_text().replace(retired, "pysat-lazy"))
 
 
 def test_verify_and_render_refuse_the_battenberg_flags():

@@ -1,5 +1,5 @@
 """The isofill board with greatest lines on PySAT with CaDiCaL, after the
-U-Bahn finder's PySAT engines (`finders/ubahn/sat_model.py`). On Chris's
+U-Bahn finder's PySAT engine (`finders/ubahn/sat_model.py`). On Chris's
 drawn 10x10 board (`fixtures/`, 2026-11-29) a full uniqueness answer took
 5.2 s on one core, where CP-SAT's flow model found no grid in 300 s.
 

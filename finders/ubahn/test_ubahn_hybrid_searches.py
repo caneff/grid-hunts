@@ -248,7 +248,7 @@ def test_mirror_line_copies_a_solved_line_to_its_mirror():
         "seconds": 1.5,
         "record": finder.record(hybrid_engines.Candidate(solved_conditions, grid)),
     }
-    line = hybrid_searches._mirror_line(asked, "cpsat", 10.0, solved, {})
+    line = hybrid_searches._mirror_line(asked, "pysat-lazy", 10.0, solved, {})
     reflected = frozenset(hybrid_engines.mirror(edge) for edge in grid)
     assert (
         (line["windows"], line["how"], line["mirror"], line["seconds"])
@@ -273,7 +273,7 @@ def test_mirror_line_copies_a_solved_line_to_its_mirror():
     )
     other = {**solved, "status": "not_unique"}
     del other["record"]
-    line = hybrid_searches._mirror_line(asked, "cpsat", 10.0, other, {})
+    line = hybrid_searches._mirror_line(asked, "pysat-lazy", 10.0, other, {})
     assert (
         line["status"] == "not_unique"
         and "record" not in line

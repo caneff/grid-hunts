@@ -20,11 +20,10 @@ import random
 
 import brute
 import hybrid
+import hybrid_clingo
 import hybrid_engines
-import hybrid_model
 import hybrid_sat
 import network
-from ortools.sat.python import cp_model
 from pysat.solvers import Cadical195
 
 ROWS = COLS = 4
@@ -51,18 +50,6 @@ def takes(net, side, k):
         return solver.solve(
             assumptions=[var if e in net else -var for e, var in edge.items()]
         )
-
-
-def cpsat_takes(net, side, k):
-    built = hybrid_model.build(hybrid.Conditions(side, side, number_circles=k))
-    for e, var in built.edge.items():
-        built.m.add(var == (e in net))
-    solver = cp_model.CpSolver()
-    solver.parameters.num_workers = 1
-    status = solver.Solve(built.m)
-    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE, cp_model.INFEASIBLE):
-        raise RuntimeError(solver.StatusName(status))
-    return status != cp_model.INFEASIBLE
 
 
 # Two of the grids hold no number-cell circle, so for them only the refusal at
@@ -130,26 +117,23 @@ def test_the_18_grids_6_with_2_valid_circles_on_number_cells_12():
         f"({verdict.reason!r})"
     )
 
-    for connectivity in hybrid_engines.PYSAT_CONNECTIVITIES:
-        for k in range(MOST + 2):
-            found = hybrid_sat.listing(
-                hybrid.Conditions(ROWS, COLS, number_circles=k),
-                connectivity,
-                cap=len(GRIDS) + 1,
-                time_limit=TIME_LIMIT,
-            )
-            assert not found.timed_out and set(found.grids) == meeting(k), (
-                f"pysat-{connectivity}, at least {k}: the brute force's "
-                f"{len(meeting(k))} grids, edge for edge (got {len(found.grids)})"
-            )
-        word, _ = hybrid_sat.Engine(connectivity).classify(
-            hybrid.Conditions(ROWS, COLS, number_circles=MOST + 1),
+    engine = "pysat-lazy"
+    for k in range(MOST + 2):
+        found = hybrid_sat.listing(
+            hybrid.Conditions(ROWS, COLS, number_circles=k),
+            cap=len(GRIDS) + 1,
             time_limit=TIME_LIMIT,
-            workers=1,
         )
-        assert word == "infeasible", (
-            f"pysat-{connectivity}, at least {MOST + 1}: infeasible ({word})"
+        assert not found.timed_out and set(found.grids) == meeting(k), (
+            f"{engine}, at least {k}: the brute force's "
+            f"{len(meeting(k))} grids, edge for edge (got {len(found.grids)})"
         )
+    word, _ = hybrid_sat.Engine().classify(
+        hybrid.Conditions(ROWS, COLS, number_circles=MOST + 1),
+        time_limit=TIME_LIMIT,
+        workers=1,
+    )
+    assert word == "infeasible", f"{engine}, at least {MOST + 1}: infeasible ({word})"
     pinned = [
         (len(drawn), network.from_drawing(drawn))
         for drawn in (MOST_OF_6X6, A_FIVE, MOST_OF_7X7)
@@ -157,7 +141,6 @@ def test_the_18_grids_6_with_2_valid_circles_on_number_cells_12():
     for side, seed in ((6, 0), (7, 1)):
         (net,) = hybrid_sat.listing(
             hybrid.Conditions(side, side),
-            hybrid_sat.LAZY,
             cap=1,
             time_limit=TIME_LIMIT,
             rng=random.Random(seed),
@@ -168,9 +151,8 @@ def test_the_18_grids_6_with_2_valid_circles_on_number_cells_12():
         board = hybrid.values(net, side, side)
         values = sorted(board[cell] for cell in hybrid.number_cell_circles(board))
         held_values.append(values)
-        for name, asked in (("pysat", takes), ("cpsat", cpsat_takes)):
-            if not asked(net, side, len(values)) or asked(net, side, len(values) + 1):
-                wrong.append((name, side, len(values)))
+        if not takes(net, side, len(values)) or takes(net, side, len(values) + 1):
+            wrong.append((side, len(values)))
     assert not wrong and [len(v) for v in held_values] == [14, 14, 18, 0, 0], (
         f"five grids pinned, holding 14, 14, 18, 0 and 0: taken at the reader's "
         f"count and refused one above (wrong: {wrong})"
@@ -180,38 +162,22 @@ def test_the_18_grids_6_with_2_valid_circles_on_number_cells_12():
         f"({held_values[0]}, {held_values[1]})"
     )
 
-    def cpsat_grids(k):
-        """Stops once it holds more grids than the board has, so a model that lost
-        a rule cannot list forever."""
-        built = hybrid_model.build(hybrid.Conditions(ROWS, COLS, number_circles=k))
-        solver = cp_model.CpSolver()
-        solver.parameters.num_workers = 1
-        found = set()
-        while len(found) <= len(GRIDS):
-            status = solver.Solve(built.m)
-            if status == cp_model.INFEASIBLE:
-                break
-            if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-                raise RuntimeError(solver.StatusName(status))
-            net = frozenset(e for e, var in built.edge.items() if solver.Value(var))
-            found.add(net)
-            built.m.add_bool_or(
-                [var.Not() if e in net else var for e, var in built.edge.items()]
-            )
-        return found
-
     for k in range(MOST + 2):
-        got = cpsat_grids(k)
-        assert got == meeting(k), (
-            f"cpsat, at least {k}: the brute force's {len(meeting(k))} grids, edge "
+        got, timed_out = hybrid_clingo.solve(
+            hybrid.Conditions(ROWS, COLS, number_circles=k),
+            [],
+            len(GRIDS) + 1,
+            TIME_LIMIT,
+        )
+        assert (
+            not timed_out and set(got) == meeting(k) and len(got) == len(meeting(k))
+        ), (
+            f"clingo, at least {k}: the brute force's {len(meeting(k))} grids, edge "
             f"for edge (got {len(got)})"
         )
-
-
-def test_cpsat_at_least_infeasible():
-    word, _ = hybrid_model.classify(
+    word, _ = hybrid_clingo.classify(
         hybrid.Conditions(ROWS, COLS, number_circles=MOST + 1),
         time_limit=TIME_LIMIT,
         workers=1,
     )
-    assert word == "infeasible", f"cpsat, at least {MOST + 1}: infeasible ({word})"
+    assert word == "infeasible", f"clingo, at least {MOST + 1}: infeasible ({word})"
