@@ -207,9 +207,10 @@ def test_a_loop_that_never_finds_stops_at_twice_the_estimate_and_resumes(capsys)
         assert "round 1:" in seen.out and "+2 cuts (2 total)" in seen.out
         assert "round 6:" in seen.out and "(12 total)" in seen.out
         code, rounds, seen = drive_run(d, 3, NeverFinds, capsys)
-        assert code == 2 and rounds[-1] == 7, "the old estimate stops at once"
+        assert code == 2 and rounds[-1] == 6, "the old estimate runs no round"
         code, rounds, seen = drive_run(d, 10, NeverFinds, capsys)
-        assert rounds[7:9] == [8, 9] and "(16 total)" in seen.out
+        assert rounds[6:8] == [7, 8] and "round 7:" in seen.out
+        assert "(14 total)" in seen.out
         assert code == 2 and rounds[-1] == 20, "twice 10 counted from the start"
 
 
@@ -225,3 +226,26 @@ def test_each_round_prints_its_seconds_and_cuts():
         assert "round 1: " in r.stdout and " s, +" in r.stdout and "cuts" in r.stdout
         rounds = [x for x in read_jsonl(Path(d) / "cegar.jsonl") if "round" in x]
         assert rounds and all({"seconds", "cuts", "found"} <= x.keys() for x in rounds)
+
+
+def test_a_rounds_seconds_hold_the_master_solve_and_the_checker():
+    class Slow(NeverFinds):
+        def propose(self):
+            time.sleep(0.05)
+            return super().propose()
+
+        def counter(self, candidate):
+            time.sleep(0.05)
+            return "another"
+
+    with tempfile.TemporaryDirectory() as d:
+        cegar.run(
+            toy.hunt(),
+            d,
+            {},
+            lambda log, budget: cegar.drive(Slow(0), budget=budget),
+            rounds_estimate=1,
+        )
+        rounds = [x for x in read_jsonl(Path(d) / "cegar.jsonl") if "round" in x]
+        assert [x["round"] for x in rounds] == [1, 2]
+        assert all(0.1 <= x["seconds"] < 5 for x in rounds), rounds

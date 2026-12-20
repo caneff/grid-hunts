@@ -185,3 +185,14 @@ def test_the_hunt_lists_the_same_classes_as_the_research_script(n, to, flags):
     assert mine == research_classes(n, to, *flags)
     if n == 5:
         assert len(mine) > 50, "a comparison of two empty lists proves nothing"
+
+
+def test_the_hunt_states_its_rounds_and_stops_past_twice_the_estimate():
+    with tempfile.TemporaryDirectory() as d:
+        r = run_cli(SCRIPT, "--n", 4, "--out", d, *SMALL_FLAGS)
+        check_refusal("no estimate", r, "--rounds-estimate")
+        r = run_cli(SCRIPT, "--n", 4, "--out", d, *SMALL_FLAGS, "--rounds-estimate", 1)
+        check_refusal("a spent budget", r, "estimate of 1")
+        rounds = [x for x in read_jsonl(Path(d) / "cegar.jsonl") if "round" in x]
+        assert rounds and all(x["cuts"] > 0 and x["seconds"] > 0 for x in rounds)
+        assert "round 1:" in r.stdout and "cuts" in r.stdout

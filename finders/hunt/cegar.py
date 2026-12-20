@@ -70,12 +70,12 @@ class Engine(Protocol):
     the candidate is an answer; raises TimeoutError when the checker could not
     decide in time. `cut(candidate, counter)`: bar from the master what the
     round shows, on every cut rule that is on (`counter` is None for an
-    answer), and return how many cuts it added (None counts as none). `klass(candidate)`: the answer's class, a hashable that the
+    answer), and return how many cuts it added. `klass(candidate)`: the answer's class, a hashable that the
     oracle's list uses too (symmetric answers share one)."""
 
     def propose(self): ...
     def counter(self, candidate): ...
-    def cut(self, candidate, counter) -> int | None: ...
+    def cut(self, candidate, counter) -> int: ...
     def klass(self, candidate) -> Hashable: ...
 
 
@@ -152,38 +152,47 @@ class BudgetExceeded(Exception):
 
 
 class RoundBudget:
-    """The run's round count against its estimate. `after_round` prints and
-    logs a round and raises `BudgetExceeded` once `LIMIT_FACTOR` times the
-    estimate of rounds have run since the start or the last find. The count
-    is read back from `log.lines`, so a rerun continues it."""
-
-    LIMIT_FACTOR = 2
+    """The run's round count against its estimate. `check` raises
+    `BudgetExceeded` once twice the estimate of rounds have run since the
+    start or the last find; `after_round` prints and logs a round. The count
+    is read back from `log.lines`, so a rerun continues it (and one whose
+    budget is spent stops before it runs a round)."""
 
     def __init__(self, estimate, log):
         self.estimate = estimate
+        self.stop_after = 2 * estimate
         self.log = log
         self.rounds = 0
         self.since_find = 0
         self.cuts = 0
         for line in log.lines:
             if "round" in line:
-                self.rounds = line["round"]
-                self.since_find = 0 if line["found"] else self.since_find + 1
-                self.cuts += line["cuts"]
+                self._count(line["found"], line["cuts"])
 
-    def announce(self):
-        stop = self.LIMIT_FACTOR * self.estimate
-        resumed = f", resuming after round {self.rounds}" if self.rounds else ""
-        print(
-            f"hunt: expects {self.estimate} rounds; stops after {stop} rounds "
-            f"with no find{resumed}",
-            flush=True,
-        )
-
-    def after_round(self, seconds, cuts, found):
+    def _count(self, found, cuts):
         self.rounds += 1
         self.since_find = 0 if found else self.since_find + 1
         self.cuts += cuts
+
+    def announce(self):
+        resumed = f", resuming after round {self.rounds}" if self.rounds else ""
+        print(
+            f"hunt: expects {self.estimate} rounds; stops after {self.stop_after} "
+            f"rounds with no find{resumed}",
+            flush=True,
+        )
+
+    def check(self):
+        if self.since_find >= self.stop_after:
+            raise BudgetExceeded(
+                f"round budget: {self.since_find} rounds with no find "
+                f"({self.rounds} run) reached twice the estimate of "
+                f"{self.estimate}; if the hunt needs more, raise "
+                f"--rounds-estimate and rerun (it resumes from the log)"
+            )
+
+    def after_round(self, seconds, cuts, found):
+        self._count(found, cuts)
         self.log.append(
             {
                 "round": self.rounds,
@@ -197,35 +206,32 @@ class RoundBudget:
             f"({self.cuts} total){' found' if found else ''}",
             flush=True,
         )
-        if self.since_find >= self.LIMIT_FACTOR * self.estimate:
-            raise BudgetExceeded(
-                f"round budget: {self.since_find} rounds with no find "
-                f"({self.rounds} run) passed twice the estimate of "
-                f"{self.estimate}; if the hunt needs more, raise "
-                f"--rounds-estimate and rerun (it resumes from the log)"
-            )
+        self.check()
 
 
 def drive(engine, *, deadline=None, on_found=None, budget=None):
     """Rounds until the master has no candidate left: "done"; or "timeout"
     past `deadline` (a `time.monotonic` value) or when the checker times out.
     Returns `(status, rounds)`. `on_found(candidate)` is called for each
-    answer, after its cut. With a `RoundBudget`, each round is printed and
-    logged, and `BudgetExceeded` is raised when it is spent."""
+    answer, after its cut. With a `RoundBudget`, each round (its master solve
+    included) is timed, printed and logged, and `BudgetExceeded` is raised
+    when it is spent, before a round that would run past it."""
     rounds = 0
     while True:
         if deadline is not None and time.monotonic() >= deadline:
             return "timeout", rounds
+        if budget is not None:
+            budget.check()
+        began = time.monotonic()
         candidate = engine.propose()
         if candidate is None:
             return "done", rounds
         rounds += 1
-        began = time.monotonic()
         try:
             counter = engine.counter(candidate)
         except TimeoutError:
             return "timeout", rounds
-        cuts = engine.cut(candidate, counter) or 0
+        cuts = engine.cut(candidate, counter)
         if counter is None and on_found is not None:
             on_found(candidate)
         if budget is not None:

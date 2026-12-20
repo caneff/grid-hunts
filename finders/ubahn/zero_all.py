@@ -31,7 +31,10 @@ conditions. A run leaves `OUT/cegar.jsonl`: one record per puzzle
 
 `--rounds-estimate N` is required: the run prints each round's seconds and cuts
 and stops (exit 2) after 2N rounds since its start or last find; rerun with a
-larger N to go on. The rounds are `{"round": ...}` records of the same log.
+larger N to go on. The rounds are `{"round": ...}` records of the same log. A
+rerun rebuilds the master from the puzzles found so far, so it runs again the
+no-find rounds of the K that was not yet proved, and the budget counts them
+again.
 
     uv run finders/ubahn/zero_all.py --n 6 --out DIR [--from K] [--to K]
         [--all-kinds] [--asymmetric] [--no-lame] [--max-zeros Z]
@@ -176,9 +179,11 @@ class Clingo:
 
     def bar_pattern(self, pattern):
         """No network has exactly this nonzero set. Nothing to bar when a kind
-        it holds cannot occur on the board."""
+        it holds cannot occur on the board. Returns whether a rule was added."""
         if pattern <= set(self.has):
             self.forbid([lit if p in pattern else -lit for p, lit in self.has.items()])
+            return True
+        return False
 
     def bar_network(self, net):
         self.forbid([lit if e in net else -lit for e, lit in self.on.items()])
@@ -340,12 +345,13 @@ class ZeroAll:
 
     def cut(self, net, other):
         """Bar the pattern's images and, with a second network, the local cuts
-        and each extra cut; returns how many cuts that added."""
+        and each extra cut; returns how many rules that added to the master
+        (an extra cut rule counts as one, whatever it adds)."""
         n = self.n
-        images = list(pattern_images(nonzero(net, n), n))
-        for image in images:
+        added = sum(
             self.master.bar_pattern(image)
-        added = len(images)
+            for image in pattern_images(nonzero(net, n), n)
+        )
         if other is None:
             return added
         if "local" not in self.off:
