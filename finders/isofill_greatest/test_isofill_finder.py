@@ -201,9 +201,7 @@ def check_verify_takes_the_map(record, tmp):
     grid makes SAT call a bare opener unique, so CP-SAT, which takes no map,
     is what rejects it."""
     grid = record["grid"]
-    pinned = {
-        (r, c): {int(v)} for r, row in enumerate(grid) for c, v in enumerate(row)
-    }
+    pinned = {(r, c): {int(v)} for r, row in enumerate(grid) for c, v in enumerate(row)}
     bare = {**record, "lines": []}
     stray = Path(tmp) / "stray.json"
     stray.write_text(json.dumps({"domains": {"r1c1": []}}))
@@ -211,10 +209,10 @@ def check_verify_takes_the_map(record, tmp):
         finder = IsofillFinder(args=_parser().parse_args(flags))
         with domain_runs(lambda n, lines: pinned) as asked:
             verdicts = [
-                finder.verify(finder.candidate_from_record(bare)) for _ in range(2)
+                finder.verify(finder.candidate_from_record(r)) for r in (record, bare)
             ]
         assert asked == [(N, cells(OPENER))], asked
-        assert [v.reason for v in verdicts] == ["model.py: not_unique"] * 2, verdicts
+        assert [v.reason for v in verdicts] == ["", "model.py: not_unique"], verdicts
 
 
 def main():
