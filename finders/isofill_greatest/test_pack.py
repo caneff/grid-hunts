@@ -157,6 +157,8 @@ def check_two_stages():
                 timeout=600,
             )
             assert run.returncode == 0, run.stderr
+            # Each stage starts with the board's domain map.
+            assert "domains: ruled out " in run.stderr, (command[0], run.stderr)
         target = json.loads(first.read_text().splitlines()[-1])
         assert target["hit"], target
         assert (target["size"], target["opener"]) == (N, []), target

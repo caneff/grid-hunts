@@ -12,7 +12,9 @@ pool lines can make unique with the drawing rules relaxed (`joint.search`,
 overlap `any`, first phases from the seed), then a minimal legal set of pool
 lines for that target (`pack.pack`, `--overlap` `none` or `ends`).
 `--trades`, `--min-lines` and `--triangle` steer which target stage 1 finds;
-`--max-short` also caps the lines stage 2 records.
+`--max-short` also caps the lines stage 2 records. A hunt starts by
+computing the board's domain map (`domains.py`), which every solve of both
+stages takes; `--domains FILE` reads a saved one instead.
 
 A record names its whole board: `size`, the `opener` lines, the added
 `lines`, the `grid`. `verify` and `links` read nothing else.
@@ -20,8 +22,9 @@ A record names its whole board: `size`, the `opener` lines, the added
 `verify` checks the grid on `rules.py` and the lines against the drawing
 rules (a shared cell an end of both, each line crossed at most once), then
 proves the board unique twice: a
-fresh SAT solve, and CP-SAT (`model.py`), which shares no code with the
-finder. CP-SAT does not finish on some 10x10 boards, so a CP-SAT timeout
+fresh SAT solve holding the domain map of the record's opener (always
+computed, never a `--domains` file), and CP-SAT (`model.py`), which shares no code with the
+finder and takes no domain map. CP-SAT does not finish on some 10x10 boards, so a CP-SAT timeout
 leaves the hit standing on the SAT proof, and the record's `independent` field
 (`unique` or `timeout`; absent under `--no-verify`) says which. Any other
 timeout rejects.
@@ -53,6 +56,7 @@ from board import (
     read_board,
 )
 from dedupe import IDENTITY
+from domains import board_domains
 from driver import run
 from joint import Joint, add_pool_args, pool_from, search, seed_phases, steer
 from line_pool import crossed_twice
@@ -74,6 +78,10 @@ RULES = (
 
 def _names(lines):
     return [[cell_name(c) for c in line] for line in lines]
+
+
+def _opener_key(n, opener):
+    return n, tuple(tuple(line) for line in opener)
 
 
 def _stroke(line):
@@ -107,15 +115,21 @@ class IsofillFinder:
         self.check_time_limit = args.check_time_limit
         self.time_limit = args.time_limit
         self.config = None
+        # Computed domain maps by opener, for `verify`.
+        self.opener_domains = {}
         if board is None:
             return
         self.n, self.opener = read_board(board)
         self.pool, self.diag, self.domains = pool_from(args, self.n, self.opener)
+        if args.domains is None:
+            self.opener_domains[_opener_key(self.n, self.opener)] = self.domains
+        # A computed map is not config: a pair timing out would change it and
+        # refuse a resume.
         self.config = {
             **board_doc(self.n, self.opener),
             **{k: v for k, v in vars(args).items() if k not in ("board", "domains")},
             "domains": None
-            if self.domains is None
+            if args.domains is None
             else {cell_name(c): sorted(v) for c, v in sorted(self.domains.items())},
         }
 
@@ -180,7 +194,11 @@ class IsofillFinder:
                 False,
                 f"drawing rules: the line from {cell_name(crossed[0])} is crossed twice",
             )
-        sat = SatIsofill(n, lines).second_to(grid, self.time_limit).status
+        key = _opener_key(n, candidate["opener"])
+        if key not in self.opener_domains:
+            self.opener_domains[key] = board_domains(n, candidate["opener"])
+        board = SatIsofill(n, lines, self.opener_domains[key])
+        sat = board.second_to(grid, self.time_limit).status
         if sat != "unique":
             return Verdict(False, f"SAT engine: {sat}")
         proof = IsofillModel(n, lines).check(self.check_time_limit, hint=grid)

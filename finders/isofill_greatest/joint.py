@@ -12,7 +12,8 @@ finds, and each relabeling of G the base lines allow, adds one clause: some
 switched-on line fails on G. Since a switched-on line holds on T, that clause
 also rules out T = G, so G is never drawn as a target; with G unbreakable by
 every candidate line, the target is forced to G instead (any other target
-would have G as a second grid). The clauses do not depend on T, so nothing
+would have G as a second grid). The draw and the check both hold the board's
+domain map (`domains.py`) as unit clauses. The clauses do not depend on T, so nothing
 is thrown away between targets.
 
 Each round draws (T, lines), then asks the check solver (one for the whole
@@ -58,7 +59,7 @@ sys.path.insert(0, str(HERE))
 
 # isort: split
 from board import cell_name, drawn, ends, read_board
-from domains import read_domains
+from domains import board_domains
 from line_pool import (
     class_killers,
     connected_sets,
@@ -240,14 +241,15 @@ def add_pool_args(parser):
 
 
 def pool_from(args, n, lines):
-    """`(pool, diag, domains)` for the board with `lines`."""
+    """`(pool, diag, domains)` for the board with `lines`; `domains` is read
+    from `--domains`, or computed."""
     sizes = {int(v) for v in args.sizes.split(",")} if args.sizes else set()
     diag_sizes = {int(v) for v in args.diagonal.split(",")} if args.diagonal else set()
     shared = (
         sorted({e for line in lines for e in ends(line)}) if args.share_ends else ()
     )
     pool, diag = build_pool(n, lines, sizes, diag_sizes, shared)
-    return pool, diag, read_domains(args.domains) if args.domains else None
+    return pool, diag, board_domains(n, lines, args.domains)
 
 
 def steer(joint, min_lines=None, max_short=None, triangle=None):
