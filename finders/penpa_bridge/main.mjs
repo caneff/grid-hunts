@@ -1,8 +1,9 @@
 // The page's entry, which penpa-bridge.user.js adds from the receiver: fresh
 // on every page load, so a change here needs a reload, not a userscript
 // update. It loads every genre's page module and mounts the card.
-import { clear, send, stop, waitForServer } from './card.mjs'
+import { clear, linkFor, send, stop, waitForServer } from './card.mjs'
 import { genrePicker } from './genre_pick.mjs'
+import { guardLinks } from './marks.mjs'
 import { openStore } from './settings.mjs'
 import { patchTipDrag } from './tipdrag.mjs'
 import { mountCard } from './view.mjs'
@@ -31,6 +32,8 @@ try {
   const genres = Object.fromEntries(await Promise.all(names.map(async (name) =>
     [name, await import(new URL(`genres/${name}.mjs`, base).href)])))
   const store = openStore(window.localStorage)
+  // Marks can be on a board before any run: guard its links at once.
+  guardLinks(getPu())
   const card = mountCard(document, {
     addCard: await deskAddCard(),
     store,
@@ -39,6 +42,12 @@ try {
     getPu,
     title: () => document.getElementById('saveinfotitle')?.value ?? '',
     clear: () => clear(getPu()),
+    linkFor: (solved) => linkFor({
+      getPu,
+      genre: genres[card.picked()],
+      solved,
+      boxes: [...document.querySelectorAll('#answersetting .solcheck, #answersetting .solcheck_or')]
+    }),
     stop: () => stop({ base: base.href, fetch: window.fetch.bind(window) }),
     reachable: () => waitForServer({
       base: base.href,
@@ -59,6 +68,7 @@ try {
   // The title, and `pu` itself, change with no event to hear.
   setInterval(() => {
     patchTipDrag(getPu(), () => store.get('tipDrag'))
+    guardLinks(getPu())
     card.refresh()
   }, 500)
 } catch (error) {

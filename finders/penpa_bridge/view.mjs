@@ -48,6 +48,8 @@ const CSS = `
 #penpa-bridge-card .pb-stop { width: 100%; padding: 8px; font-weight: 700; }
 #penpa-bridge-card .pb-find { width: 100%; padding: 8px; border-color: var(--ui-accent, #3b6fb6);
   background: var(--ui-accent, #3b6fb6); color: #fff; }
+#penpa-bridge-card .pb-link { width: 100%; margin-top: 6px; }
+#penpa-bridge-card input[type=text] { width: 100%; margin-top: 6px; }
 #penpa-bridge-card .pb-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
   background: var(--ui-bad, #c0392b); }
 #penpa-bridge-card .pb-start { display: inline-block; margin-top: 8px; padding: 8px 12px; text-decoration: none;
@@ -63,10 +65,12 @@ const CSS = `
 // Build the card. `genres` maps a name to its page module, `picker` is
 // genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
 // resolves to a run, `stop()` cuts that run short, `clear()` removes the marks
-// and `reachable()` resolves once the receiver answers (card.mjs). `addCard` is
+// `linkFor(solved)` gives the solve link of a unique answer, and `reachable()`
+// resolves once the receiver answers (card.mjs). `addCard` is
 // the desk's (penpa-edit docs/ui/desk.js), absent where the card must float.
-// Returns `refresh`, to call when the title or the puzzle may have changed.
-export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear, reachable, addCard }) {
+// Returns `refresh`, to call when the title or the puzzle may have changed, and
+// `picked`, the genre chosen.
+export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear, linkFor, reachable, addCard }) {
   const window = document.defaultView
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props)
@@ -77,6 +81,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const runs = [] // newest first, for this page session
   let running = false
   let down = false // the receiver does not answer
+  let solved // the last run's answer, when it was unique
   // The desk card's body, its place, fold and closing the desk's to keep.
   const slot = addCard?.({ id: 'penpa-bridge', title: 'Solver' })
 
@@ -99,7 +104,12 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const showOne = button(ACTIONS.show_one, { title: 'grey preview, never held as truth' })
   const wipe = button('Clear marks', { title: 'removes every light-blue mark' })
   const actions = [find, check, showOne, wipe]
-  const buttons = el('div', {}, find, el('div', { className: 'pb-row' }, check, showOne, wipe))
+  const linked = button('Solve link', { className: 'pb-link', title: 'copies a link to solve, after a unique answer reached without marks' })
+  const url = el('input', { type: 'text', readOnly: true, ariaLabel: 'solve link' })
+  url.addEventListener('focus', () => url.select())
+  const copied = el('div')
+  const shown = el('div', { hidden: true }, url, copied)
+  const buttons = el('div', {}, find, el('div', { className: 'pb-row' }, check, showOne, wipe), linked, shown)
   // Takes the buttons' place while a run is going.
   const halt = button('Stop', { className: 'pb-stop', title: 'ends the run; what it found is kept', hidden: true })
   const log = el('div')
@@ -184,6 +194,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     if (select.value !== picked) select.value = picked
     name.textContent = genres[picked]?.title ?? 'Solver'
     for (const action of actions) action.disabled = running || !picked || !getPu()
+    linked.disabled = running || !picked || !getPu() || !solved
   }
 
   function showRuns () {
@@ -200,6 +211,8 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   for (const [pressed, action] of [[find, 'find_all'], [check, 'check'], [showOne, 'show_one']]) {
     pressed.addEventListener('click', async () => {
       running = true
+      solved = undefined
+      shown.hidden = true
       // While it runs the card names the action and counts its seconds.
       const started = Date.now()
       const tick = () => say({ headline: ACTIONS[action], lines: [`${Math.floor((Date.now() - started) / 1000)}s`] })
@@ -215,6 +228,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       }
       window.clearInterval(ticking)
       say(run)
+      solved = run.solved
       runs.unshift({ ...run, at })
       showRuns()
       running = false
@@ -238,7 +252,34 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     }
   })
   wipe.addEventListener('click', () => say(clear()))
-  select.addEventListener('change', () => { picker.choose(select.value, title(), getPu()); refresh() })
+  linked.addEventListener('click', async () => {
+    url.value = ''
+    let made
+    try {
+      made = linkFor(solved)
+    } catch (error) {
+      made = { refused: `error: ${error.message}` }
+    }
+    shown.hidden = false
+    url.hidden = !made.link
+    if (!made.link) {
+      copied.textContent = made.refused
+      return
+    }
+    url.value = made.link
+    try {
+      await window.navigator.clipboard.writeText(made.link)
+      copied.textContent = 'copied'
+    } catch {
+      copied.textContent = 'not copied: copy it from the box'
+    }
+  })
+  select.addEventListener('change', () => {
+    picker.choose(select.value, title(), getPu())
+    solved = undefined
+    shown.hidden = true
+    refresh()
+  })
   fold.addEventListener('click', () => { store.set('folded', !store.get('folded')); render() })
   dock.addEventListener('click', () => { store.set('docked', !store.get('docked')); render() })
   header.addEventListener('mousedown', (press) => {
@@ -277,5 +318,5 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     document.body.append(card)
   }
   render()
-  return { refresh }
+  return { refresh, picked: () => select.value }
 }

@@ -4,7 +4,7 @@
 // run in the page as Tampermonkey would run it, and everything is then done
 // through the page: the card's controls and Penpa+'s own undo key.
 
-/* global pu */
+/* global pu, create_newboard */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -429,3 +429,96 @@ test('with no receiver the card offers Start server and comes back when one answ
     receiver.kill()
   }
 }, ready))
+
+test('the solve link opens with no marks, takes the network as its answer and leaves the board', () => withPage(async (page) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setUp(page)
+  const { card } = cardOf(page)
+  const button = card.getByRole('button', { name: 'Solve link' })
+  assert.equal(await button.isDisabled(), true, 'no answer yet')
+  // A mark typed by hand, before the card has run or linked anything.
+  const [plain, marked] = await page.evaluate(() => {
+    const plain = pu.maketext_solve()
+    pu.pu_q.line['102,103'] = 9
+    const marked = pu.maketext_solve()
+    delete pu.pu_q.line['102,103']
+    return [plain, marked]
+  })
+  assert.equal(marked, plain, 'a solve link drops it from the start')
+  // New grid replaces `pu`: the card guards the new one too.
+  await page.evaluate(() => create_newboard())
+  await page.waitForTimeout(1200)
+  const [fresh, dropped] = await page.evaluate(() => {
+    const fresh = pu.maketext_solve()
+    pu.pu_q.line[Object.keys(pu.frame)[0]] = 9
+    return [fresh, pu.maketext_solve()]
+  })
+  assert.equal(dropped, fresh, 'and on a new grid')
+  await page.reload()
+  await load(page)
+  await setUp(page)
+  assert.match(await press(page, 'Find all + candidates'), /^1 network\n/)
+  const network = await page.evaluate(() => Object.keys(pu.pu_q.line).filter((k) => pu.pu_q.line[k] === 9))
+  assert.equal(network.length, 4)
+  const state = () => page.evaluate(() => JSON.stringify([pu.pu_q, pu.pu_a, pu.multisolution,
+    [...document.querySelectorAll('#answersetting input')].map((box) => box.checked)]))
+  const before = await state()
+  await button.click()
+  await card.getByText('copied', { exact: true }).waitFor()
+  const link = await card.getByRole('textbox', { name: 'solve link' }).inputValue()
+  assert.equal(await page.evaluate(() => window.navigator.clipboard.readText()), link)
+  assert.match(link, /#m=solve&p=.+&a=/)
+  assert.equal(await state(), before, 'the board, its history and its answer check are as they were')
+
+  // Penpa+'s own Share links, made while the marks are on the board.
+  const shared = await page.evaluate(() => [pu.maketext_solve(), pu.maketext_compsolve(), pu.maketext_replay(), pu.maketext_solve_solution(), pu.maketext()])
+  assert.equal(await state(), before)
+
+  const solving = await page.context().browser().newPage()
+  const open = async (address) => {
+    await solving.goto('about:blank')
+    await solving.goto(`${PAGE_URL}index.html${new URL(address).hash}`)
+    await solving.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.point.length > 0)
+  }
+  for (const address of shared.slice(0, 4)) {
+    await open(address)
+    assert.deepEqual(await marks(solving), { numbers: [], lines: 0 }, address)
+  }
+  await open(shared[4])
+  assert.deepEqual(await marks(solving), { numbers: ['0', '0'], lines: 4 }, 'the edit link keeps them')
+
+  await open(link)
+  assert.equal(await solving.evaluate(() => pu.mmode), 'solve')
+  assert.deepEqual(await marks(solving), { numbers: [], lines: 0 })
+  assert.equal(await solving.evaluate(() => Object.keys(pu.pu_q.number).length), Object.keys(GIVENS).length)
+  const solved = (lines) => solving.evaluate((lines) => {
+    pu.pu_a.line = Object.fromEntries(lines.map((key) => [key, 3]))
+    pu.redraw()
+    return pu.sol_flag
+  }, lines)
+  assert.equal(await solved(network.slice(1)), 0, 'a line short is not solved')
+  assert.equal(await solved(network), 1, 'the network is, with no number entered')
+}))
+
+test('a unique check links too, a board changed since does not, and a marked answer links nothing', () => withPage(async (page) => {
+  await setUp(page)
+  const { card } = cardOf(page)
+  const button = card.getByRole('button', { name: 'Solve link' })
+  await press(page, 'Check')
+  await button.click()
+  assert.match(await card.getByRole('textbox', { name: 'solve link' }).inputValue(), /#m=solve/)
+  await page.evaluate(() => { delete pu.pu_q.number[Object.keys(pu.pu_q.number)[0]] })
+  await button.click()
+  await card.getByText(/the board changed since that answer/).waitFor()
+  assert.equal(await card.getByRole('textbox', { name: 'solve link' }).count(), 0)
+  await setUp(page)
+  await press(page, 'Check')
+  assert.equal(await button.isDisabled(), false)
+  const { genre } = cardOf(page)
+  await genre.selectOption('')
+  await genre.selectOption('ubahn-slow-thermo')
+  assert.equal(await button.isDisabled(), true, 'a new genre choice forgets the answer')
+  await press(page, 'Find all + candidates')
+  assert.match(await press(page, 'Find all + candidates'), /no solve link/)
+  assert.equal(await button.isDisabled(), true)
+}))

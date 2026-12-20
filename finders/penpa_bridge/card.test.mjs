@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as genre from '../ubahn/thermo_page.mjs'
-import { clear, ping, report, send, stop, waitForServer } from './card.mjs'
+import { clear, linkFor, ping, report, send, stop, waitForServer } from './card.mjs'
 import { fakePu } from './fake_pu.mjs'
 
 const found = {
@@ -232,4 +232,39 @@ test('a mark that reads as no values is not sent, not overwritten, and is said',
   assert.deepEqual(sent[0].body.board.marks, {})
   assert.equal(pu.pu_q.number[99][0], '5-2')
   assert.match(text(run), /light-blue marks not read, so ignored and left as they are: 1/)
+})
+
+test('only a unique answer reached without marks can be linked', async () => {
+  const unique = { ...found, edges: [[102, 103]] }
+  for (const action of ['find_all', 'check']) {
+    const { run } = await press(fakePu(), unique, { action })
+    assert.deepEqual(run.solved.edges, [[102, 103]], action)
+  }
+  const none = [
+    [{ ...unique, count: 2, count_status: 'exact' }, 'check'],
+    [{ ...unique, count_status: 'capped' }, 'find_all'],
+    [{ ...unique, status: 'timeout', count: 0 }, 'find_all'],
+    [{ error: 'no' }, 'find_all'],
+    [unique, 'show_one'],
+    [found, 'check'] // a receiver on older code sends no network
+  ]
+  for (const [reply, action] of none) {
+    assert.equal((await press(fakePu(), reply, { action })).run.solved, undefined, `${action} ${JSON.stringify(reply)}`)
+  }
+  // What was sent decides, not the counts echoed back.
+  const { run } = await press(marked(), unique)
+  assert.equal(run.solved, undefined)
+  assert.match(text(run), /no solve link: .*light-blue marks/)
+})
+
+test('a board changed since its answer is not linked', async () => {
+  const pu = fakePu({ number: { 99: ['2', 1, '1'] } })
+  let wrote = 0
+  pu.maketext_solve_solution = () => { wrote++; return 'LINK' }
+  const { run } = await press(pu, { ...found, edges: [[102, 103]] })
+  const link = () => linkFor({ getPu: () => pu, genre, solved: run.solved, boxes: [] })
+  assert.equal(link().link, 'LINK')
+  pu.pu_q.number[99] = ['3', 1, '1']
+  assert.match(link().refused, /board changed/)
+  assert.equal(wrote, 1)
 })

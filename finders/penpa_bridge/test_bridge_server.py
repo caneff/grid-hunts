@@ -224,10 +224,15 @@ def check_and_show_one(url):
         (got.get("count"), got.get("count_status")) == (1, "exact")
         and "forced_numbers" not in got,
     )
+    check(
+        f"check: a unique answer carries its network (got {got.get('edges')})",
+        sorted(got.get("edges", [])) == LOOP_EDGES,
+    )
     got = solve(url, board(), "check")
     check(
         f"check: the empty 8x8 is not unique (got {got.get('count')})",
-        (got.get("status"), got.get("count"), got.get("cap")) == ("found", 2, 2),
+        (got.get("status"), got.get("count"), got.get("cap")) == ("found", 2, 2)
+        and "edges" not in got,
     )
     clashing = board(marks={number("r", 0, "cross"): [1]})
     for action in ("check", "show_one"):
@@ -623,6 +628,10 @@ def run(url, log):
     check(
         f"2x2 loop: 4 forced edges (got {got.get('forced_edges')})",
         sorted(got.get("forced_edges", [])) == LOOP_EDGES,
+    )
+    check(
+        "2x2 loop: find all carries the unique network",
+        sorted(got.get("edges", [])) == LOOP_EDGES,
     )
     check(
         "2x2 loop: forced numbers and ranges are complete",

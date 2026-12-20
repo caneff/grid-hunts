@@ -28,7 +28,8 @@ cut, with `stopped` true.
 at the first network:
 - count: networks up to a cap, and why the count stopped (the cap, the time
   limit, or every network found); each answer set is one network, since the
-  edge choice is the program's only choice;
+  edge choice is the program's only choice. A unique count's answer
+  carries that network as `edges`;
 - cautious: what every network shares, the forced numbers and edges;
 - ranges: every value any network allows, per number cell, one value at a
   time (`_possible`).
@@ -388,13 +389,20 @@ def _edges(board, symbols):
     return edges
 
 
+def _carry_unique_network(verdict, board, seen):
+    """Adds `edges`, the network, to a unique answer's verdict."""
+    if (verdict["count"], verdict["count_status"]) == (1, "exact"):
+        verdict["edges"] = _edges(board, seen[0])
+
+
 def check(board_json, *, cap=None, time_limit=TIME_LIMIT, stop=None):
     """Unique or not: count up to 2, whatever the cap the card sends."""
     start = time.monotonic()
-    _, facts, switches, labels, about = _read(board_json)
-    verdict, _ = _count(
+    board, facts, switches, labels, about = _read(board_json)
+    verdict, seen = _count(
         facts, switches, labels, 2, time_limit, stop or threading.Event()
     )
+    _carry_unique_network(verdict, board, seen)
     return about | verdict | {"seconds": round(time.monotonic() - start, 2)}
 
 
@@ -416,6 +424,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT, stop=None):
     board, facts, switches, labels, about = _read(board_json)
     by_atom = {_atom(board, i): i for i in board.number_cells()}
     verdict, seen = _count(facts, switches, labels, cap, time_limit, stop)
+    _carry_unique_network(verdict, board, seen)
     result = {"engine": "clingo"} | about | verdict
     if result["status"] != "found":
         result["seconds"] = round(time.monotonic() - start, 2)

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakePu } from './fake_pu.mjs'
-import { markText, markValues, readMarks, writeAnswer, drawPreview } from './marks.mjs'
+import { markText, markValues, readMarks, writeAnswer, drawPreview, guardLinks, solveLink } from './marks.mjs'
 
 test('below 10, a mark has no commas and a run of three or more is a-b', () => {
   assert.equal(markText([2], 8), '2')
@@ -69,4 +69,57 @@ test('a saved puzzle never carries the preview, and the page keeps showing it', 
   drawPreview(pu, [[3, 4]])
   assert.equal(pu.maketext(), '{"1,2":2}')
   assert.deepEqual(pu.pu_q.line, { '1,2': 2, '3,4': 5 })
+})
+
+// Penpa+'s link writers, as far as the guard goes: each carries the Problem
+// layer, and a replay goes through the solve link.
+const writers = (pu) => Object.assign(pu, {
+  maketext () { return JSON.stringify([this.pu_q.number, this.pu_q.line]) },
+  maketext_duplicate () { return JSON.stringify([this.pu_q.number, this.pu_q.line]) },
+  maketext_solve () { return JSON.stringify([this.pu_q.number, this.pu_q.line]) },
+  maketext_compsolve () { return JSON.stringify([this.pu_q.number, this.pu_q.line]) },
+  maketext_replay () { return this.maketext_solve() }
+})
+
+const given = ['3', 1, '1']
+
+test('every solve-type link drops the marks, and an edit link keeps them', () => {
+  const pu = writers(fakePu({ number: { 98: ['01', 8, '5'], 99: given }, line: { '102,103': 9, '103,104': 3 } }))
+  const before = JSON.stringify(pu.pu_q)
+  guardLinks(pu)
+  const markless = JSON.stringify([{ 99: given }, { '103,104': 3 }])
+  for (const name of ['maketext_solve', 'maketext_compsolve', 'maketext_replay']) {
+    assert.equal(pu[name](), markless, name)
+  }
+  for (const name of ['maketext', 'maketext_duplicate']) {
+    assert.match(pu[name](), /102,103/, name)
+    assert.match(pu[name](), /"01",8/, name)
+  }
+  assert.equal(JSON.stringify(pu.pu_q), before, 'and the board is as it was')
+})
+
+test('the solve link carries the network as its answer, for lines only, and leaves the board', () => {
+  const pu = fakePu({ number: { 98: ['01', 8, '5'], 99: given }, line: { '102,103': 9 }, thermo: [[1, 2]], answerThermo: [[3, 4]] })
+  pu.pu_a.line = { '5,6': 2 }
+  pu.multisolution = true
+  const boxes = ['sol_surface', 'sol_loopline', 'sol_number', 'sol_or_number'].map((id) => ({ id, checked: id !== 'sol_loopline' }))
+  writers(pu)
+  let wrote
+  pu.maketext_solve_solution = function () {
+    this.multisolution = false
+    wrote = { q: this.maketext_solve(), a: structuredClone(this.pu_a.line), thermo: structuredClone(this.pu_q.thermo), ticked: boxes.filter((b) => b.checked).map((b) => b.id) }
+    return 'LINK'
+  }
+  const before = structuredClone([pu.pu_q, pu.pu_a])
+  assert.equal(solveLink(pu, [[102, 103], [103, 104]], boxes), 'LINK')
+  assert.deepEqual(wrote, {
+    q: JSON.stringify([{ 99: given }, {}]),
+    a: { '102,103': 3, '103,104': 3 },
+    thermo: [[1, 2], [3, 4]],
+    ticked: ['sol_loopline']
+  })
+  assert.deepEqual([pu.pu_q, pu.pu_a], before)
+  assert.deepEqual(boxes.map((b) => b.checked), [true, false, true, true])
+  assert.equal(pu.multisolution, true)
+  assert.equal(pu.history.length, 0)
 })
