@@ -58,6 +58,10 @@ import network
 
 GENRE = "ubahn-slow-thermo"
 PROGRAM = HERE / "thermo.lp"
+# The network core, loaded ahead of PROGRAM (#247).
+NETWORK_PROGRAM = HERE / "network.lp"
+# Every program file the solver loads, watched by the bridge receiver.
+PROGRAMS = (NETWORK_PROGRAM, PROGRAM)
 # The genre's page module, which the bridge serves to Penpa+.
 PAGE_MODULE = HERE / "thermo_page.mjs"
 MARGIN = 2
@@ -162,6 +166,7 @@ def _control(args, facts, switches):
     """The grounded program and the assumptions that switch every thermometer,
     given and mark on."""
     ctl = clingo.Control(args)
+    ctl.load(str(NETWORK_PROGRAM))
     ctl.load(str(PROGRAM))
     ctl.add("base", [], facts)
     ctl.ground([("base", [])])

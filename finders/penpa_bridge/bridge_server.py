@@ -162,7 +162,8 @@ def read_source(path):
 
 
 class Sources:
-    """The repo's Python sources this process has loaded, watched on disk.
+    """The repo's Python sources this process has loaded, and its genres' ASP
+    programs, watched on disk.
     Make one as soon as the imports are done: a file is read as loaded when it
     is first noted."""
 
@@ -181,6 +182,10 @@ class Sources:
                 and path not in self.loaded
             ):
                 self.loaded[path] = read_source(path)
+        for genre in GENRES.values():  # the genre's ASP programs
+            for path in genre.PROGRAMS:
+                if path not in self.loaded:
+                    self.loaded[path] = read_source(path)
 
     def changed(self):
         """Whether to restart: some source differs from what was loaded, has

@@ -35,6 +35,8 @@ import hybrid
 import network
 
 PROGRAM = Path(__file__).with_suffix(".lp")
+# The network core, loaded ahead of PROGRAM (#247).
+NETWORK_PROGRAM = PROGRAM.with_name("network.lp")
 TAKES = frozenset(
     {
         "circles",
@@ -108,6 +110,7 @@ def solve(conditions, arguments, cap, time_limit):
     cancelled at the deadline."""
     deadline = time.monotonic() + time_limit
     control = clingo.Control([*arguments, f"--models={cap}"], logger=lambda *_: None)
+    control.load(str(NETWORK_PROGRAM))
     control.load(str(PROGRAM))
     control.add("base", [], facts(conditions))
     control.ground([("base", [])])
