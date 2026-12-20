@@ -388,13 +388,20 @@ def _edges(board, symbols):
     return edges
 
 
+def _unique(verdict, board, seen):
+    """A unique answer's verdict carries its network."""
+    if (verdict["count"], verdict["count_status"]) == (1, "exact"):
+        verdict["edges"] = _edges(board, seen[0])
+
+
 def check(board_json, *, cap=None, time_limit=TIME_LIMIT, stop=None):
     """Unique or not: count up to 2, whatever the cap the card sends."""
     start = time.monotonic()
-    _, facts, switches, labels, about = _read(board_json)
-    verdict, _ = _count(
+    board, facts, switches, labels, about = _read(board_json)
+    verdict, seen = _count(
         facts, switches, labels, 2, time_limit, stop or threading.Event()
     )
+    _unique(verdict, board, seen)
     return about | verdict | {"seconds": round(time.monotonic() - start, 2)}
 
 
@@ -416,6 +423,7 @@ def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT, stop=None):
     board, facts, switches, labels, about = _read(board_json)
     by_atom = {_atom(board, i): i for i in board.number_cells()}
     verdict, seen = _count(facts, switches, labels, cap, time_limit, stop)
+    _unique(verdict, board, seen)
     result = {"engine": "clingo"} | about | verdict
     if result["status"] != "found":
         result["seconds"] = round(time.monotonic() - start, 2)

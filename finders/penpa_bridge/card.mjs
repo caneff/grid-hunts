@@ -1,6 +1,6 @@
 // What the card's buttons do, and what it says about each. view.mjs draws the
 // card.
-import { clearMarks, clearPreview, drawPreview, isMark, readMarks, writeAnswer } from './marks.mjs'
+import { clearMarks, clearPreview, drawPreview, isMark, readMarks, solveLink, writeAnswer } from './marks.mjs'
 
 // The receiver's actions, by the name of their button.
 export const ACTIONS = { find_all: 'Find all + candidates', check: 'Check', show_one: 'Show one network' }
@@ -57,6 +57,21 @@ export function clear (pu) {
   const { cells, lines } = clearMarks(pu)
   pu.redraw()
   return { headline: 'Marks cleared', lines: [`removed: ${cells} cells, ${lines} lines`] }
+}
+
+// The network of a unique answer, or nothing: what a solve link can carry.
+function uniqueNetwork (result, action, genre) {
+  if (action === 'show_one' || result.status !== 'found') return
+  if (result.count === 1 && result.count_status === 'exact') return genre.preview(result)
+}
+
+// "Solve link": the link for the board `solved` answered, or why there is none.
+export function linkFor ({ getPu, genre, solved, boxes }) {
+  const pu = getPu()
+  if (pu !== solved.pu || JSON.stringify(genre.read(pu, isMark)) !== solved.puzzle) {
+    return { refused: 'the board changed since that answer: run Check again' }
+  }
+  return { link: solveLink(pu, solved.edges, boxes) }
 }
 
 // "Stop": the receiver cuts the solve in hand, whose run then answers what it
@@ -124,6 +139,13 @@ export async function send ({ action, getPu, genre, name, base, fetch, limits: {
   if (action === 'show_one' && result.status === 'found') drawPreview(pu, genre.preview(result))
   pu.redraw()
   const answered = report(result, action, genre.summary)
+  const edges = uniqueNetwork(result, action, genre)
+  // Unique only with the marks held: a link leaves them out.
+  if (edges && (result.marks || result.mark_lines)) {
+    answered.lines.push('no solve link: this answer rests on the light-blue marks, which a link leaves out')
+  } else if (edges) {
+    answered.solved = { pu, edges, puzzle: JSON.stringify(genre.read(pu, isMark)) }
+  }
   if (unread.length) answered.lines.push(`light-blue marks not read, so ignored and left as they are: ${unread.length}`)
   return { action: ACTIONS[action], ...answered }
 }

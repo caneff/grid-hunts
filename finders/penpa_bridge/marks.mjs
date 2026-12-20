@@ -83,16 +83,24 @@ export function clearMarks (pu) {
 // The preview is not an answer: it stays out of the undo history, and only
 // edges with no line yet are drawn.
 export function drawPreview (pu, lines) {
-  hideFromSaves(pu)
+  guardLinks(pu)
   pu.bridgePreview = lines.map(([a, b]) => `${a},${b}`).filter((key) => !pu.pu_q.line[key])
   for (const key of pu.bridgePreview) pu.pu_q.line[key] = PREVIEW_LINE
 }
 
+// The writers of the links a solver gets. Penpa+'s answer-check and replay
+// links go through maketext_solve.
+const SOLVE_LINKS = ['maketext_solve', 'maketext_compsolve']
+
+const without = (entries, drop) => Object.fromEntries(Object.entries(entries).filter(([key, value]) => !drop(key, value)))
+
 // Every saved or shared form of a puzzle is written by one of Penpa+'s
-// `maketext*` methods. The preview is taken out while one runs, so a link never
-// carries it: on a unique board it is the solution.
-function hideFromSaves (pu) {
-  if (pu.savesGuarded) return
+// `maketext*` methods. While one runs it sees a Problem layer without the
+// preview, and a solve link's writer sees one without the marks too: on a
+// unique board either is the solution. The edit link and the duplicate keep
+// the marks, which a send holds as truth.
+export function guardLinks (pu) {
+  if (!pu || pu.linksGuarded) return
   const names = new Set()
   for (let at = pu; at && at !== Object.prototype; at = Object.getPrototypeOf(at)) {
     for (const name of Object.getOwnPropertyNames(at)) {
@@ -101,17 +109,46 @@ function hideFromSaves (pu) {
   }
   for (const name of names) {
     const write = pu[name]
+    const solving = SOLVE_LINKS.includes(name)
     pu[name] = function (...args) {
-      const held = (this.bridgePreview ?? []).filter((key) => this.pu_q.line[key] === PREVIEW_LINE)
-      for (const key of held) delete this.pu_q.line[key]
+      const { number, line } = this.pu_q
+      const preview = new Set(this.bridgePreview ?? [])
+      this.pu_q.line = without(line, (key, style) =>
+        (style === PREVIEW_LINE && preview.has(key)) || (solving && style === MARK_LINE))
+      if (solving) this.pu_q.number = without(number, (key, value) => isMark(value))
       try {
         return write.apply(this, args)
       } finally {
-        for (const key of held) this.pu_q.line[key] = PREVIEW_LINE
+        Object.assign(this.pu_q, { number, line })
       }
     }
   }
-  pu.savesGuarded = true
+  pu.linksGuarded = true
+}
+
+// Penpa+'s answer-check link for the board as a puzzle to solve: no marks, the
+// network `edges` as the answer in the Solution layer, and the answer check on
+// for lines only. `boxes` are the checkboxes of Penpa+'s answer check table.
+// The page's board and its check are put back.
+export function solveLink (pu, edges, boxes) {
+  guardLinks(pu)
+  const { line } = pu.pu_a
+  const { thermo } = pu.pu_q
+  const multi = pu.multisolution
+  const ticked = boxes.map((box) => box.checked)
+  // Green, the style Penpa+'s "Line" answer check compares.
+  pu.pu_a.line = Object.fromEntries(edges.map(([a, b]) => [`${a},${b}`, 3]))
+  // A solve link carries the Problem layer only.
+  pu.pu_q.thermo = [...thermo, ...pu.pu_a.thermo]
+  for (const box of boxes) box.checked = box.id === 'sol_loopline'
+  try {
+    return pu.maketext_solve_solution()
+  } finally {
+    pu.pu_a.line = line
+    pu.pu_q.thermo = thermo
+    boxes.forEach((box, i) => { box.checked = ticked[i] })
+    pu.multisolution = multi
+  }
 }
 
 // A line the setter has since changed is theirs, and stays.
