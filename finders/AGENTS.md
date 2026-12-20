@@ -36,7 +36,7 @@ because the checker reads them and nothing under `docs/research/` does
 
 | What | Where |
 |-|-|
-| Hunt driver: output directory, dedupe, resume, verify, load gate | `finders/hunt/driver.py`, `protocol.py` |
+| Hunt driver: hunt directory, dedupe, resume, verify, load gate | `finders/hunt/driver.py`, `protocol.py` |
 | Hunt files: lock, JSONL logs safe against a torn last line, atomic writes | `finders/hunt/hunt_files.py` |
 | Target-grid loop: add a step that holds on the target and fails on a second solution, until unique | `finders/hunt/target_loop.py` |
 | Board questions: feasible, unique, forced, enumerate, max, drop-one (CP-SAT) | `finders/query/` |
@@ -82,7 +82,7 @@ README before reusing anything there.
 - Before writing a new finder, start from `finders/hunt/`: the shared hunt
   protocol (a `typing.Protocol` of `propose`/`verify`/`record`/`key`/
   `symmetry`, and the `hunt` CLI's `run(finder, argv)`) that gives a fresh
-  hunt its output directory and dedupe for free. A hunt and its resume draw
+  hunt its hunt directory and dedupe for free. A hunt and its resume draw
   no pictures: `render DIR`, a driver subcommand beside `verify DIR`, does,
   for a finder that has `render(candidate)` (swap mechanics: `hunt_files.swap_dir`).
   `summary DIR` and `links DIR` are driver subcommands too (#121); the split

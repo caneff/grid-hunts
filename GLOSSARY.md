@@ -6,17 +6,36 @@ detail.
 
 ## Glossary
 
-- **finder** — code that searches for grids fitting a rule, under `finders/`.
-  Unlike **generation**, which builds one example's puzzle, a finder explores a
-  rule's space for candidates worth building on.
-- **hunt** — one run of a finder: it writes candidates and a summary to an
-  output directory. Not a finder: one finder runs many hunts.
+- **finder** — code under `finders/` that searches a rule's space for grids
+  worth building a puzzle on. One finder runs many **hunts**.
+- **hunt** — one run of a **finder** over a range of **seeds**, into one
+  **hunt directory**. It writes each **hit**, and it resumes after a kill.
 - **hunt protocol** — the shared contract a finder follows so every hunt writes
-  the same output directory, dedupes the same way, and can resume after a
-  kill. It carries no finder rule.
-- **finder rule** — a rule a finder states itself because gridfind has no layer
-  for it. It stays a finder rule until it is **promoted**: turned into a
-  gridfind layer with its fixtures.
+  the same **hunt directory**, dedupes the same way, and can resume after a
+  kill. It carries no **finder rule**.
+- **seed** — one step of a **hunt**: a random seed that steers one search and
+  yields at most one **candidate**. A hunt is a range of seeds (`--seeds 0:50`).
+- **candidate** — a grid a finder's search proposed for one seed, not yet
+  re-read. A **hit** is a candidate that passed the finder's `verify`.
+- **hunt directory** — the directory a **hunt** owns (its `--out`): its
+  run record, its hits and progress logs, and the renders and links made
+  from them afterwards. One hunt, one directory; a resume reuses it. Files
+  and their reader: `finders/hunt/hunt_files.py`, `hunt_dir.py`.
+  _Avoid_: output directory, for a hunt.
+- **preflight** — the written answers to the questions at the top of
+  `docs/agents/grid-finder-lessons.md`, kept as `preflight.md` in the hunt
+  directory. Without it the driver stops a long hunt.
+- **finder rule** — the rule a **finder** states and checks itself: what its
+  `propose` searches for and its `verify` re-reads with no solver. The
+  **hunt protocol** carries none. A **condition** is a finder rule given as
+  a flag.
+- **condition** — something every grid a run looks for must satisfy beyond
+  the puzzle's own rules: a finder's flag (the hybrid's `--circles`,
+  `--battenberg`) or a **board question**'s condition file
+  (`finders/query/conditions.py`).
+- **negative constraint** — the converse of a marking: every place the
+  marking could go and does not, its condition fails. Off unless Chris says
+  "negative". The hybrid's is `--battenberg-only`.
 - **board question** — one question asked of one fixed board: is it
   feasible, is it unique, list its solutions, the largest value of a named
   quantity, which clues can be dropped one at a time, or does a mark hold in
@@ -31,9 +50,9 @@ detail.
 
 ### U-Bahn terms (`finders/ubahn/`)
 
-U-Bahn is a pencil puzzle, not a sudoku. **Line** and **path** already mean
-other things above, so the U-Bahn finder never uses either word. Rules and
-sources: `docs/research/2026-10-10-u-bahn-cpsat-finder.md`.
+U-Bahn is a pencil puzzle, not a sudoku. The drawn route is the **network**,
+never a line or a path. Rules and sources:
+`docs/research/2026-10-10-u-bahn-cpsat-finder.md`.
 
 - **network** — the whole drawing of one U-Bahn solution: the set of edges
   that are on, an edge joining the centres of two orthogonally adjacent
@@ -53,15 +72,14 @@ sources: `docs/research/2026-10-10-u-bahn-cpsat-finder.md`.
   some puzzles also show a fifth, for blank. The finder records all five,
   and the **full set** is all of them. The blank number is the row's or
   column's length less the other four, so it tells the solver nothing new.
-  Not a **clue**, which is a ring cell of an outside-clue group.
 
-The hybrid lays Choco-Banana over a U-Bahn board (spec #781; rules read by
+The hybrid lays Choco-Banana over a U-Bahn board
+(caneff/sudokumaker-custom-constraints#781; rules read by
 `finders/ubahn/hybrid.py`). A **value** is what a cell is worth there: a grid
 cell's piece (blank 0, turn 1, straight 2, branch 3, cross 4), a number
-cell's outside number. A hybrid **region** is a maximal orthogonally connected
-set of cells whose values share a parity, grid cells and number cells
-together; it is not the region-building **region** below, which shares a
-digit.
+cell's outside number. A hybrid **region** is a maximal orthogonally
+connected set of cells whose values share a parity, grid cells and number
+cells together.
 
 - **number cell** — a cell of the board that holds one outside number. They
   lie in strips above the grid and to its left, one strip per kind: cross,
@@ -96,62 +114,40 @@ digit.
   even-odd over odd-even. `hybrid.checkerboard_windows` lists a grid's.
 - **Battenberg marking** — a condition on one window: it is a checkerboard
   window (spec #20; the finder's `--battenberg "CELLS"`). A window with no
-  marking is free, unless the **negative constraint** is on
-  (`--battenberg-only`): then every window with no marking is not a
+  marking is free unless the **negative constraint** is on: then it is not a
   checkerboard window, the windows in the number strips included.
 - **mirror set** — the image of a set of Battenberg markings under the
   reflection in the main diagonal, each window going to the window named by
   its top-left cell's image; the two sets are a **mirror pair**. Where the
   conditions keep the reflection, `hybrid_finder.py fewest-markings` solves
-  one set of a pair and copies the answer to the other. A set is always
-  spelled with its windows in board order, columns' number cells first.
+  one set of a pair and copies the answer to the other.
 - **engine** — a solver the hybrid's rules are written on, picked by the
-  finder's `--engine`: `cpsat`, `pysat-lazy` or `pysat-propagator`. Every
-  engine answers the same two calls, a grid for a seed and a classification.
-- **connectivity cut** — a clause added to a solve after it proposed a full
-  grid whose network is in several parts: it refuses that grid and the solve
-  goes on. Not the region-building **cut** in the glossary of
-  `caneff/sudokumaker-custom-constraints`.
+  finder's `--engine`. Every engine answers the same two calls, a grid for a
+  **seed** and a classification. The list and the default:
+  `finders/ubahn/hybrid_engines.py` (`ENGINES`, `DEFAULT_ENGINE`).
+- **connectivity cut** — a clause the `pysat-lazy` engine adds after a solve
+  proposed a full grid whose network is in several parts: it refuses that
+  grid and the solve goes on.
 
 ### Solver bridge terms (`finders/penpa_bridge/`)
 
+- **solver bridge** — the link from a Penpa+ setting page to a local solver
+  (spec #253): a **card** on the page asks, a **receiver** answers. Its one
+  genre so far is U-Bahn with slow thermometers (`finders/ubahn/thermo_solve.py`).
+- **card** — the bridge's panel on the Penpa+ page: it reads the board,
+  sends it with any light-blue marks, and draws the answer.
+- **receiver** — the local HTTP server that answers the card
+  (`bridge_server.py`; `ACTIONS` is what it can be asked).
 - **light-blue mark** — a bridge mark in the Problem layer of the Penpa+ page
   (a number cell's values, or a line), held as truth on every send until it
-  is cleared ("Clear marks first" clears them before the send). Not a **mark** as the halver and Doppelganger sections use it:
+  is cleared ("Clear marks first" clears them before the send). Not a **mark** as the halver section uses it:
   that one is checked and never posted as a constraint.
-
-### Banabner terms (`archive/finders/banabner/`)
-
-Dutch Chocolate Banabner is a sudoku with a chocolate and banana shading
-(spec #758; rules read by `archive/finders/renbanana_verify.py` at difference 4 with
-the nabner rule). **Chocolate**, **banana** and **circle** above are the
-U-Bahn hybrid's; here they mean the following.
-
-- **group** — a maximal orthogonally connected set of cells of one shading.
-  A **chocolate group** is a rectangle; a **banana group** is not one.
-- **Dutch Chocolate** — the chocolate rule: two orthogonally adjacent
-  chocolate cells hold digits at least 4 apart. Renbanana's German Chocolate
-  asks for 5.
-- **nabner** — the banana rule: no two digits of one banana group are equal
-  or consecutive. The reverse of Renbanana's renban, where a group's digits
-  are a run. A nabner group holds at most five cells, and a 5-cell one holds
-  exactly 1, 3, 5, 7 and 9.
-- **circle** — a cell whose digit equals the number of cells in its group,
-  chocolate or banana.
-- **forced circle** — the circle on the 5 of a 5-cell banana group. Every
-  such group has one whatever the shading, so it tells the solver nothing.
-- **lineup** — the page that shows every checked grid of a puzzle type as a
-  card, with filters and sorts: `archive/finders/banabner/build_lineup.py` builds the
-  Banabner Lineup, `archive/finders/renbanana/tools/build_lineup.py` Renbanana's.
-- **circle score** — the number a lineup ranks its grids by. On the Banabner
-  Lineup it is the number of groups holding a circle, forced circles left
-  out.
 
 ### Halver + between-line terms (`finders/halver_between/`)
 
 A classic 9x9 sudoku with hidden halvers and between lines (spec #39).
-**Line** and **circle** already mean other things above; in this section,
-and only here, they mean the following.
+**Circle** already means a hybrid condition above; in this section, and only
+here, **line** and **circle** mean the following.
 
 - **halver** — one of nine cells, one per row, column and box, whose digits
   are 1 to 9 once each. The solver is not told which cells they are, so their
@@ -206,27 +202,3 @@ do not apply here; in this section, and only here, these mean the following.
   may sit on both sides of the diamonds' range, and its cells take the
   board's extreme values (the halved 1, the plain 9) as freely as any other.
 
-### Doppelganger + Full Rank terms (`archive/finders/doppelganger_rank/`)
-
-A 9x9 Doppelganger sudoku with Full Rank clues. Rules and sources:
-`docs/research/2026-10-22-doppelganger-full-rank-rules.md`. **Clue** and
-**value** already mean other things above; in this section they mean the
-following.
-
-- **doppelganger** — the board rule: every row, column and box holds one 0
-  and eight of the digits 1 to 9. The solver is not told where the 0s are.
-- **missing digit** — the one digit of 1 to 9 that a row, column or box does
-  not hold. No two rows miss the same digit, nor two columns, nor two boxes;
-  a 0's row, column and box miss three different digits.
-- **notespace** — the cells outside the grid where the solver writes the
-  missing digits: one cell per row in a strip right of the grid, one per
-  column in a strip below it, and a 3x3 for the boxes.
-- **rank clue** (**clue** here) — a number outside the grid at one end of a
-  row or column: the rank, 1 the lowest, of the number that row or column
-  makes read away from the clue, among the 36 numbers the 9 rows and 9
-  columns make read both ways. A 0 is read as the digit 0, so every number
-  has nine digits. Equal numbers share a rank: a number's rank is 1 more
-  than how many of the 36 are strictly smaller.
-- **mark** — a digit Chris entered on the opening board as a deduction from
-  its clues, in the grid or the notespace: checked against every solution,
-  never posted as a constraint. The halver section's **mark** in this rule.
