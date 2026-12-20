@@ -22,15 +22,15 @@ unique one is the loop's first 3 lines. The four-diamond board has no
 solution and no fixture line beyond its six; the 23-line board alone, the
 unique fixture's first 23 lines, is in `test_unique_23.py`, which is slow.
 
-    uv run finders/halver_lockout/test_brute.py
+    uv run pytest finders/halver_lockout/test_brute.py
 """
 
 import functools
-import json
 import sys
 import time
 from pathlib import Path
 
+import pytest
 from ortools.sat.python import cp_model
 
 HERE = Path(__file__).resolve().parent
@@ -119,115 +119,110 @@ def extend(path):
                 yield [*path, step]
 
 
-paths, every = [[cell] for cell in cells], set()
-for size in (2, 3, 4):
-    paths = [longer for path in paths for longer in extend(path)]
-    if size > 2:
-        every |= {min(tuple(p), tuple(reversed(p))) for p in paths}
-assert len(every) == 204 + 882, len(every)
-
-statuses = {}
-for path in sorted(every):
-    line = Line(path[0], tuple(path[1:-1]), path[-1])
-    got = agree([line], 4, (2, 2), gap=2)
-    statuses[got] = statuses.get(got, 0) + 1
-assert set(statuses) == {"infeasible", "not_unique"}, statuses
-
-# At the 9x9 gap of 4, a 4x4 line has no solution from either check.
-for path in sorted(every)[:20]:
-    line = Line(path[0], tuple(path[1:-1]), path[-1])
-    assert agree([line], 4, (2, 2), gap=4) == "infeasible", line
-
-# The 9x9 fixtures: each status, with the same solutions from both checks.
-for name, expected in [
-    ("infeasible", "infeasible"),
-    ("unique", "unique"),
-    ("not_unique", "not_unique"),
-    ("four_diamonds", "infeasible"),
-]:
-    lines = rules.load_lines(HERE / "fixtures" / f"{name}.json")
-    assert agree(lines, 9, (3, 3), gap=rules.GAP, limit=50) == expected, name
-
-# The unique fixture's one answer is the CP-SAT check's.
-unique = rules.load_lines(HERE / "fixtures" / "unique.json")
-answer = uniqueness(rules.RuleModel(unique), time_limit=60)
-assert answer.status == "unique", answer.status
-assert brute_solutions(unique, 9, (3, 3), rules.GAP, 2) == {answer.first}
-
-# Four diamonds joined pairwise by six lines have no solution: four values
-# each at least 4 from the others span 12, and values run 0.5 to 9. The
-# search says so within a minute (#59).
-four = rules.load_lines(HERE / "fixtures" / "four_diamonds.json")
-assert uniqueness(rules.RuleModel(four), time_limit=60).status == "infeasible"
-found = brute.solutions(four, 9, (3, 3), limit=2, deadline=time.monotonic() + 60)
-assert found == [], found
-
-# A deadline already past stops the search before its first node: no count,
-# never a short one read as a count.
-try:
-    brute.solutions(unique, 9, (3, 3), limit=2, deadline=time.monotonic() - 1)
-except brute.OutOfTime:
-    pass
-else:
-    raise AssertionError("a search past its deadline returned a count")
-
-# A deadline that passes mid-search stops it too: the 23-line board takes
-# minutes, so a tenth of a second is never enough.
-board_23 = rules.load_lines(HERE / "fixtures" / "unique_23.json")
-try:
-    brute.solutions(board_23, 9, (3, 3), limit=2, deadline=time.monotonic() + 0.1)
-except brute.OutOfTime:
-    pass
-else:
-    raise AssertionError("a search past its deadline returned a count")
-
-# A search that ends after its deadline, between two of the C search's clock
-# reads, returns no count either: the clock read after the call says the
-# deadline has passed.
-start = time.monotonic()
-reads = iter([start, start + 10])
-try:
-    brute.solutions(
-        four,
-        9,
-        (3, 3),
-        limit=2,
-        deadline=start + 5,
-        search=functools.partial(
-            halver_brute_c.solutions, clock=lambda: next(reads, start + 10)
-        ),
-    )
-except brute.OutOfTime:
-    pass
-else:
-    raise AssertionError("a search that ended past its deadline returned a count")
-
-# The C search's arrays hold a 9x9 board and 256 lines: anything larger is
-# refused before the C code is called.
-for n, count in [(10, 1), (9, 257)]:
-    try:
-        brute.solutions([Line((0, 0), ((0, 1),), (0, 2))] * count, n, (3, 3), 2)
-    except ValueError as error:
-        assert "the C search takes up to 9x9 and 256 lines" in str(error), error
-    else:
-        raise AssertionError(f"a {n}x{n} board with {count} lines reached the C search")
-
 # The C search loads through the shared loader (#144): with no gcc on PATH, a library
 # that has to be built raises the loader's named error, not a raw FileNotFoundError.
 import os
 import tempfile
 
-with tempfile.TemporaryDirectory() as tmp:
-    saved_so, saved_path = halver_brute_c.SO, os.environ["PATH"]
-    halver_brute_c.SO = Path(tmp) / "target" / "halver_brute.so"
-    os.environ["PATH"] = tmp
-    try:
-        halver_brute_c._load()
-    except halver_brute_c.c_library.CBuildError as error:
-        assert "no gcc on PATH" in str(error), error
-    else:
-        raise AssertionError("halver_brute_c built a library with no gcc on PATH")
-    finally:
-        halver_brute_c.SO, os.environ["PATH"] = saved_so, saved_path
 
-print("ok", json.dumps(statuses, sort_keys=True))
+def test_brute_agrees_with_the_model_on_random_lines():
+    paths, every = [[cell] for cell in cells], set()
+    for size in (2, 3, 4):
+        paths = [longer for path in paths for longer in extend(path)]
+        if size > 2:
+            every |= {min(tuple(p), tuple(reversed(p))) for p in paths}
+    assert len(every) == 204 + 882, len(every)
+
+    statuses = {}
+    for path in sorted(every):
+        line = Line(path[0], tuple(path[1:-1]), path[-1])
+        got = agree([line], 4, (2, 2), gap=2)
+        statuses[got] = statuses.get(got, 0) + 1
+    assert set(statuses) == {"infeasible", "not_unique"}, statuses
+
+    # At the 9x9 gap of 4, a 4x4 line has no solution from either check.
+    for path in sorted(every)[:20]:
+        line = Line(path[0], tuple(path[1:-1]), path[-1])
+        assert agree([line], 4, (2, 2), gap=4) == "infeasible", line
+
+
+def test_the_9x9_fixtures_each_status_with_the_same_solutions():
+    # The 9x9 fixtures: each status, with the same solutions from both checks.
+    for name, expected in [
+        ("infeasible", "infeasible"),
+        ("unique", "unique"),
+        ("not_unique", "not_unique"),
+        ("four_diamonds", "infeasible"),
+    ]:
+        lines = rules.load_lines(HERE / "fixtures" / f"{name}.json")
+        assert agree(lines, 9, (3, 3), gap=rules.GAP, limit=50) == expected, name
+
+
+def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
+    # The unique fixture's one answer is the CP-SAT check's.
+    unique = rules.load_lines(HERE / "fixtures" / "unique.json")
+    answer = uniqueness(rules.RuleModel(unique), time_limit=60)
+    assert answer.status == "unique", answer.status
+    assert brute_solutions(unique, 9, (3, 3), rules.GAP, 2) == {answer.first}
+
+    # Four diamonds joined pairwise by six lines have no solution: four values
+    # each at least 4 from the others span 12, and values run 0.5 to 9. The
+    # search says so within a minute (#59).
+    four = rules.load_lines(HERE / "fixtures" / "four_diamonds.json")
+    assert uniqueness(rules.RuleModel(four), time_limit=60).status == "infeasible"
+    found = brute.solutions(four, 9, (3, 3), limit=2, deadline=time.monotonic() + 60)
+    assert found == [], found
+
+    # A deadline already past stops the search before its first node: no count,
+    # never a short one read as a count.
+    with pytest.raises(brute.OutOfTime):
+        brute.solutions(unique, 9, (3, 3), limit=2, deadline=time.monotonic() - 1)
+
+    # A deadline that passes mid-search stops it too: the 23-line board takes
+    # minutes, so a tenth of a second is never enough.
+    board_23 = rules.load_lines(HERE / "fixtures" / "unique_23.json")
+    with pytest.raises(brute.OutOfTime):
+        brute.solutions(board_23, 9, (3, 3), limit=2, deadline=time.monotonic() + 0.1)
+
+    # A search that ends after its deadline, between two of the C search's clock
+    # reads, returns no count either: the clock read after the call says the
+    # deadline has passed.
+    start = time.monotonic()
+    reads = iter([start, start + 10])
+    with pytest.raises(brute.OutOfTime):
+        brute.solutions(
+            four,
+            9,
+            (3, 3),
+            limit=2,
+            deadline=start + 5,
+            search=functools.partial(
+                halver_brute_c.solutions, clock=lambda: next(reads, start + 10)
+            ),
+        )
+
+
+def test_the_c_search_s_arrays_hold_a_9x9_board_and_256_lines():
+    # The C search's arrays hold a 9x9 board and 256 lines: anything larger is
+    # refused before the C code is called.
+    for n, count in [(10, 1), (9, 257)]:
+        with pytest.raises(ValueError) as caught:
+            brute.solutions([Line((0, 0), ((0, 1),), (0, 2))] * count, n, (3, 3), 2)
+        assert "the C search takes up to 9x9 and 256 lines" in str(caught.value), (
+            caught.value
+        )
+
+
+def test_a_failed_c_build_is_reported():
+    with tempfile.TemporaryDirectory() as tmp:
+        saved_so, saved_path = halver_brute_c.SO, os.environ["PATH"]
+        halver_brute_c.SO = Path(tmp) / "target" / "halver_brute.so"
+        os.environ["PATH"] = tmp
+        try:
+            halver_brute_c._load()
+        except halver_brute_c.c_library.CBuildError as error:
+            assert "no gcc on PATH" in str(error), error
+        else:
+            raise AssertionError("halver_brute_c built a library with no gcc on PATH")
+        finally:
+            halver_brute_c.SO, os.environ["PATH"] = saved_so, saved_path

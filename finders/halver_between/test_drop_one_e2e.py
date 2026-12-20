@@ -12,7 +12,7 @@ capped answers and calls no line droppable.
 WHAT A GREEN RUN DOES NOT COVER: whether the picture reads well to Chris,
 and how the link reads once opened in sudokumaker.app.
 
-    uv run finders/halver_between/test_drop_one_e2e.py
+    uv run pytest finders/halver_between/test_drop_one_e2e.py
 """
 
 import json
@@ -81,7 +81,7 @@ def own_points(names):
     return points
 
 
-def main():
+def test_drop_one_e2e():
     names = json.loads(UNIQUE.read_text())
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint():
         out = Path(tmp) / "out"
@@ -99,7 +99,6 @@ def main():
             assert (out / a["picture"]).is_file(), a
             links = (out / a["links"]).read_text().split()
             assert links and all(SHORT_LINK.fullmatch(x) for x in links), links
-        print("ok: drop-one on unique_9x9.json gives lines 7, 14 and 15, complete")
 
         image = Image.open(out / end["picture"]).convert("RGB")
         owned = own_points(names)
@@ -111,7 +110,6 @@ def main():
         last = r.stdout.strip().splitlines()[-1]
         first = last.removeprefix("pictures: ").split()[0]
         assert first == str(out / end["picture"]), last
-        print("ok: the closing picture draws exactly the droppable lines in colour")
 
         out = Path(tmp) / "capped"
         r = run(out, "--time-limit", "1e-9")
@@ -125,9 +123,3 @@ def main():
             "capped",
             [],
         ), end
-        print("ok: a tiny time limit labels drop-one capped and drops nothing")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

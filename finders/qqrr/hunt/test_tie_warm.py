@@ -5,7 +5,7 @@ Seams: TieFinder.warm_hits (the order and the forbidden filter), chan_big.build
 (the hint the model carries), and the CLI's run.json (which grid it warm-started from).
 One CP-SAT worker, a 1 s cap; a few seconds in all.
 
-    uv run finders/qqrr/hunt/test_tie_warm.py
+    uv run pytest finders/qqrr/hunt/test_tie_warm.py
 """
 
 import json
@@ -23,7 +23,7 @@ import hunt_common as hc
 # isort: split
 import chan_big
 import tie_finder
-from cli_checks import check, finish, run_cli
+from cli_checks import run_cli
 from sudoku_kit import cpsat
 
 # Found by chan_big.py in the 34-36 hunt (docs/research/2026-09-22-qqrr-tie-r5c1.md).
@@ -45,190 +45,192 @@ def source(root, name, records):
     return str(d)
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    a = source(
-        tmp,
-        "a",
-        [
-            rec(G_FAR, "r6c6", "bl"),
-            rec(G_WINDOW, "r7c7", "bl"),
-            rec(G_CORNER, "r1c1", "tr"),
-            rec(G_SAME, "r7c7", "tr"),
-            rec(SEED, "r7c7", "tr", hunt="r5c1"),
-        ],
-    )
-    # a second directory is read too
-    b = source(tmp, "b", [rec(G_FAR, "r6c6", "bl")])
+def test_a_grid_of_another_hunt_is_never_a_hint():
+    with tempfile.TemporaryDirectory() as tmp:
+        a = source(
+            tmp,
+            "a",
+            [
+                rec(G_FAR, "r6c6", "bl"),
+                rec(G_WINDOW, "r7c7", "bl"),
+                rec(G_CORNER, "r1c1", "tr"),
+                rec(G_SAME, "r7c7", "tr"),
+                rec(SEED, "r7c7", "tr", hunt="r5c1"),
+            ],
+        )
+        # a second directory is read too
+        b = source(tmp, "b", [rec(G_FAR, "r6c6", "bl")])
 
-    f = tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True, [a, b])
-    got = [h[2] for h in f.warm_hits()]
-    check("a grid of another hunt is never a hint", SEED not in got)
-    check("the same window and corner comes first", got[0] == G_SAME)
-    check(
-        "the grid that fails the criterion comes after every passing one",
-        got[-1] == G_WINDOW,
-    )
-    check(
-        "then nearer before farther among those that pass",
-        got == [G_SAME, G_CORNER, G_FAR, G_FAR, G_WINDOW],
-    )
+        f = tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True, [a, b])
+        got = [h[2] for h in f.warm_hits()]
+        assert SEED not in got, "a grid of another hunt is never a hint"
+        assert got[0] == G_SAME, "the same window and corner comes first"
+        assert got[-1] == G_WINDOW, (
+            "the grid that fails the criterion comes after every passing one"
+        )
+        assert got == [G_SAME, G_CORNER, G_FAR, G_FAR, G_WINDOW], (
+            "then nearer before farther among those that pass"
+        )
 
-    f.found.append(G_SAME.replace("/", ""))
-    got = [h[2] for h in f.warm_hits()]
-    check("a grid the run forbids is never the hint", G_SAME not in got)
-    check("the next nearest takes its place", got[0] == G_CORNER)
+        f.found.append(G_SAME.replace("/", ""))
+        got = [h[2] for h in f.warm_hits()]
+        assert G_SAME not in got, "a grid the run forbids is never the hint"
+        assert got[0] == G_CORNER, "the next nearest takes its place"
 
-    # propose builds the model and solves it. A solver that gives up at once
-    # hands back the model propose built; the grid that model is hinted with is
-    # what propose asked build to warm-start from, read off the hint by cell.
-    def proposed_hint(finder):
-        models = []
+        # propose builds the model and solves it. A solver that gives up at once
+        # hands back the model propose built; the grid that model is hinted with is
+        # what propose asked build to warm-start from, read off the hint by cell.
+        def proposed_hint(finder):
+            models = []
 
-        class GivesUp:
-            parameters = types.SimpleNamespace(num_workers=None)
+            class GivesUp:
+                parameters = types.SimpleNamespace(num_workers=None)
 
-            def Solve(self, m):
-                models.append(m)
-                return cpsat.UNKNOWN
+                def Solve(self, m):
+                    models.append(m)
+                    return cpsat.UNKNOWN
 
-        real, cpsat.solver = cpsat.solver, lambda *a, **kw: GivesUp()
-        try:
-            finder.workers = 1  # the driver sets it
-            finder.propose(random.Random(0))
-        finally:
-            cpsat.solver = real
-        (m,) = models
-        proto = m.Proto()
-        hinted = {
-            proto.variables[i].name: v
-            for i, v in zip(
-                proto.solution_hint.vars, proto.solution_hint.values, strict=True
+            real, cpsat.solver = cpsat.solver, lambda *a, **kw: GivesUp()
+            try:
+                finder.workers = 1  # the driver sets it
+                finder.propose(random.Random(0))
+            finally:
+                cpsat.solver = real
+            (m,) = models
+            proto = m.Proto()
+            hinted = {
+                proto.variables[i].name: v
+                for i, v in zip(
+                    proto.solution_hint.vars, proto.solution_hint.values, strict=True
+                )
+            }
+            return "/".join(
+                "".join(str(hinted[f"x{r}{c}"]) for c in range(9)) for r in range(9)
             )
+
+        g = tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True, [a])
+        assert proposed_hint(g) == G_SAME, (
+            "propose hints the model with the nearest grid"
+        )
+        g.found.append(G_SAME.replace("/", ""))
+        assert proposed_hint(g) == G_CORNER, (
+            "after a find, propose hints with the nearest grid the run does not forbid"
+        )
+        assert (
+            proposed_hint(tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True)) == SEED
+        ), "without --warm-from, propose hints with the hunt's seed grid"
+
+        q, warm_from, _ = chan_big.build(
+            "r1c5",
+            "r7c7",
+            "tr",
+            {"tables", "hint", "warm", "criteria=q34"},
+            hits=f.warm_hits(),
+        )
+        assert warm_from[2] == G_CORNER, (
+            "build's warm_from is the first hit it was given"
+        )
+        hinted = dict(
+            zip(
+                q.m.Proto().solution_hint.vars,
+                q.m.Proto().solution_hint.values,
+                strict=True,
+            )
+        )
+        want = {
+            q.x[r][c].Index(): int(d)
+            for r, row in enumerate(G_CORNER.split("/"))
+            for c, d in enumerate(row)
         }
-        return "/".join(
-            "".join(str(hinted[f"x{r}{c}"]) for c in range(9)) for r in range(9)
+        assert all(hinted.get(i) == d for i, d in want.items()), (
+            "the model's hint is that grid"
         )
 
-    g = tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True, [a])
-    check("propose hints the model with the nearest grid", proposed_hint(g) == G_SAME)
-    g.found.append(G_SAME.replace("/", ""))
-    check(
-        "after a find, propose hints with the nearest grid the run does not forbid",
-        proposed_hint(g) == G_CORNER,
-    )
-    check(
-        "without --warm-from, propose hints with the hunt's seed grid",
-        proposed_hint(tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True)) == SEED,
-    )
-
-    q, warm_from, _ = chan_big.build(
-        "r1c5",
-        "r7c7",
-        "tr",
-        {"tables", "hint", "warm", "criteria=q34"},
-        hits=f.warm_hits(),
-    )
-    check("build's warm_from is the first hit it was given", warm_from[2] == G_CORNER)
-    hinted = dict(
-        zip(
-            q.m.Proto().solution_hint.vars,
-            q.m.Proto().solution_hint.values,
-            strict=True,
+        q, warm_from, _ = chan_big.build("r1c5", "r7c7", "tr", {"tables", "hint"})
+        assert warm_from is None, "without warm hits build reports no warm start"
+        seed_hint = dict(
+            zip(
+                q.m.Proto().solution_hint.vars,
+                q.m.Proto().solution_hint.values,
+                strict=True,
+            )
         )
-    )
-    want = {
-        q.x[r][c].Index(): int(d)
-        for r, row in enumerate(G_CORNER.split("/"))
-        for c, d in enumerate(row)
-    }
-    check(
-        "the model's hint is that grid",
-        all(hinted.get(i) == d for i, d in want.items()),
-    )
-
-    q, warm_from, _ = chan_big.build("r1c5", "r7c7", "tr", {"tables", "hint"})
-    check("without warm hits build reports no warm start", warm_from is None)
-    seed_hint = dict(
-        zip(
-            q.m.Proto().solution_hint.vars,
-            q.m.Proto().solution_hint.values,
-            strict=True,
-        )
-    )
-    check(
-        "... and the hint is the hunt's seed grid",
-        all(
+        assert all(
             seed_hint.get(q.x[r][c].Index()) == int(d)
             for r, row in enumerate(SEED.split("/"))
             for c, d in enumerate(row)
-        ),
-    )
+        ), "... and the hint is the hunt's seed grid"
 
-    f = tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True, [a])
-    cand = tie_finder.Candidate(
-        tuple(int(d) for d in G_SAME if d != "/"), "r1c5", "r7c7", "tr", True, G_CORNER
-    )
-    saved = f.record(cand)
-    check(
-        "an example records the grid its solve was hinted with",
-        saved["warm"] == G_CORNER,
-    )
-    check("... and reads it back", f.candidate_from_record(saved).warm == G_CORNER)
-    check(
-        "config names the sources and the starting grid",
-        {k: v for k, v in f.config["warm_from"].items() if k != "order"}
-        == {"dirs": [a], "grid": G_SAME, "ten": "r7c7", "corner": "tr"},
-    )
-    check(
-        "without a source the config has no warm_from key",
-        "warm_from" not in tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True).config,
-    )
+        f = tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True, [a])
+        cand = tie_finder.Candidate(
+            tuple(int(d) for d in G_SAME if d != "/"),
+            "r1c5",
+            "r7c7",
+            "tr",
+            True,
+            G_CORNER,
+        )
+        saved = f.record(cand)
+        assert saved["warm"] == G_CORNER, (
+            "an example records the grid its solve was hinted with"
+        )
+        assert f.candidate_from_record(saved).warm == G_CORNER, "... and reads it back"
+        assert {k: v for k, v in f.config["warm_from"].items() if k != "order"} == {
+            "dirs": [a],
+            "grid": G_SAME,
+            "ten": "r7c7",
+            "corner": "tr",
+        }, "config names the sources and the starting grid"
+        assert (
+            "warm_from"
+            not in tie_finder.TieFinder("r1c5", "r7c7", "tr", 1, True).config
+        ), "without a source the config has no warm_from key"
 
-    def cli(*args):
-        return run_cli(HERE / "tie_finder.py", *args)
+        def cli(*args):
+            return run_cli(HERE / "tie_finder.py", *args)
 
-    base = [
-        "--seeds=0:1",
-        "--workers",
-        "1",
-        "--hunt",
-        "r1c5",
-        "--ten",
-        "r7c7",
-        "--corner",
-        "tr",
-        "--timeout",
-        "1",
-        "--q34",
-    ]
-    out = Path(tmp) / "hunt"
-    r = cli("--out", str(out), *base, "--warm-from", a, b)
-    check("a warm hunt exits 0", r.returncode == 0)
-    cfg = json.loads((out / "run.json").read_text())["config"]
-    check(
-        "run.json records the grid it warm-started from",
-        cfg["warm_from"]["grid"] == G_SAME,
-    )
+        base = [
+            "--seeds=0:1",
+            "--workers",
+            "1",
+            "--hunt",
+            "r1c5",
+            "--ten",
+            "r7c7",
+            "--corner",
+            "tr",
+            "--timeout",
+            "1",
+            "--q34",
+        ]
+        out = Path(tmp) / "hunt"
+        r = cli("--out", str(out), *base, "--warm-from", a, b)
+        assert r.returncode == 0, "a warm hunt exits 0"
+        cfg = json.loads((out / "run.json").read_text())["config"]
+        assert cfg["warm_from"]["grid"] == G_SAME, (
+            "run.json records the grid it warm-started from"
+        )
 
-    out2 = Path(tmp) / "plain"
-    cli("--out", str(out2), *base)
-    check(
-        "without --warm-from, run.json has no warm_from",
-        "warm_from" not in json.loads((out2 / "run.json").read_text())["config"],
-    )
+        out2 = Path(tmp) / "plain"
+        cli("--out", str(out2), *base)
+        assert (
+            "warm_from" not in json.loads((out2 / "run.json").read_text())["config"]
+        ), "without --warm-from, run.json has no warm_from"
 
-    empty = source(tmp, "empty", [rec(G_SAME, "r7c7", "tr", hunt="r5c1")])
-    r = cli("--out", str(Path(tmp) / "none"), *base, "--warm-from", empty)
-    check("a source with no grid for this hunt refuses (exit 2)", r.returncode == 2)
-    check("... saying it holds no r1c5 grid", "holds no r1c5 grid" in r.stderr)
-    r = cli(
-        "--out",
-        str(Path(tmp) / "gone"),
-        *base,
-        "--warm-from",
-        str(Path(tmp) / "missing"),
-    )
-    check("a source that is not a hunt directory refuses (exit 2)", r.returncode == 2)
-    check("... saying it has no examples.jsonl", "has no examples.jsonl" in r.stderr)
-
-finish()
+        empty = source(tmp, "empty", [rec(G_SAME, "r7c7", "tr", hunt="r5c1")])
+        r = cli("--out", str(Path(tmp) / "none"), *base, "--warm-from", empty)
+        assert r.returncode == 2, "a source with no grid for this hunt refuses (exit 2)"
+        assert "holds no r1c5 grid" in r.stderr, "... saying it holds no r1c5 grid"
+        r = cli(
+            "--out",
+            str(Path(tmp) / "gone"),
+            *base,
+            "--warm-from",
+            str(Path(tmp) / "missing"),
+        )
+        assert r.returncode == 2, (
+            "a source that is not a hunt directory refuses (exit 2)"
+        )
+        assert "has no examples.jsonl" in r.stderr, (
+            "... saying it has no examples.jsonl"
+        )

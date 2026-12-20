@@ -17,7 +17,7 @@ in the output directory:
 
 WHAT A GREEN RUN DOES NOT COVER: whether the picture reads well to Chris.
 
-    uv run finders/halver_between/test_forced_e2e.py
+    uv run pytest finders/halver_between/test_forced_e2e.py
 """
 
 import json
@@ -85,7 +85,7 @@ def ring(image, cell):
     return image.getpixel((x, MARGIN + r * CELL + CELL // 2))
 
 
-def main():
+def test_forced_e2e():
     lines = rules.load_lines(e2e.BOARD)
     marks = json.loads(MARKS.read_text())
     assert len(marks) == 23, len(marks)
@@ -97,7 +97,6 @@ def main():
         assert [a["mark"] for a in found] == marks, found
         verdicts = [(a["status"], a["label"]) for a in found]
         assert verdicts == [("held", "complete")] * 23, verdicts
-        print("ok: all 23 of Chris's marks held, complete, as the recorded list says")
 
         more = Path(tmp) / "more.json"
         more.write_text(json.dumps([mark for mark, _ in MORE_MARKS]))
@@ -141,7 +140,6 @@ def main():
             else:
                 assert not mark_reads(mark, solution), (mark, values)
             assert links == [e2e.board_with(values)], answer
-        print("ok: each counterexample breaks its mark, ringed, with its link")
 
         out = Path(tmp) / "capped"
         r = run(out, "--marks", str(more), "--time-limit", "1e-9")
@@ -151,7 +149,6 @@ def main():
         for answer in capped:
             assert (answer["status"], answer["label"]) == ("timeout", "capped"), answer
             assert (out / answer["picture"]).is_file(), answer
-        print("ok: a tiny time limit gives capped answers, never held")
 
         for name, text, reason in (
             ("object", json.dumps(MORE_MARKS[0][0]), "not a list of marks"),
@@ -167,9 +164,3 @@ def main():
             assert f"{bad}: " in r.stderr and reason in r.stderr, (name, r.stderr)
             assert "Traceback" not in r.stderr, r.stderr
             assert not out.exists(), out
-        print("ok: a malformed marks file is refused, naming the file and reason")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

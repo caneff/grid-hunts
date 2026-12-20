@@ -6,7 +6,6 @@ from pathlib import Path
 from ortools.sat.python import cp_model
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cli_checks import check, finish
 from minimizer import strip
 from sudoku_kit.uniqueness import check_uniqueness
 
@@ -31,21 +30,22 @@ def is_unique(givens):
     return check_uniqueness(m, [x[c] for c in CELLS]).unique
 
 
-check("the fully given puzzle is unique (sanity)", is_unique(SOLUTION))
+def test_the_fully_given_puzzle_is_unique_sanity():
+    assert is_unique(SOLUTION), "the fully given puzzle is unique (sanity)"
 
-stripped = strip(SOLUTION, keep=set(), test=is_unique)
-check("at least one given was removed", len(stripped) < len(SOLUTION))
-check("the stripped puzzle is still unique", is_unique(stripped))
-check(
-    "every remaining given is a real given, not an invented value",
-    set(stripped.items()) <= set(SOLUTION.items()),
-)
-check(
-    "stripping this 2x2 Latin square reaches its true minimum: one clue",
-    len(stripped) == 1,
-)
 
-kept = strip(SOLUTION, keep={(0, 0)}, test=is_unique)
-check("a kept item survives stripping", (0, 0) in kept)
+def test_at_least_one_given_was_removed():
+    stripped = strip(SOLUTION, keep=set(), test=is_unique)
+    assert len(stripped) < len(SOLUTION), "at least one given was removed"
+    assert is_unique(stripped), "the stripped puzzle is still unique"
+    assert set(stripped.items()) <= set(SOLUTION.items()), (
+        "every remaining given is a real given, not an invented value"
+    )
+    assert len(stripped) == 1, (
+        "stripping this 2x2 Latin square reaches its true minimum: one clue"
+    )
 
-finish()
+
+def test_a_kept_item_survives_stripping():
+    kept = strip(SOLUTION, keep={(0, 0)}, test=is_unique)
+    assert (0, 0) in kept, "a kept item survives stripping"

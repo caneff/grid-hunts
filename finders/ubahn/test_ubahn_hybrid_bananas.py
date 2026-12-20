@@ -11,11 +11,10 @@ blank strip on 6x6, by seed.
 
 One worker.
 
-A slow test, outside the gate: `just test-slow` runs it (tests/all.sh's
-`finder_slow`). Its time on one core is in
+A slow test, outside the gate: `just test-slow` runs it. Its time on one core is in
 `docs/research/2026-10-22-ubahn-suite-times.md`.
 
-    uv run finders/ubahn/test_ubahn_hybrid_bananas.py
+    uv run pytest finders/ubahn/test_ubahn_hybrid_bananas.py
 """
 
 import sys
@@ -26,19 +25,23 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import json
 import random
-import tempfile
 
 import brute
 import hybrid
 import hybrid_engines
 import hybrid_sat
 import network
+import pytest
 import time_bananas
-from cli_checks import check, finish, run_cli
+from cli_checks import run_cli
+
+pytestmark = pytest.mark.slow
 
 FINDER = HERE / "hybrid_finder.py"
 BOARD = ["--rows", "4", "--cols", "4", "--timeout", "20"]
 TIME_LIMIT = 20.0
+# The engines that take the condition.
+BANANA_ENGINES = hybrid_engines.taking("min_bananas")
 R2C4 = frozenset({(1, 3)})
 WORDS = ("infeasible", "unique", "not_unique")
 
@@ -62,70 +65,62 @@ TWO = {by_drawing(picture) for picture in TWO_BANANAS}
 ONE = by_drawing(ONE_BANANA)
 
 
-def test_reader():
+def test_the_reader_counts_banana_regions():
     for net in TWO:
-        check(
-            "the reader passes a grid with two banana regions asked for two",
-            hybrid.failures(net, hybrid.Conditions(4, 4, min_bananas=2)) == [],
+        assert hybrid.failures(net, hybrid.Conditions(4, 4, min_bananas=2)) == [], (
+            "the reader passes a grid with two banana regions asked for two"
         )
-        check(
-            "the reader refuses it asked for three, by name",
-            hybrid.failures(net, hybrid.Conditions(4, 4, min_bananas=3))
-            == ["2 banana regions, fewer than the 3 asked for"],
-        )
-    check(
-        "the reader refuses a grid with one banana region asked for two",
+        assert hybrid.failures(net, hybrid.Conditions(4, 4, min_bananas=3)) == [
+            "2 banana regions, fewer than the 3 asked for"
+        ], "the reader refuses it asked for three, by name"
+    assert (
         hybrid.why_not_hybrid(ONE, hybrid.Conditions(4, 4, min_bananas=2))
-        == "1 banana region, fewer than the 2 asked for",
-    )
-    check(
-        "a network that is none is refused on that alone",
-        hybrid.failures(frozenset(), hybrid.Conditions(4, 4, min_bananas=2))
-        == [network.why_not_network(frozenset(), 4, 4)],
-    )
+        == "1 banana region, fewer than the 2 asked for"
+    ), "the reader refuses a grid with one banana region asked for two"
+    assert hybrid.failures(frozenset(), hybrid.Conditions(4, 4, min_bananas=2)) == [
+        network.why_not_network(frozenset(), 4, 4)
+    ], "a network that is none is refused on that alone"
 
 
-def test_brute():
+def test_brute_counts_by_banana_minimum():
     for n, want in (
         (1, ("not_unique", 18)),
         (2, ("not_unique", 2)),
         (3, ("infeasible", 0)),
     ):
-        check(
-            f"brute force, at least {n}: {want}",
-            brute.classify(4, 4, (), min_bananas=n) == want,
+        assert brute.classify(4, 4, (), min_bananas=n) == want, (
+            f"brute force, at least {n}: {want}"
         )
-    check(
-        "brute force, at least 2 with r2c4 circled: one grid, where r2c4 alone has more",
+    assert (
         brute.classify(4, 4, [(1, 3)], min_bananas=2) == ("unique", 1)
-        and brute.classify(4, 4, [(1, 3)])[1] > 1,
-    )
-    check(
-        "brute force, at least 2 with the blank strip: none",
-        brute.classify(4, 4, (), blank_strip=True, min_bananas=2) == ("infeasible", 0),
-    )
+        and brute.classify(4, 4, [(1, 3)])[1] > 1
+    ), "brute force, at least 2 with r2c4 circled: one grid, where r2c4 alone has more"
+    assert brute.classify(4, 4, (), blank_strip=True, min_bananas=2) == (
+        "infeasible",
+        0,
+    ), "brute force, at least 2 with the blank strip: none"
 
 
 def asked(side, n, circles=frozenset(), blank_strip=False, exactly=None):
     return hybrid.Conditions(side, side, circles, exactly, blank_strip, min_bananas=n)
 
 
-def test_engine(name, engine):
+@pytest.mark.parametrize("name", BANANA_ENGINES)
+def test_each_engine_meets_the_banana_minimum(name):
+    engine = hybrid_engines.ENGINES[name]
+
     def classify(conditions):
         return engine.classify(conditions, time_limit=TIME_LIMIT, workers=1)
 
     status, found = classify(asked(4, 2))
-    check(
-        f"{name}, 4x4, at least 2: not_unique, with one of the two grids",
-        status == "not_unique" and found in TWO,
+    assert status == "not_unique" and found in TWO, (
+        f"{name}, 4x4, at least 2: not_unique, with one of the two grids"
     )
-    check(
-        f"{name}, 4x4, at least 3: no grid, proven, not a timeout",
-        classify(asked(4, 3)) == ("infeasible", None),
+    assert classify(asked(4, 3)) == ("infeasible", None), (
+        f"{name}, 4x4, at least 3: no grid, proven, not a timeout"
     )
-    check(
-        f"{name}, 4x4, at least 2 with the blank strip: no grid, proven",
-        classify(asked(4, 2, blank_strip=True)) == ("infeasible", None),
+    assert classify(asked(4, 2, blank_strip=True)) == ("infeasible", None), (
+        f"{name}, 4x4, at least 2 with the blank strip: no grid, proven"
     )
     (only,) = [
         net
@@ -134,27 +129,23 @@ def test_engine(name, engine):
             net, hybrid.Conditions(4, 4, circles=frozenset(R2C4))
         )
     ]
-    check(
-        f"{name}, 4x4, at least 2 with r2c4 circled: the one grid",
-        classify(asked(4, 2, R2C4)) == ("unique", only),
+    assert classify(asked(4, 2, R2C4)) == ("unique", only), (
+        f"{name}, 4x4, at least 2 with r2c4 circled: the one grid"
     )
     grids = {
         engine.grid(asked(4, 2), random.Random(seed), time_limit=TIME_LIMIT)
         for seed in range(8)
     }
-    check(
-        f"{name}, 4x4, at least 2: every seed's grid is one of the two",
-        {status for status, _ in grids} == {"found"}
-        and {net for _, net in grids} <= TWO,
-    )
-    check(
-        f"{name}, 4x4, at least 3: a seed's answer is infeasible",
-        engine.grid(asked(4, 3), random.Random(0), time_limit=TIME_LIMIT)
-        == ("infeasible", None),
-    )
+    assert {status for status, _ in grids} == {"found"} and {
+        net for _, net in grids
+    } <= TWO, f"{name}, 4x4, at least 2: every seed's grid is one of the two"
+    assert engine.grid(asked(4, 3), random.Random(0), time_limit=TIME_LIMIT) == (
+        "infeasible",
+        None,
+    ), f"{name}, 4x4, at least 3: a seed's answer is infeasible"
 
 
-def test_larger_board(name, exactly, total):
+def larger_board(name, exactly, total):
     every = hybrid_sat.listing(
         hybrid.Conditions(5, 5, exactly=exactly),
         hybrid_sat.LAZY,
@@ -163,10 +154,9 @@ def test_larger_board(name, exactly, total):
     )
     count = {net: len(hybrid.bananas(hybrid.values(net, 5, 5))) for net in every.grids}
     most = max(count.values())
-    check(
+    assert len(count) == total and not every.timed_out and most >= 2, (
         f"5x5, {name}: {total} grids, some with two banana regions or more "
-        f"(the most: {most})",
-        len(count) == total and not every.timed_out and most >= 2,
+        f"(the most: {most})"
     )
     kept = {}
     for n in range(1, most + 2):
@@ -178,30 +168,32 @@ def test_larger_board(name, exactly, total):
                 cap=len(want) + 1,
                 time_limit=TIME_LIMIT,
             )
-            check(
-                f"{connectivity}, 5x5, {name}, at least {n}: the reader's "
-                f"{len(want)} grids exactly, each once",
+            assert (
                 not got.timed_out
                 and set(got.grids) == want
-                and len(got.grids) == len(want),
+                and len(got.grids) == len(want)
+            ), (
+                f"{connectivity}, 5x5, {name}, at least {n}: the reader's "
+                f"{len(want)} grids exactly, each once"
             )
         status, found = hybrid_engines.ENGINES["cpsat"].classify(
             asked(5, n, exactly=exactly), time_limit=TIME_LIMIT, workers=1
         )
         word = WORDS[min(len(want), 2)]
-        check(
-            f"cpsat, 5x5, {name}, at least {n}: {word}",
-            status == word and (found in want or not want),
+        assert status == word and (found in want or not want), (
+            f"cpsat, 5x5, {name}, at least {n}: {word}"
         )
     return kept
 
 
-def test_blank_strip(name, engine):
+@pytest.mark.parametrize("name", BANANA_ENGINES)
+def test_blank_strip(name):
     """The condition with the blank strip, where a grid exists: no 5x5 grid
     has the strip, so 6x6, which is not listed in full. Each seed's grid is
     held to the rule reader on the board with the strip, and some seed's
     grid with no condition has fewer banana regions than are asked for
     here, so the condition is what gave these."""
+    engine = hybrid_engines.ENGINES[name]
     plain = hybrid.Conditions(6, 6, blank_strip=True)
     fewer, passed = 0, 0
     for seed in range(4):
@@ -213,10 +205,9 @@ def test_blank_strip(name, engine):
         passed += status == "found" and not hybrid.failures(
             net, hybrid.Conditions(6, 6, blank_strip=True, min_bananas=3)
         )
-    check(
+    assert passed == 4 and fewer >= 1, (
         f"{name}, 6x6 with the blank strip, at least 3: the reader passes all "
-        f"4 seeds' grids ({passed}); with no condition {fewer} of 4 had fewer",
-        passed == 4 and fewer >= 1,
+        f"4 seeds' grids ({passed}); with no condition {fewer} of 4 had fewer"
     )
 
 
@@ -232,7 +223,7 @@ def hunt(d, name, *flags, seeds=6):
         "--workers",
         "1",
     )
-    check(f"{name}: the hunt exits 0 (stderr: {r.stderr[-500:]})", r.returncode == 0)
+    assert r.returncode == 0, f"{name}: the hunt exits 0 (stderr: {r.stderr[-500:]})"
     progress = (out / "progress.jsonl").read_text().splitlines()
     return (
         [
@@ -249,44 +240,41 @@ def hunt(d, name, *flags, seeds=6):
     )
 
 
-def test_verify():
+def test_verify_holds_the_banana_minimum():
     reader = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
     for net in TWO:
-        check(
-            "verify passes a grid with two banana regions asked for two",
-            reader.verify(hybrid_engines.Candidate(asked(4, 2), net)).ok,
+        assert reader.verify(hybrid_engines.Candidate(asked(4, 2), net)).ok, (
+            "verify passes a grid with two banana regions asked for two"
         )
     verdict = reader.verify(hybrid_engines.Candidate(asked(4, 2), ONE))
-    check(
-        f"verify rejects a grid with one, naming the count ({verdict.reason!r})",
+    assert (
         not verdict.ok
-        and verdict.reason == "1 banana region, fewer than the 2 asked for",
-    )
+        and verdict.reason == "1 banana region, fewer than the 2 asked for"
+    ), f"verify rejects a grid with one, naming the count ({verdict.reason!r})"
     record = reader.record(hybrid_engines.Candidate(asked(4, 2), ONE))
-    check("the record carries the condition", record["min_bananas"] == 2)
-    check(
-        "a record read back asks for what it was found under, so verify rejects it",
+    assert record["min_bananas"] == 2, "the record carries the condition"
+    assert (
         reader.candidate_from_record(record).conditions == asked(4, 2)
-        and not reader.verify(reader.candidate_from_record(record)).ok,
-    )
+        and not reader.verify(reader.candidate_from_record(record)).ok
+    ), "a record read back asks for what it was found under, so verify rejects it"
     for bad in (-3, True, None, "2", 2.0):
         try:
             reader.candidate_from_record({**record, "min_bananas": bad})
             said = "no refusal"
         except ValueError as e:
             said = str(e)
-        check(
-            f"a record whose min_bananas is {bad!r} is refused, by name ({said})",
-            said == f"min_bananas is {bad!r}: it is a whole number, 0 or more",
+        assert said == f"min_bananas is {bad!r}: it is a whole number, 0 or more", (
+            f"a record whose min_bananas is {bad!r} is refused, by name ({said})"
         )
     del record["min_bananas"]
-    check(
-        "a record of a hunt from before the condition asks for none",
-        reader.candidate_from_record(record).conditions.min_bananas == 0,
+    assert reader.candidate_from_record(record).conditions.min_bananas == 0, (
+        "a record of a hunt from before the condition asks for none"
     )
 
 
-def test_cli(engine, d):
+@pytest.mark.parametrize("engine", BANANA_ENGINES)
+def test_the_command_line_takes_min_bananas(engine, tmp_path):
+    d = tmp_path
     flags = ("--engine", engine)
     examples, _, summary, config = hunt(
         d, f"{engine} two", *flags, "--min-bananas", "2"
@@ -295,38 +283,37 @@ def test_cli(engine, d):
     nets = {reader.candidate_from_record(ex).network for ex in examples}
     # The two grids are each other's image in the main diagonal, which the
     # hunt dedupes under, so they are one example.
-    check(
-        f"{engine}, --min-bananas 2: one example, one of the two grids, the "
-        f"other seeds its repeats, none rejected by verify ({len(nets)} found)",
+    assert (
         len(examples) == 1
         and nets <= TWO
         and summary["duplicates"] == 5
-        and summary["rejected"] == 0,
+        and summary["rejected"] == 0
+    ), (
+        f"{engine}, --min-bananas 2: one example, one of the two grids, the "
+        f"other seeds its repeats, none rejected by verify ({len(nets)} found)"
     )
-    check(
-        f"{engine}, --min-bananas 2: run.json and every record carry it",
-        config.get("min_bananas") == 2
-        and all(ex.get("min_bananas") == 2 for ex in examples),
-    )
+    assert config.get("min_bananas") == 2 and all(
+        ex.get("min_bananas") == 2 for ex in examples
+    ), f"{engine}, --min-bananas 2: run.json and every record carry it"
     examples, _, _, _ = hunt(
         d, f"{engine} two, r2c4", *flags, "--min-bananas", "2", "--circles", "r2c4"
     )
-    check(
-        f"{engine}, --min-bananas 2 with r2c4 circled: one example, a grid "
-        "with two banana regions and r2c4 a valid circle",
+    assert (
         len(examples) == 1
         and reader.candidate_from_record(examples[0]).network in TWO
         and not hybrid.why_not_hybrid(
             reader.candidate_from_record(examples[0]).network,
             hybrid.Conditions(4, 4, circles=frozenset(R2C4)),
-        ),
+        )
+    ), (
+        f"{engine}, --min-bananas 2 with r2c4 circled: one example, a grid "
+        "with two banana regions and r2c4 a valid circle"
     )
     examples, empty, _, _ = hunt(
         d, f"{engine} three", *flags, "--min-bananas", "3", seeds=2
     )
-    check(
-        f"{engine}, --min-bananas 3: every seed says no grid meets the conditions",
-        not examples and empty == ["infeasible: no grid meets the conditions"] * 2,
+    assert not examples and empty == ["infeasible: no grid meets the conditions"] * 2, (
+        f"{engine}, --min-bananas 3: every seed says no grid meets the conditions"
     )
     for more, want in (
         (("--min-bananas", "2", "--exactly", "2:cross:r2"), "infeasible: no grid"),
@@ -336,9 +323,8 @@ def test_cli(engine, d):
         (("--min-bananas", "2", "--blank-strip"), "infeasible: no grid"),
     ):
         r = run_cli(FINDER, *BOARD, *flags, *more, "classify")
-        check(
-            f"{engine}, classify {' '.join(more)}: {want}",
-            r.returncode == 0 and r.stdout.splitlines()[:1] == [want],
+        assert r.returncode == 0 and r.stdout.splitlines()[:1] == [want], (
+            f"{engine}, classify {' '.join(more)}: {want}"
         )
 
 
@@ -349,44 +335,43 @@ def reason(stderr):
     return line[line.index("--min-bananas") :] if "--min-bananas" in line else line
 
 
-def test_flag():
+def test_min_bananas_below_one_is_refused():
     for bad in ("0", "-1"):
         r = run_cli(FINDER, *BOARD, "--min-bananas", bad, "classify")
-        check(
-            f"--min-bananas {bad} is refused, by name",
+        assert (
             r.returncode == 2
             and r.stderr.strip()
-            == f"hybrid_finder: --min-bananas takes 1 or more, got {bad}",
-        )
+            == f"hybrid_finder: --min-bananas takes 1 or more, got {bad}"
+        ), f"--min-bananas {bad} is refused, by name"
     for bad in ("0", "-1"):
         r = run_cli(HERE / "brute.py", "4", "4", "--min-bananas", bad)
         hybrid_r = run_cli(FINDER, *BOARD, "--min-bananas", bad, "classify")
-        check(
-            f"brute.py --min-bananas {bad} is refused the same way",
+        assert (
             r.returncode == 2
             and reason(r.stderr) == reason(hybrid_r.stderr)
-            and "--min-bananas" in reason(r.stderr),
-        )
-    check(
-        "the usage text names the flag",
-        "--min-bananas" in run_cli(FINDER, "--help").stdout,
+            and "--min-bananas" in reason(r.stderr)
+        ), f"brute.py --min-bananas {bad} is refused the same way"
+    assert "--min-bananas" in run_cli(FINDER, "--help").stdout, (
+        "the usage text names the flag"
     )
 
 
-def test_timing():
+def test_time_bananas_measures_one_row():
     row = time_bananas.measure(4, 2, 0, "pysat-lazy", TIME_LIMIT)
-    check(
+    assert (row["status"], row["bananas"], row["reader_ok"]) == (
+        "found",
+        2,
+        True,
+    ) and row["seconds"] >= 0, (
         "a timing row for 4x4, at least 2: found, two banana regions, passed "
-        "by the reader",
-        (row["status"], row["bananas"], row["reader_ok"]) == ("found", 2, True)
-        and row["seconds"] >= 0,
+        "by the reader"
     )
     row = time_bananas.measure(4, 3, 0, "pysat-lazy", TIME_LIMIT)
-    check(
-        "a timing row for 4x4, at least 3: infeasible, no grid for the reader",
-        (row["status"], row["bananas"], row["reader_ok"])
-        == ("infeasible", None, False),
-    )
+    assert (row["status"], row["bananas"], row["reader_ok"]) == (
+        "infeasible",
+        None,
+        False,
+    ), "a timing row for 4x4, at least 3: infeasible, no grid for the reader"
     rows = [
         {"min_bananas": 0, "status": "found", "seconds": 1.0, "reader_ok": True},
         {"min_bananas": 5, "status": "found", "seconds": 2.0, "reader_ok": True},
@@ -394,49 +379,29 @@ def test_timing():
         {"min_bananas": 5, "status": "timeout", "seconds": 60.0, "reader_ok": False},
         {"min_bananas": 9, "status": "timeout", "seconds": 60.0, "reader_ok": False},
     ]
-    check(
-        "the timing table: a timeout is in its own column and out of the times",
-        time_bananas.report(rows)[2:]
-        == [
-            "| none | 1 | 1 | 0 | 1 | 1.000 | 1.000 | 1.000 |",
-            "| 5 | 3 | 2 | 1 | 2 | 3.000 | 3.000 | 4.000 |",
-            "| 9 | 1 | 0 | 1 | 0 | - | - | - |",
-        ],
-    )
+    assert time_bananas.report(rows)[2:] == [
+        "| none | 1 | 1 | 0 | 1 | 1.000 | 1.000 | 1.000 |",
+        "| 5 | 3 | 2 | 1 | 2 | 3.000 | 3.000 | 4.000 |",
+        "| 9 | 1 | 0 | 1 | 0 | - | - | - |",
+    ], "the timing table: a timeout is in its own column and out of the times"
 
 
-if __name__ == "__main__":
-    test_reader()
-    test_brute()
-    # The engines that take the condition.
-    banana_engines = {
-        name: hybrid_engines.ENGINES[name]
-        for name in hybrid_engines.taking("min_bananas")
-    }
-    for name, engine in banana_engines.items():
-        test_engine(name, engine)
-        test_blank_strip(name, engine)
-    test_larger_board("no kind count", None, 31)
+def test_larger_board_with_no_kind_count():
+    larger_board("no kind count", None, 31)
+
+
+def test_larger_board_with_two_branches_in_r1():
     two_branches = network.Exactly.parse("2:branch:r1")
-    kept = test_larger_board("2 branches in r1", two_branches, 8)
-    check(
+    kept = larger_board("2 branches in r1", two_branches, 8)
+    assert [len(kept[n]) for n in sorted(kept)] == [8, 8, 1, 1, 1, 1, 0], (
         "5x5, 2 branches in r1: 7 grids have two banana regions and one has "
-        "six, so at least 3 leaves exactly one",
-        [len(kept[n]) for n in sorted(kept)] == [8, 8, 1, 1, 1, 1, 0],
+        "six, so at least 3 leaves exactly one"
     )
-    for name, engine in banana_engines.items():
+    for name in BANANA_ENGINES:
+        engine = hybrid_engines.ENGINES[name]
         (only,) = kept[3]
-        check(
-            f"{name}, 5x5, 2 branches in r1 with at least 3: the one grid",
-            engine.classify(
-                asked(5, 3, exactly=two_branches), time_limit=TIME_LIMIT, workers=1
-            )
-            == ("unique", only),
+        assert engine.classify(
+            asked(5, 3, exactly=two_branches), time_limit=TIME_LIMIT, workers=1
+        ) == ("unique", only), (
+            f"{name}, 5x5, 2 branches in r1 with at least 3: the one grid"
         )
-    test_verify()
-    test_timing()
-    test_flag()
-    with tempfile.TemporaryDirectory() as d:
-        for name in banana_engines:
-            test_cli(name, d)
-    finish()

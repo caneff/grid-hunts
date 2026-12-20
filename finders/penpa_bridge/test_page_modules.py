@@ -2,7 +2,7 @@
 card, settings, genre pick and tip-drag, and each genre's page module, with a
 fake `pu`, `fetch` and `localStorage`.
 
-    uv run finders/penpa_bridge/test_page_modules.py
+    uv run pytest finders/penpa_bridge/test_page_modules.py
 """
 
 import subprocess
@@ -12,7 +12,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
-from cli_checks import check, finish
 
 SUITES = (
     HERE / "marks.test.mjs",
@@ -24,16 +23,11 @@ SUITES = (
 )
 
 
-def main():
+def test_node_test_passes_the_page_modules():
     run = subprocess.run(
         ["node", "--test", "--test-reporter=spec", *map(str, SUITES)],
         capture_output=True,
         text=True,
     )
     print(run.stdout + run.stderr)
-    check(f"node --test passes ({len(SUITES)} files)", run.returncode == 0)
-    finish()
-
-
-if __name__ == "__main__":
-    main()
+    assert run.returncode == 0, f"node --test passes ({len(SUITES)} files)"

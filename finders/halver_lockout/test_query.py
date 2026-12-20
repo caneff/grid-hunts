@@ -5,7 +5,7 @@ a board `check.py` refuses is refused here too. Each link is the hunt's
 board file carries: a board saved without `"solverIgnored"` still links to
 one SudokuMaker leaves out of its own checking.
 
-    uv run finders/halver_lockout/test_query.py
+    uv run pytest finders/halver_lockout/test_query.py
 """
 
 import json
@@ -40,7 +40,7 @@ def ask(board, out):
     )
 
 
-def main():
+def test_each_fixture_gets_its_status():
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         for name, status, count in (
             ("unique", "unique", 1),
@@ -57,7 +57,6 @@ def main():
             assert (out / answer["picture"]).is_file(), answer
             links = (out / answer["links"]).read_text().split()
             assert len(links) == count and all(SHORT_LINK.fullmatch(x) for x in links)
-            print(f"ok: {name}.json is {status}, complete, with {count} link(s)")
 
         plain = json.loads((HERE / "fixtures" / "unique.json").read_text())
         for constraint in plain["puzzle"]["constraints"]:
@@ -88,7 +87,6 @@ def main():
         }
         (link,) = (out / answer["links"]).read_text().split()
         assert short_link.fake_doc(fake, link) == expected, link
-        print("ok: the link is the board file's own document with the solution entered")
 
         bad = json.loads((HERE / "fixtures" / "unique.json").read_text())
         bad["puzzle"]["cells"][0] = {"value": 5, "given": True}
@@ -100,9 +98,3 @@ def main():
             r.stderr
         )
         assert not (Path(tmp) / "given").exists(), "a refused board writes nothing"
-        print("ok: a board check.py refuses is refused")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

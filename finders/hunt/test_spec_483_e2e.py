@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from cli_checks import check, check_refusal, finish, read_jsonl, run_cli
+from cli_checks import check_refusal, read_jsonl, run_cli
 from dedupe import D4, canonical_key
 from driver import run
 from ortools.sat.python import cp_model
@@ -110,57 +110,55 @@ def kill_partway(out, *extra, min_done=5):
     proc.wait(timeout=10)
 
 
-def main():
-    seeds = f"--seeds=0:{SEEDS}"
+seeds = f"--seeds=0:{SEEDS}"
+
+
+def test_uninterrupted_reference_hunt_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         r = cli(ref, seeds, "--workers", "1")
-        check(
-            f"uninterrupted reference hunt exits 0 ({r.stderr[-300:]})",
-            r.returncode == 0,
+        assert r.returncode == 0, (
+            f"uninterrupted reference hunt exits 0 ({r.stderr[-300:]})"
         )
         ref_keys = {
             canonical_key(tuple(e["grid"]), D4)
             for e in read_jsonl(ref / "examples.jsonl")
         }
-        check("the reference hunt found examples", len(ref_keys) > 0)
+        assert len(ref_keys) > 0, "the reference hunt found examples"
 
         out = Path(tmp) / "hunt"
         kill_partway(out, seeds, "--workers", "1")
         done_before = seed_done(out)
-        check("the kill left a partial hunt", 0 < len(done_before) < SEEDS)
-        check(
-            "run.json holds argv, git sha and start time",
-            set(json.loads((out / "run.json").read_text()))
-            >= {"argv", "git_sha", "start_time"},
-        )
+        assert 0 < len(done_before) < SEEDS, "the kill left a partial hunt"
+        assert set(json.loads((out / "run.json").read_text())) >= {
+            "argv",
+            "git_sha",
+            "start_time",
+        }, "run.json holds argv, git sha and start time"
 
         r = cli(out, seeds, "--workers", "1")
-        check(f"resume exits 0 ({r.stderr[-300:]})", r.returncode == 0)
-        check(
-            "every seed done exactly once", sorted(seed_done(out)) == list(range(SEEDS))
+        assert r.returncode == 0, f"resume exits 0 ({r.stderr[-300:]})"
+        assert sorted(seed_done(out)) == list(range(SEEDS)), (
+            "every seed done exactly once"
         )
 
         examples = read_jsonl(out / "examples.jsonl")
         keys = [canonical_key(tuple(e["grid"]), D4) for e in examples]
-        check("no symmetric duplicate in examples.jsonl", len(keys) == len(set(keys)))
-        check("resume finds what an uninterrupted hunt finds", set(keys) == ref_keys)
-        check(
-            "every example passed the CP-SAT verifier (even count)",
-            all(sum(e["grid"]) % 2 == 0 for e in examples),
+        assert len(keys) == len(set(keys)), "no symmetric duplicate in examples.jsonl"
+        assert set(keys) == ref_keys, "resume finds what an uninterrupted hunt finds"
+        assert all(sum(e["grid"]) % 2 == 0 for e in examples), (
+            "every example passed the CP-SAT verifier (even count)"
         )
         summary = json.loads((out / "summary.json").read_text())
-        check(
-            "summary.json counts match the lines",
-            summary == json.loads((ref / "summary.json").read_text()),
+        assert summary == json.loads((ref / "summary.json").read_text()), (
+            "summary.json counts match the lines"
         )
         state = json.loads((out / "state.json").read_text())
-        check(
-            "state.json was reloaded across the kill, not restarted",
-            state["state"]["seeds_seen"] == SEEDS,
+        assert state["state"]["seeds_seen"] == SEEDS, (
+            "state.json was reloaded across the kill, not restarted"
         )
-        check(
-            "the hunt and its resume drew no pictures", not (out / "renders").exists()
+        assert not (out / "renders").exists(), (
+            "the hunt and its resume drew no pictures"
         )
         r = subprocess.run(
             [sys.executable, __file__, AS_FINDER, "render", str(out)],
@@ -168,36 +166,33 @@ def main():
             text=True,
             env=success_env(),
         )
-        check(f"hunt render exits 0 ({r.stderr[-300:]})", r.returncode == 0)
+        assert r.returncode == 0, f"hunt render exits 0 ({r.stderr[-300:]})"
         pngs = sorted(p.stem for p in (out / "renders").glob("*.png"))
-        check("one PNG per example", len(pngs) == len(examples) and len(pngs) > 0)
+        assert len(pngs) == len(examples) and len(pngs) > 0, "one PNG per example"
 
         # Refusals.
         r = cli(out, f"--seeds=0:{SEEDS - 1}", "--workers", "1")
         check_refusal("a different argv refuses", r, "argv differs")
-        check(
-            "the refused resume left the seeds alone",
-            sorted(seed_done(out)) == list(range(SEEDS)),
+        assert sorted(seed_done(out)) == list(range(SEEDS)), (
+            "the refused resume left the seeds alone"
         )
         gated = Path(tmp) / "gated"
         r = cli(gated, "--seeds=0:3", env={"HUNT_FAKE_LOAD1": "25"})
         check_refusal("load above 24 refuses", r, "is above 24")
-        check("and runs no seed", not (gated / "progress.jsonl").exists())
+        assert not (gated / "progress.jsonl").exists(), "and runs no seed"
         r = cli(gated, "--seeds=0:3", "--force-load", env={"HUNT_FAKE_LOAD1": "25"})
-        check("--force-load proceeds", r.returncode == 0 and len(seed_done(gated)) == 3)
-        check(
-            "--workers defaults to 3",
-            {e["workers"] for e in read_jsonl(gated / "examples.jsonl")} == {3},
+        assert r.returncode == 0 and len(seed_done(gated)) == 3, "--force-load proceeds"
+        assert {e["workers"] for e in read_jsonl(gated / "examples.jsonl")} == {3}, (
+            "--workers defaults to 3"
         )
 
         # Verification: inline drops rejects; --no-verify defers to `hunt verify`.
         deferred = Path(tmp) / "deferred"
         r = cli(deferred, seeds, "--no-verify", "--workers", "1")
-        check(f"--no-verify exits 0 ({r.stderr[-300:]})", r.returncode == 0)
+        assert r.returncode == 0, f"--no-verify exits 0 ({r.stderr[-300:]})"
         raw = read_jsonl(deferred / "examples.jsonl")
-        check(
-            "--no-verify lets a rejected candidate through",
-            any(sum(e["grid"]) % 2 for e in raw),
+        assert any(sum(e["grid"]) % 2 for e in raw), (
+            "--no-verify lets a rejected candidate through"
         )
         r = subprocess.run(
             [sys.executable, __file__, AS_FINDER, "verify", str(deferred)],
@@ -205,19 +200,16 @@ def main():
             text=True,
             env=success_env(),
         )
-        check(f"hunt verify exits 0 ({r.stderr[-300:]})", r.returncode == 0)
+        assert r.returncode == 0, f"hunt verify exits 0 ({r.stderr[-300:]})"
         stamp, *verdicts = read_jsonl(deferred / "verified.jsonl")
-        check(
-            "verified.jsonl stamps its example count and marks each verdict",
-            stamp == {"verified_examples": len(raw)}
-            and [v["ok"] for v in verdicts] == [sum(e["grid"]) % 2 == 0 for e in raw],
+        assert stamp == {"verified_examples": len(raw)} and [
+            v["ok"] for v in verdicts
+        ] == [sum(e["grid"]) % 2 == 0 for e in raw], (
+            "verified.jsonl stamps its example count and marks each verdict"
         )
-
-    finish()
 
 
 if __name__ == "__main__":
     if AS_FINDER in sys.argv:
         argv = [a for a in sys.argv[1:] if a != AS_FINDER]
         sys.exit(run(SpecToyFinder(), argv))
-    sys.exit(main())

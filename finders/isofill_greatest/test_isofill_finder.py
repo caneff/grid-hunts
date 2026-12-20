@@ -3,7 +3,7 @@ with one opener line is hunted, its records name the whole board, `verify DIR`
 passes them and rejects a record with its added lines gone, and `summary DIR`
 and `links DIR` report them. A link carries the board and no digits.
 
-    uv run finders/isofill_greatest/test_isofill_finder.py
+    uv run pytest finders/isofill_greatest/test_isofill_finder.py
 """
 
 import contextlib
@@ -224,7 +224,7 @@ def check_verify_takes_the_map(record, tmp):
         assert [v.reason for v in verdicts] == ["", "model.py: not_unique"], verdicts
 
 
-def main():
+def test_isofill_finder():
     check_branch_is_drawn()
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         board = Path(tmp) / "board.json"
@@ -244,8 +244,3 @@ def main():
         check_timeouts(out, records)
         check_summary(out, records)
         check_links(out, records, fake)
-    print(f"ok: {len(records)} hits hunted, verified, summarised and linked")
-
-
-if __name__ == "__main__":
-    main()

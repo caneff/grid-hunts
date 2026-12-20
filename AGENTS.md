@@ -92,9 +92,11 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
   `docs/research/2026-10-13-gate-wall-clock.md`.
 - Lint + auto-fix: `just fmt`
 - Tests alone: `just test` — slow tests, by hand: `just test-slow`
-- Most tests are standalone scripts run by name (`uv run <file>`).
-  `finders/counting_shaded` is the one pytest suite
-  (`uv run pytest finders/counting_shaded`); `just test` runs it too.
+- Every test file is a pytest module, one suite a file:
+  `uv run pytest <file>` (`uv run pytest finders -m "not slow"` runs them in
+  one process, which `finders/conftest.py` allows). A test too slow for the
+  gate says so in its own file, `pytestmark = pytest.mark.slow`, and
+  `just test-slow` runs what is marked; no list of slow files is kept.
 - Python runs in the one project environment (`pyproject.toml`, `uv.lock`):
   `uv run <file>`. `sudoku-kit` (the CP-SAT helpers, the SudokuMaker link
   codec and the five-status uniqueness check) tracks its `main` branch (the lock holds the commit;

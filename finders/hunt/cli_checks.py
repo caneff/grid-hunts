@@ -1,7 +1,7 @@
-"""Helpers for the standalone finder test scripts (#8).
+"""Helpers for the finder tests that start a CLI (#8).
 
 `run_cli` runs a finder under `success_env` so the load gate reads idle.
-Not named `test_*`: the gate runs every `test_*.py` it globs."""
+Not named `test_*`: it holds no test."""
 
 import json
 import subprocess
@@ -10,28 +10,13 @@ from pathlib import Path
 
 from subprocess_env import success_env
 
-_failed = False
-
-
-def check(name, cond):
-    """Print `ok`/`FAIL` for one assertion and remember a failure for `finish`."""
-    global _failed
-    if not cond:
-        _failed = True
-    print(f"{'ok' if cond else 'FAIL'}: {name}")
-
-
-def finish():
-    """Exit 1 if any `check` failed, else 0."""
-    sys.exit(1 if _failed else 0)
-
 
 def check_refusal(name, result, text):
     """A refusal check: the hunt exited 2 and said `text` on stderr. A bare
     nonzero exit would also pass on an unrelated crash (exit 1, traceback)."""
-    check(
-        f"{name} (exit 2, stderr names {text!r}; stderr: {result.stderr[-300:]})",
-        result.returncode == 2 and text in result.stderr,
+    assert result.returncode == 2 and text in result.stderr, (
+        f"{name} (exit 2, stderr names {text!r}; exit {result.returncode}, "
+        f"stderr: {result.stderr[-300:]})"
     )
 
 

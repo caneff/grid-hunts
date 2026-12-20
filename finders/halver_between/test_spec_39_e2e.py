@@ -17,7 +17,7 @@ found grid reads once it is built into a puzzle link. So it is blind to
 whether the hunt still finds hits: that is `test_hunt.py`'s job, a full hunt
 run in `just test-slow`.
 
-    uv run finders/halver_between/test_spec_39_e2e.py
+    uv run pytest finders/halver_between/test_spec_39_e2e.py
 """
 
 import json
@@ -38,66 +38,66 @@ from halver_query import holds, uniqueness
 ADDED = hit_fixture.ADDED
 LINES = hunt.BOARD + list(ADDED)
 
-board = rules.RuleModel(LINES)
-check = uniqueness(board, time_limit=60)
-assert check.status == "unique", check.status
-marks = json.loads((HERE / "marks.json").read_text())
-assert len(marks) == 23, len(marks)
-for mark in marks:
-    held = holds(board, mark, time_limit=60)
-    assert held.status == "held", (rules.mark_name(mark), held)
 
-drawn = list(hunt.BOARD)
-for line in ADDED:
-    reason = candidates.shape_violation(candidates.path_of(line), drawn)
-    assert reason is None, (rules.line_name(line), reason)
-    drawn.append(line)
+def test_spec_39_e2e():
+    board = rules.RuleModel(LINES)
+    check = uniqueness(board, time_limit=60)
+    assert check.status == "unique", check.status
+    marks = json.loads((HERE / "marks.json").read_text())
+    assert len(marks) == 23, len(marks)
+    for mark in marks:
+        held = holds(board, mark, time_limit=60)
+        assert held.status == "held", (rules.mark_name(mark), held)
 
-finder = hunt.HalverBetweenFinder(
-    max_cells=8,
-    pool=20,
-    time_limit=30.0,
-    max_lines=40,
-    max_seconds=120.0,
-    verify_seconds=600.0,
-)
-hit = hunt.Hit(ADDED, check.first)
-with short_link.fake_mint() as fake:
-    record = finder.record(hit)
-    doc = short_link.fake_doc(fake, record["link"])
-assert rules.lines_from_doc(doc) == LINES
-assert all(cell == {} for cell in doc["puzzle"]["cells"]), "entered marks kept"
-(group,) = [
-    c for c in doc["puzzle"]["constraints"] if c.get("type") == rules.BETWEEN_LINE
-]
-(board_group,) = [
-    c
-    for c in hunt.BOARD_DOC["puzzle"]["constraints"]
-    if c.get("type") == rules.BETWEEN_LINE
-]
-assert group["style"] == board_group["style"], group["style"]
-assert record["table"] == [
-    f"L{i} | {row}" for i, row in enumerate(hit_fixture.TABLE, start=7)
-], record["table"]
-assert finder.candidate_from_record(record) == hit
+    drawn = list(hunt.BOARD)
+    for line in ADDED:
+        reason = candidates.shape_violation(candidates.path_of(line), drawn)
+        assert reason is None, (rules.line_name(line), reason)
+        drawn.append(line)
 
-assert finder.verify(hit) == hunt.Verdict(True), finder.verify(hit)
+    finder = hunt.HalverBetweenFinder(
+        max_cells=8,
+        pool=20,
+        time_limit=30.0,
+        max_lines=40,
+        max_seconds=120.0,
+        verify_seconds=600.0,
+    )
+    hit = hunt.Hit(ADDED, check.first)
+    with short_link.fake_mint() as fake:
+        record = finder.record(hit)
+        doc = short_link.fake_doc(fake, record["link"])
+    assert rules.lines_from_doc(doc) == LINES
+    assert all(cell == {} for cell in doc["puzzle"]["cells"]), "entered marks kept"
+    (group,) = [
+        c for c in doc["puzzle"]["constraints"] if c.get("type") == rules.BETWEEN_LINE
+    ]
+    (board_group,) = [
+        c
+        for c in hunt.BOARD_DOC["puzzle"]["constraints"]
+        if c.get("type") == rules.BETWEEN_LINE
+    ]
+    assert group["style"] == board_group["style"], group["style"]
+    assert record["table"] == [
+        f"L{i} | {row}" for i, row in enumerate(hit_fixture.TABLE, start=7)
+    ], record["table"]
+    assert finder.candidate_from_record(record) == hit
 
-reused = rules.Line((4, 0), ((4, 1),), (3, 1))
-illegal = finder.verify(hunt.Hit((*ADDED, reused), check.first))
-assert not illegal.ok, illegal
-assert illegal.reason.endswith("body cell r5c2 is already on a line"), illegal
+    assert finder.verify(hit) == hunt.Verdict(True), finder.verify(hit)
 
-no_halvers = rules.Solution(check.first.digits, frozenset())
-other = finder.verify(hunt.Hit(ADDED, no_halvers))
-assert other == hunt.Verdict(
-    False, "the backtracking check's one solution is not the hit's"
-), other
+    reused = rules.Line((4, 0), ((4, 1),), (3, 1))
+    illegal = finder.verify(hunt.Hit((*ADDED, reused), check.first))
+    assert not illegal.ok, illegal
+    assert illegal.reason.endswith("body cell r5c2 is already on a line"), illegal
 
-finder.verify_seconds = 0.0
-rushed = finder.verify(hit)
-assert rushed == hunt.Verdict(
-    False, "the backtracking check reached its 0 s limit: no verdict"
-), rushed
+    no_halvers = rules.Solution(check.first.digits, frozenset())
+    other = finder.verify(hunt.Hit(ADDED, no_halvers))
+    assert other == hunt.Verdict(
+        False, "the backtracking check's one solution is not the hit's"
+    ), other
 
-print("ok")
+    finder.verify_seconds = 0.0
+    rushed = finder.verify(hit)
+    assert rushed == hunt.Verdict(
+        False, "the backtracking check reached its 0 s limit: no verdict"
+    ), rushed

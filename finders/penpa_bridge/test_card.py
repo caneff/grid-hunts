@@ -3,7 +3,7 @@ two pinned penpa-edit commits from `node_modules` (with the desk's `addCard`
 and, `-floating`, without), starts the receiver and runs `card.browser.mjs`. It downloads nothing; a missing or stale install fails,
 naming the one-time command.
 
-    uv run finders/penpa_bridge/test_card.py
+    uv run pytest finders/penpa_bridge/test_card.py
 """
 
 import json
@@ -20,7 +20,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
-from cli_checks import check, finish
 from test_bridge_server import start
 
 MODULES = HERE / "node_modules"
@@ -71,10 +70,14 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def main():
+def test_the_card_test_s_tools_are_installed():
     if not installed():
-        check(f"the card test's tools are installed; run once: {INSTALL}", False)
-        finish()
+        raise AssertionError(
+            f"the card test's tools are installed; run once: {INSTALL}"
+        )
+
+
+def test_the_card_works_in_the_pinned_fork_s_pages():
     pages, floating = map(serve, PINS)
     with tempfile.TemporaryDirectory() as tmp:
         receiver, url = start(Path(tmp) / "log")
@@ -101,9 +104,4 @@ def main():
             pages.shutdown()
             floating.shutdown()
     print(run.stdout + run.stderr)
-    check("the card works in the pinned fork's pages", run.returncode == 0)
-    finish()
-
-
-if __name__ == "__main__":
-    main()
+    assert run.returncode == 0, "the card works in the pinned fork's pages"

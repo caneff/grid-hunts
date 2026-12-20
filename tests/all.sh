@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# The gate's one listing of suites. A suite is one command (`uv run <file>`,
-# one lint step), and it is its own label. With no flag this runs every suite
+# The gate's one listing of suites. A suite is one command (`uv run pytest
+# <file>`, one lint step), and it is its own label. With no flag this runs every suite
 # `just check` runs, one at a time unless asked. Test files are found by glob
-# from the tree on disk, so a new test needs no edit here; the lists below,
-# the runner's own test (`tests/test_all_sh.py`) and the Pants edge check
-# (`tests/test_pants_edges.py`), both in `suites`, are the exceptions.
+# from the tree on disk, so a new test needs no edit here; the runner's own
+# test (`tests/test_all_sh.py`) and the Pants edge check
+# (`tests/test_pants_edges.py`), both named in `suites`, are the exceptions.
+# A slow test says so in its own file, by the `slow` pytest marker: a module's
+# `pytestmark = pytest.mark.slow` puts the file in the `slow` group, and a
+# `@pytest.mark.slow` on some of its tests puts it in both, each group running
+# its own part (`-m`).
 #
 #   bash tests/all.sh [--list] [--group <group>] [--jobs <n>] [--changed <base>]
 #
@@ -59,24 +63,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY G
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd) || exit 1
 cd "$root" || exit 1
 
-# Finder tests that do not run as a plain `uv run <file>`:
-#   finder_slow:   the `slow` group only (the halver/between hunt, a 9x9
-#                  hunt plus its backtracking verify, about a minute; the
-#                  halver/lockout 23-line board, about 200 s; the
-#                  halver/lockout hunt from the empty board plus its verify;
-#                  the five slowest U-Bahn suites, timed in
-#                  docs/research/2026-10-22-ubahn-suite-times.md, #77).
-#   finder_pytest: the pytest suites, run as `uv run pytest <file> -q`.
-finder_slow="finders/halver_between/test_hunt.py finders/halver_lockout/test_unique_23.py finders/halver_lockout/test_hunt.py"
-finder_slow="$finder_slow finders/ubahn/test_ubahn_fewest_markings.py finders/ubahn/test_ubahn_hybrid_bananas.py"
-finder_slow="$finder_slow finders/ubahn/test_ubahn_hybrid_hunt.py finders/ubahn/test_ubahn_fewest_markings_e2e.py"
-finder_slow="$finder_slow finders/ubahn/test_ubahn_brute.py"
-finder_pytest="finders/counting_shaded/test_counting_shaded.py"
+runner_test="uv run pytest tests/test_all_sh.py -q"
+edges_test="uv run pytest tests/test_pants_edges.py -q"
 
-runner_test="uv run tests/test_all_sh.py"
-edges_test="uv run tests/test_pants_edges.py"
-
-listed() { case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }
 suite_file() { local w; for w in $1; do case $w in *.py) echo "$w" ;; esac; done; }
 placed() { case $'\n'"$affected" in *$'\n'"$1:"*) return 0 ;; esac; return 1; }
 
@@ -87,11 +76,16 @@ suites() {
     "uv run ruff format --check finders tests docs/research" "uv lock --check"
   printf 'test\t%s\n' "$runner_test" "$edges_test"
   for f in finders/**/test_*.py; do
-    if listed "$finder_slow" "$f"; then continue
-    elif listed "$finder_pytest" "$f"; then printf 'test\tuv run pytest %s -q\n' "$f"
-    else printf 'test\tuv run %s\n' "$f"; fi
+    if grep -q '^pytestmark = pytest\.mark\.slow' "$f"; then
+      printf 'slow\tuv run pytest %s -q\n' "$f"
+    elif grep -q '^ *@pytest\.mark\.slow' "$f"; then
+      # `not(slow)`: a suite command is split on spaces.
+      printf 'test\tuv run pytest %s -q -m not(slow)\n' "$f"
+      printf 'slow\tuv run pytest %s -q -m slow\n' "$f"
+    else
+      printf 'test\tuv run pytest %s -q\n' "$f"
+    fi
   done
-  for f in $finder_slow; do printf 'slow\tuv run %s\n' "$f"; done
 }
 
 usage() {

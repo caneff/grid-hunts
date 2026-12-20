@@ -21,11 +21,11 @@ says it reads cleanly as a puzzle.
 
 One CaDiCaL thread; the circle breaks the reflection so every set is solved.
 
-A slow test, outside the gate: `just test-slow` runs it (tests/all.sh's
-`finder_slow`). Its time on one core is in
+A slow test, outside the gate: `just test-slow` runs it (its `slow`
+mark). Its time on one core is in
 `docs/research/2026-10-22-ubahn-suite-times.md`.
 
-    uv run finders/ubahn/test_ubahn_fewest_markings_e2e.py
+    uv run pytest finders/ubahn/test_ubahn_fewest_markings_e2e.py
 """
 
 import json
@@ -33,6 +33,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +43,7 @@ import brute
 import hybrid
 import hybrid_engines
 import hybrid_render
-from cli_checks import check, finish, run_cli
+from cli_checks import run_cli
 from penpa_decode import Decoded, battenberg_vertices
 from verified_io import read_verified
 
@@ -57,127 +58,125 @@ def pixels(image, box, colour):
     )
 
 
-held = {}
-for net in brute.hybrid_grids(4, 4):
-    board = hybrid.values(net, 4, 4)
-    if hybrid.parse_cell(CIRCLE) in hybrid.valid_circles(board):
-        held.setdefault(tuple(hybrid.checkerboard_windows(board)), []).append(net)
-minimum = min(len(windows) for windows, nets in held.items() if len(nets) == 1)
-((windows, (grid,)),) = [
-    (windows, nets)
-    for windows, nets in held.items()
-    if len(windows) == minimum and len(nets) == 1
-]
-names = [hybrid.cell_name(window) for window in windows]
-check(
-    f"the brute force has one answer to drive: {minimum} markings, {names}",
-    minimum > 0,
-)
+pytestmark = pytest.mark.slow
 
-with tempfile.TemporaryDirectory() as d:
-    out = Path(d) / "fewest"
-    example = out / "+".join(name.replace(":", "-") for name in names)
-    r = run_cli(
-        HERE / "hybrid_finder.py",
-        "fewest-markings",
-        *BOARD,
-        "--circles",
-        CIRCLE,
-        "--out",
-        out,
+
+def test_the_brute_force_has_one_answer_to_drive_markings():
+    held = {}
+    for net in brute.hybrid_grids(4, 4):
+        board = hybrid.values(net, 4, 4)
+        if hybrid.parse_cell(CIRCLE) in hybrid.valid_circles(board):
+            held.setdefault(tuple(hybrid.checkerboard_windows(board)), []).append(net)
+    minimum = min(len(windows) for windows, nets in held.items() if len(nets) == 1)
+    ((windows, (grid,)),) = [
+        (windows, nets)
+        for windows, nets in held.items()
+        if len(windows) == minimum and len(nets) == 1
+    ]
+    names = [hybrid.cell_name(window) for window in windows]
+    assert minimum > 0, (
+        f"the brute force has one answer to drive: {minimum} markings, {names}"
     )
-    report = r.stdout
-    check(
-        f"fewest-markings, {CIRCLE} circled, no --engine: the brute force's "
-        f"minimum, proven on {hybrid_engines.DEFAULT_ENGINE}, and its one set with its directory "
-        f"({report.splitlines()[-2:]}, stderr: {r.stderr[-300:]})",
-        r.returncode == 0
-        and report.splitlines()[-2:]
-        == [
+
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "fewest"
+        example = out / "+".join(name.replace(":", "-") for name in names)
+        r = run_cli(
+            HERE / "hybrid_finder.py",
+            "fewest-markings",
+            *BOARD,
+            "--circles",
+            CIRCLE,
+            "--out",
+            out,
+        )
+        report = r.stdout
+        assert r.returncode == 0 and report.splitlines()[-2:] == [
             f"minimum {minimum}: proven on {hybrid_engines.DEFAULT_ENGINE}, 1 unique set of "
             f"{minimum} markings",
             f"unique: {' '.join(names)}: {example} (seed 0)",
-        ],
-    )
+        ], (
+            f"fewest-markings, {CIRCLE} circled, no --engine: the brute force's "
+            f"minimum, proven on {hybrid_engines.DEFAULT_ENGINE}, and its one set with its directory "
+            f"({report.splitlines()[-2:]}, stderr: {r.stderr[-300:]})"
+        )
 
-    r = run_cli(HERE / "hybrid_finder.py", "verify", example)
-    stamp, verdicts = read_verified(example / "verified.jsonl")
-    check(
-        "verify, the solver-free reader, passes the example",
-        r.returncode == 0
-        and stamp == {"verified_examples": 1}
-        and [v["ok"] for v in verdicts] == [True],
-    )
-    (record,) = [
-        json.loads(line)
-        for line in (example / "examples.jsonl").read_text().splitlines()
-    ]
-    found = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4)).candidate_from_record(
-        record
-    )
-    check(
-        "the example is the brute force's grid, and its record carries the "
-        "circle, the negative constraint and its checkerboard windows as "
-        "exactly its markings",
-        found.network == grid
-        and record["circles"] == [CIRCLE]
-        and record["battenberg_only"] is True
-        and sorted(record["battenberg"])
-        == sorted(record["checkerboard_windows"])
-        == sorted(names),
-    )
-
-    r = run_cli(HERE / "hybrid_finder.py", "render", example)
-    drawn = hybrid_render.Picture(
-        grid, 4, 4, [hybrid.parse_cell(CIRCLE)], False, windows
-    )
-    with Image.open(example / "renders" / "0.png") as image:
-        image.load()
-        ring = hybrid_render.GIVEN_RING
-        others = [
-            hybrid.cell_name(cell)
-            for cell in hybrid.valid_circles(drawn.board)
-            if hybrid.cell_name(cell) != CIRCLE
-        ]
-        check(
-            f"render: the circle that is a condition is ringed in the second "
-            f"colour ({r.stderr[-200:]})",
+        r = run_cli(HERE / "hybrid_finder.py", "verify", example)
+        stamp, verdicts = read_verified(example / "verified.jsonl")
+        assert (
             r.returncode == 0
-            and pixels(image, drawn.box(hybrid.parse_cell(CIRCLE)), ring) > 200,
-        )
-        # A marking's symbol reaches 12 pixels into each cell round its
-        # window's centre, so a cell is read clear of that corner.
-        inner = [
-            (x0 + 14, y0 + 14, x1 - 14, y1 - 14)
-            for x0, y0, x1, y1 in map(drawn.box, hybrid.valid_circles(drawn.board))
-            if (x0, y0, x1, y1) != drawn.box(hybrid.parse_cell(CIRCLE))
+            and stamp == {"verified_examples": 1}
+            and [v["ok"] for v in verdicts] == [True]
+        ), "verify, the solver-free reader, passes the example"
+        (record,) = [
+            json.loads(line)
+            for line in (example / "examples.jsonl").read_text().splitlines()
         ]
-        check(
-            f"render: the grid's other valid circles carry no ring ({others})",
-            len(others) > 0 and not any(pixels(image, box, ring) for box in inner),
+        found = hybrid_engines.HybridFinder(
+            hybrid.Conditions(4, 4)
+        ).candidate_from_record(record)
+        assert (
+            found.network == grid
+            and record["circles"] == [CIRCLE]
+            and record["battenberg_only"] is True
+            and sorted(record["battenberg"])
+            == sorted(record["checkerboard_windows"])
+            == sorted(names)
+        ), (
+            "the example is the brute force's grid, and its record carries the "
+            "circle, the negative constraint and its checkerboard windows as "
+            "exactly its markings"
         )
-        centres = [drawn.box(window)[2:] for window in windows]
-        check(
-            "render: each marking's window carries the heavier checkerboard "
-            "symbol in the second colour",
-            all(
+
+        r = run_cli(HERE / "hybrid_finder.py", "render", example)
+        drawn = hybrid_render.Picture(
+            grid, 4, 4, [hybrid.parse_cell(CIRCLE)], False, windows
+        )
+        with Image.open(example / "renders" / "0.png") as image:
+            image.load()
+            ring = hybrid_render.GIVEN_RING
+            others = [
+                hybrid.cell_name(cell)
+                for cell in hybrid.valid_circles(drawn.board)
+                if hybrid.cell_name(cell) != CIRCLE
+            ]
+            assert (
+                r.returncode == 0
+                and pixels(image, drawn.box(hybrid.parse_cell(CIRCLE)), ring) > 200
+            ), (
+                f"render: the circle that is a condition is ringed in the second "
+                f"colour ({r.stderr[-200:]})"
+            )
+            # A marking's symbol reaches 12 pixels into each cell round its
+            # window's centre, so a cell is read clear of that corner.
+            inner = [
+                (x0 + 14, y0 + 14, x1 - 14, y1 - 14)
+                for x0, y0, x1, y1 in map(drawn.box, hybrid.valid_circles(drawn.board))
+                if (x0, y0, x1, y1) != drawn.box(hybrid.parse_cell(CIRCLE))
+            ]
+            assert len(others) > 0 and not any(
+                pixels(image, box, ring) for box in inner
+            ), f"render: the grid's other valid circles carry no ring ({others})"
+            centres = [drawn.box(window)[2:] for window in windows]
+            assert all(
                 pixels(image, (x - 12, y - 12, x + 12, y + 12), ring) > 100
                 for x, y in centres
-            ),
+            ), (
+                "render: each marking's window carries the heavier checkerboard "
+                "symbol in the second colour"
+            )
+
+        r = run_cli(HERE / "hybrid_finder.py",
+            "--circles", CIRCLE, "--battenberg", " ".join(names), "--battenberg-only",
+            "links", example,
+        )  # fmt: skip
+        links = sorted((example / "links").glob("*.txt"))
+        assert (
+            r.returncode == 0
+            and len(links) == 1
+            and battenberg_vertices(Decoded(links[0].read_text().strip()), 4)
+            == set(windows)
+        ), (
+            f"links writes the example's link, its markings on exactly the "
+            f"set's windows ({r.stderr[-200:]})"
         )
-
-    r = run_cli(HERE / "hybrid_finder.py",
-        "--circles", CIRCLE, "--battenberg", " ".join(names), "--battenberg-only",
-        "links", example,
-    )  # fmt: skip
-    links = sorted((example / "links").glob("*.txt"))
-    check(
-        f"links writes the example's link, its markings on exactly the "
-        f"set's windows ({r.stderr[-200:]})",
-        r.returncode == 0
-        and len(links) == 1
-        and battenberg_vertices(Decoded(links[0].read_text().strip()), 4)
-        == set(windows),
-    )
-
-finish()

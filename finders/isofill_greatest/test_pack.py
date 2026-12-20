@@ -10,6 +10,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
@@ -35,7 +37,7 @@ SEVERAL = grid("23311", "23311", "22310", "24000", "44440")
 POOL, DIAG = build_pool(N, [], {3}, {3}, ())
 
 
-def check_saturation():
+def test_saturation():
     assert saturation(N, [], POOL, UNIQUE, cap=3, time_limit=60) == ("unique", 1)
     assert saturation(N, [], POOL, SEVERAL, cap=3, time_limit=60) == ("several", 3)
     status, _ = saturation(N, [], POOL, UNIQUE, cap=3, time_limit=0)
@@ -48,12 +50,9 @@ def check_saturation():
     )
     # One grid counted cannot tell unique from several.
     for cap in (0, 1):
-        try:
+        with pytest.raises(ValueError) as caught:
             saturation(N, [], POOL, SEVERAL, cap=cap, time_limit=60)
-        except ValueError as error:
-            assert "takes 2 grids" in str(error), error
-        else:
-            raise AssertionError(f"cap {cap} was accepted")
+        assert "takes 2 grids" in str(caught.value), caught.value
 
 
 def check_legal_sharing(lines):
@@ -68,7 +67,8 @@ def check_legal_sharing(lines):
             seen[cell] = line_ends
 
 
-def check_hit(overlap):
+@pytest.mark.parametrize("overlap", ["ends", "any"])
+def test_hit(overlap):
     """Under `any` the draw takes many more lines than the target needs, so
     the minimality check below has lines to find dropped."""
     out = pack(N, [], POOL, DIAG, UNIQUE, overlap=overlap, time_limit=60)
@@ -85,7 +85,7 @@ def check_hit(overlap):
         assert status == "not_unique", (out.lines[k], status)
 
 
-def check_fixed_target():
+def test_fixed_target():
     """`Joint.fix` holds the draw at the target against phases that prefer
     another grid."""
     joint = Joint(N, [], [], {})
@@ -101,7 +101,7 @@ def check_fixed_target():
     assert drawn_grid == UNIQUE, drawn_grid
 
 
-def check_no_legal_set():
+def test_no_legal_set():
     out = pack(N, [], POOL, DIAG, SEVERAL, overlap="any", time_limit=60)
     assert out.status == "none", out
     # The target passes the saturation check (above): here the drawing rules
@@ -112,7 +112,7 @@ def check_no_legal_set():
     assert out.status == "none", out
 
 
-def check_target_is_the_last_grid():
+def test_target_is_the_last_grid():
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "t.jsonl"
         records = [{"grid": ["01", "01"]}, {"grid": ["10", "10"]}, {"round": 3}]
@@ -120,28 +120,25 @@ def check_target_is_the_last_grid():
         assert read_target(path) == ((1, 0), (1, 0))
 
 
-def check_crossed_twice():
+def test_crossed_twice():
     long = ((0, 0), (1, 1), (2, 2))
     first, second = ((0, 1), (1, 0), (2, 0)), ((1, 2), (2, 1), (3, 1))
     assert crossed_twice([long, first]) is None
     assert crossed_twice([long, first, second]) == long
 
 
-def check_refuses_a_bad_target():
+def test_refuses_a_bad_target():
     broken = grid("44442", "14222", "11233", "10003", "10034")
     for call in (
         lambda: saturation(N, [], POOL, broken, cap=3, time_limit=60),
         lambda: pack(N, [], POOL, DIAG, broken, time_limit=60),
     ):
-        try:
+        with pytest.raises(ValueError) as caught:
             call()
-        except ValueError as error:
-            assert "not a grid of the board" in str(error), error
-        else:
-            raise AssertionError("a broken target was accepted")
+        assert "not a grid of the board" in str(caught.value), caught.value
 
 
-def check_two_stages():
+def test_two_stages():
     """Stage 1 (`joint.py --overlap any`) writes the target stage 2 reads."""
     with tempfile.TemporaryDirectory() as tmp:
         board, first, second = (Path(tmp) / n for n in ("b.json", "1.jsonl", "2.jsonl"))
@@ -173,20 +170,3 @@ def check_two_stages():
         assert (end["size"], end["opener"]) == (N, []), end
         # Stage 1's own lines are a legal set under `any`, so stage 2 finds one.
         assert (end["status"], end["grid"]) == ("hit", target["grid"]), end
-
-
-def main():
-    check_two_stages()
-    check_saturation()
-    check_hit("ends")
-    check_hit("any")
-    check_fixed_target()
-    check_no_legal_set()
-    check_refuses_a_bad_target()
-    check_target_is_the_last_grid()
-    check_crossed_twice()
-    print("ok: two stages, saturation, a minimal legal set or none, bad target refused")
-
-
-if __name__ == "__main__":
-    main()
