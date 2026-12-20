@@ -18,3 +18,6 @@ finders/*/target/
 
 # the one-time install of a node package (finders/penpa_bridge)
 node_modules/
+
+# Pants' local work dir, written by every pants run
+.pants.d/
