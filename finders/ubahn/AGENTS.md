@@ -151,3 +151,4 @@ sit on the page.
 (the success dialog, the Line tool, the icons'
 order, the centre point); it needs Chromium and the live page, so
 it stays out of both gates.
+`zero_all.py` is the zero-given hunt (every 0 given; a puzzle is a network whose zero pattern no other network has) on `finders/hunt/cegar.py` (#248), clingo master and checker over `zero_all.lp`, with the cut rules `flips` (`zero_all_flips.lp`) and `local`. Each run first matches `brute.zero_given_classes` on 4x4, with every cut on and with each off, and refuses (exit 2) on a mismatch, naming the rule; a pass is cached in `OUT/cegar-audit.json`. Its answer conditions are `--all-kinds`, `--asymmetric`, `--no-lame` and `--max-zeros`; the research script's other flags (`--near`, `--far`, `--descend`, the cascade and squeeze rules) are not ported. Solver-free pattern and symmetry helpers: `zero_pattern.py`.

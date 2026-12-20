@@ -85,6 +85,13 @@ from its own: without that file the driver stops a long run
 
 ## Search loop
 
+- **A hunt that refines a master solve with cuts runs on `finders/hunt/cegar.py`.**
+  It will not start until each cut rule has matched a brute-force list on a
+  small board, with every cut on and with each rule off in turn: an unsound
+  cut withdrew two U-Bahn results (`a6dd931`, `d6b692f`). A new loop hands it
+  its master, checker and named cut rules and the oracle; do not build a
+  scratch loop outside it.
+
 - **Profile before tuning the metaheuristic.** In counting shaded 99.85 % of moves died
   on the feasibility check, not the solution count, while temperature and caps
   were being tuned. Count rejections by cause first.

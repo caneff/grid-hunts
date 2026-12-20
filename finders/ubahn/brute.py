@@ -31,6 +31,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hybrid
 import network
+import zero_pattern
 
 
 def assignments(rows, cols, forced):
@@ -106,6 +107,33 @@ def two_crosses_in_r2():
         by_numbers,
         unique,
     )
+
+
+def networks(rows, cols, expired=lambda: False):
+    """Every network of the board (`network.why_not_network` passes), as a
+    list. `expired()` is polled as the edge sets go by; when it turns true
+    this raises TimeoutError, never a partial list."""
+    found = []
+    for i, net in enumerate(no_dead_end(rows, cols)):
+        if i % 256 == 0 and expired():
+            raise TimeoutError(f"{rows}x{cols} enumeration did not finish")
+        if not network.why_not_network(net, rows, cols):
+            found.append(net)
+    return found
+
+
+def zero_given_classes(n, conditions, expired=lambda: False):
+    """The puzzles of the zero-given U-Bahn on an n x n board, by brute force
+    (#248): the networks no other network shares a zero pattern with, that
+    meet `conditions` (a `zero_pattern.Conditions`), one per symmetry class
+    (`zero_pattern.canon`). Raises TimeoutError as `networks` does."""
+    nets = networks(n, n, expired)
+    groups = Counter(zero_pattern.nonzero(net, n) for net in nets)
+    return {
+        zero_pattern.canon(net, n)
+        for net in nets
+        if groups[zero_pattern.nonzero(net, n)] == 1 and conditions.holds(net, n)
+    }
 
 
 @cache
