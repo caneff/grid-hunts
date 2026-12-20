@@ -9,8 +9,8 @@ every mark held, 1 otherwise. A board with no solution, or no verdict on its
 own status, has no mark checked and returns 1 with the reason.
 
 `report_marks` is the marks half alone, for a finder whose board is not a
-`HalverModel` (the Doppelganger rank check, #128): it takes the question as a
-callable.
+`HalverModel` (the archived Doppelganger rank check, #128): it takes the
+question as a callable.
 """
 
 from halver_query import holds, uniqueness

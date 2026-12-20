@@ -46,7 +46,7 @@ because the checker reads them and nothing under `docs/research/` does
 | Grid and clues solved together in one model | `finders/counting_shaded/joint.py`, `jointharvest.py` |
 | Bounded solution counter plus local search | `finders/counting_shaded/shapes.py` (`climb`), `harvest.py` |
 | Hot loop in C through `ctypes`, with a parity test | `finders/counting_shaded/fastclimb.py`, `finders/halver/halver_brute_c.py` |
-| Independent re-check sharing no code with the finder | `finders/doppelganger_rank/reprove.py`, `finders/counting_shaded/verify_all.py` |
+| Independent re-check sharing no code with the finder | `archive/finders/doppelganger_rank/reprove.py`, `finders/counting_shaded/verify_all.py` |
 | Greedy clue minimising that keeps a clue on a timeout | `finders/counting_shaded/minimal.py` |
 
 ## Each finder's guide
@@ -60,12 +60,12 @@ Each guide loads when you touch its folder (its `CLAUDE.md` imports it).
 - Before you change or reuse `finders/halver/`: read `finders/halver/AGENTS.md`.
 - Before you change or reuse `finders/halver_between/`: read `finders/halver_between/AGENTS.md`.
 - Before you change or reuse `finders/halver_lockout/`: read `finders/halver_lockout/AGENTS.md`.
-- Before you change or reuse `finders/doppelganger_rank/`: read `finders/doppelganger_rank/AGENTS.md`.
 
 ## Archived finders
 
 `archive/finders/` holds the retired finders (renbanana, banabner,
-zombo-brainanas, galaxy-copycat, copycat-scan, lmd-hybrid-scan), each with a README saying where
+zombo-brainanas, galaxy-copycat, copycat-scan, lmd-hybrid-scan,
+doppelganger_rank), each with a README saying where
 its results live. They are untested; the renbanana chocolate-catalogue rule
 (`docs/research/renbanana/rectangle-catalogue.json`) went with them. Read the
 README before reusing anything there.
@@ -86,7 +86,7 @@ README before reusing anything there.
   no pictures: `render DIR`, a driver subcommand beside `verify DIR`, does,
   for a finder that has `render(candidate)` (swap mechanics: `hunt_files.swap_dir`).
   `summary DIR` and `links DIR` are driver subcommands too (#121); the split
-  between driver and finder, including `describe_hit` (or `summary_lines`, which the halver and Doppelganger rank hunts
+  between driver and finder, including `describe_hit` (or `summary_lines`, which the halver hunts
   supply by passing their wording, a `hunt_dir.Wording`, to the one
   `hunt_dir.summary_layout`), `link_document` and `finish`, is stated in `finders/hunt/protocol.py`.
   `toy_summary_finder.py` is the worked example. `finders/hunt/toy_finder.py`
@@ -97,7 +97,7 @@ README before reusing anything there.
   code reads and writes hunt files only through it (a test may read them with
   `cli_checks.read_jsonl`). `finders/qqrr/hunt/tie_finder.py`, a new finder
   over `chan_big.py`'s model, is the first real one. On the protocol (they
-  call `driver.run`): halver, doppelganger_rank, ubahn, hybrid, qqrr's
+  call `driver.run`): halver, ubahn, hybrid, qqrr's
   `tie_finder` and `isofill_greatest/isofill_finder.py` (the two-stage
   hunt). Not on it: counting_shaded and qqrr's checker and sweep scripts. A
   new finder folder needs a BUILD file before the gate passes:
