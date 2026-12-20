@@ -6,6 +6,8 @@ a pattern with, listed once per class of the board's 8 symmetries. `brute.py`'s
 oracle and `zero_all.py`'s loop both read these.
 """
 
+from dataclasses import asdict, dataclass
+
 import network
 
 
@@ -79,24 +81,22 @@ def shape_symmetric(net, n):
     return any(corner(image) == base for image in images[1:])
 
 
+@dataclass(frozen=True)
 class Conditions:
     """The answer conditions the zero-given hunt takes, as plain tests on a
     network: the oracle applies them in Python, the loop's master as ASP
     facts (`zero_all.py`)."""
 
-    def __init__(
-        self, all_kinds=False, asymmetric=False, no_lame=False, max_zeros=None
-    ):
-        self.all_kinds = all_kinds
-        self.asymmetric = asymmetric
-        self.no_lame = no_lame
-        self.max_zeros = max_zeros
+    all_kinds: bool = False
+    asymmetric: bool = False
+    no_lame: bool = False
+    max_zeros: int | None = None
 
     def as_json(self):
-        return dict(vars(self))
+        return asdict(self)
 
     def holds(self, net, n):
-        """The conditions the pattern decides, plus `asymmetric`."""
+        """Whether `net` meets every condition."""
         pat = nonzero(net, n)
         if self.all_kinds and not {0, 1, 2, 3} <= set(network.kind_grid(net, n, n)):
             return False

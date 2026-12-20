@@ -59,6 +59,8 @@ class Toy:
 
 
 def oracle(size, expired):
+    if expired():
+        raise cegar.AuditTimeout
     return [x for x in range(size) if sum(key(y) == key(x) for y in range(size)) == 1]
 
 

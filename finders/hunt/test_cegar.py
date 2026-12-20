@@ -117,3 +117,25 @@ def test_a_rerun_under_another_config_is_refused():
         assert run_cli(TOY, "--out", d).returncode == 0
         r = run_cli(TOY, "--out", d, "--size", "9")
         check_refusal("another config", r, "another config")
+
+
+def test_a_rule_off_that_lists_the_wrong_answers_is_refused_as_a_control():
+    class Liar(toy.Toy):
+        def klass(self, number):
+            return number + 100 if "twin" in self.off else number
+
+    base = toy.hunt()
+    hunt = dataclasses.replace(base, build=lambda size, off: Liar(size, off, False))
+    refusal = cegar.audit(hunt, 60).refusal
+    assert refusal.rule == "twin" and "the control must match too" in refusal.why
+
+
+def test_a_checker_that_times_out_in_the_check_is_refused_with_that_reason():
+    class Stuck(toy.Toy):
+        def counter(self, number):
+            raise TimeoutError
+
+    base = toy.hunt()
+    hunt = dataclasses.replace(base, build=lambda size, off: Stuck(size, off, False))
+    report = cegar.audit(hunt, 60)
+    assert report.refusal is None and "checker call timed out" in report.reason

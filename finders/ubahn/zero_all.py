@@ -15,7 +15,7 @@ matched `brute.py`'s exhaustive list on a 4x4 board.
   its pattern barred, so each puzzle is listed once per symmetry class;
 - two cut rules, each switchable off, bar whole families when a second network
   M exists: `flips` (`zero_all_flips.lp`: a one-edge flip that leaves N's 0s
-  makes N no puzzle) and `local` (`Engine.local_cut`: every offset of the
+  makes N no puzzle) and `local` (`Clingo.local_cut`: every offset of the
   swap from N to M).
 
 K rises from `--from` to `--to`; a K whose master has no answer is a proof
@@ -60,10 +60,16 @@ from zero_pattern import (
     zeros_of,
 )
 
-PROGRAM = (HERE / "zero_all.lp").read_text()
+PROGRAM = (HERE / "network.lp").read_text() + (HERE / "zero_all.lp").read_text()
 FLIPS = (HERE / "zero_all_flips.lp").read_text()
 NAMES = network.KIND_NAMES
 AUDIT_SIZE = 4
+NEAREST_SECONDS = 2.0
+# The check waits this long for the checker's nearest network, so a loaded box
+# never turns a slow call into a refusal.
+AUDIT_NEAREST_SECONDS = 600.0
+# The cut rules `ZeroAll` can switch off, each a `cegar.CutRule` of `make_hunt`.
+SWITCHES = ("flips", "local")
 
 
 def kind_map(net, n):
@@ -99,13 +105,13 @@ def swap_keeps_connected(net, other, n):
     return roots <= good
 
 
-class Engine:
+class Clingo:
     """One clingo control over the plain rules; the `master` part (the
     answer conditions and the cut rules in the program) is optional."""
 
-    def __init__(self, n, master_facts=None, nearest_seconds=None, args=()):
+    def __init__(self, n, master_facts=None, nearest_seconds=None):
         self.n = n
-        self.ctl = clingo.Control(["--warn=none", *args])
+        self.ctl = clingo.Control(["--warn=none"])
         facts = [f"n({n})."]
         facts += [f"grid({r},{c})." for r in range(n) for c in range(n)]
         self.edges = network.all_edges(n, n)
@@ -164,12 +170,10 @@ class Engine:
             b.add_rule([], body)
 
     def bar_pattern(self, pattern):
-        """No network has exactly this nonzero set. False when some kind it
-        holds cannot occur, so the cut is void."""
-        if not pattern <= set(self.has):
-            return False
-        self.forbid([lit if p in pattern else -lit for p, lit in self.has.items()])
-        return True
+        """No network has exactly this nonzero set. Nothing to bar when a kind
+        it holds cannot occur on the board."""
+        if pattern <= set(self.has):
+            self.forbid([lit if p in pattern else -lit for p, lit in self.has.items()])
 
     def bar_network(self, net):
         self.forbid([lit if e in net else -lit for e, lit in self.on.items()])
@@ -282,16 +286,25 @@ class Engine:
 class ZeroAll:
     """`cegar.Engine` over a master and a checker `Engine`. `off` names the
     cut rules switched off (`flips` leaves the one-edge flip rules out of the
-    master's program, `local` skips `Engine.local_cut`); `extra` maps a name
+    master's program, `local` skips `Clingo.local_cut`); `extra` maps a name
     to a further cut `apply(master, net, other, n)`, which a test plants."""
 
-    def __init__(self, n, conditions, off=frozenset(), nearest_seconds=2.0, extra=None):
+    def __init__(
+        self,
+        n,
+        conditions,
+        off=frozenset(),
+        nearest_seconds=NEAREST_SECONDS,
+        extra=None,
+    ):
+        self.extra = extra or {}
+        unknown = off - set(SWITCHES) - set(self.extra)
+        if unknown:
+            raise ValueError(f"no cut rule named {sorted(unknown)}")
         self.n = n
         self.asymmetric = conditions.asymmetric
         self.off = off
-        self.extra = extra or {}
-        self.stats = {"local": 0, "symmetric": 0}
-        self.fails = {"connected": 0, "outside": 0}
+        self.local_cuts = 0
         facts = []
         if conditions.all_kinds:
             facts.append("all_kinds.")
@@ -301,11 +314,11 @@ class ZeroAll:
             facts.append(f"max_zeros({conditions.max_zeros}).")
         if "flips" not in off:
             facts.append(FLIPS)
-        self.master = Engine(n, facts)
-        self.check = Engine(n, nearest_seconds=nearest_seconds)
+        self.master = Clingo(n, facts)
+        self.check = Clingo(n, nearest_seconds=nearest_seconds)
 
     def set_bound(self, k):
-        for b in range(65):
+        for b in range(8 * self.n + 1):
             self.master.ctl.assign_external(
                 clingo.Function("bound", [clingo.Number(b)]), b == k
             )
@@ -315,7 +328,6 @@ class ZeroAll:
             net = self.master.solve()
             if net is None or not (self.asymmetric and shape_symmetric(net, self.n)):
                 return net
-            self.stats["symmetric"] += 1
             self.master.bar_network(net)
 
     def counter(self, net):
@@ -331,9 +343,7 @@ class ZeroAll:
             for f in cell_maps(n):
                 got = self.master.local_cut(map_net(f, net), map_net(f, other))
                 if isinstance(got, int):
-                    self.stats["local"] += got
-                else:
-                    self.fails[got] += 1
+                    self.local_cuts += got
         for name, apply in self.extra.items():
             if name not in self.off:
                 apply(self.master, net, other, n)
@@ -342,7 +352,7 @@ class ZeroAll:
         return canon(net, self.n)
 
 
-def make_hunt(conditions, extra_cuts=None, nearest_seconds=2.0):
+def make_hunt(conditions, extra_cuts=None):
     """The zero-given hunt for `cegar`: the two cut rules, `flips` and
     `local`, then each of `extra_cuts` (name -> `apply`), checked on a 4x4
     board against `brute.zero_given_classes`."""
@@ -355,7 +365,7 @@ def make_hunt(conditions, extra_cuts=None, nearest_seconds=2.0):
             raise cegar.AuditTimeout from error
 
     def build(size, off):
-        engine = ZeroAll(size, conditions, off, nearest_seconds, extra_cuts)
+        engine = ZeroAll(size, conditions, off, AUDIT_NEAREST_SECONDS, extra_cuts)
         engine.set_bound(8 * size)
         return engine
 
@@ -363,18 +373,18 @@ def make_hunt(conditions, extra_cuts=None, nearest_seconds=2.0):
         rows = network.drawing(frozenset(klass), AUDIT_SIZE, AUDIT_SIZE)
         return "\n" + "\n".join(rows)
 
-    rules = (
-        cegar.CutRule("flips", (FLIPS,)),
-        cegar.CutRule(
-            "local",
-            (
-                Engine.local_cut,
-                Engine._placed,
-                Engine.has_outside,
-                swap_keeps_connected,
-                kind_map,
-            ),
+    switch_code = {
+        "flips": (FLIPS,),
+        "local": (
+            Clingo.local_cut,
+            Clingo._placed,
+            Clingo.has_outside,
+            swap_keeps_connected,
+            kind_map,
         ),
+    }
+    rules = (
+        *(cegar.CutRule(name, switch_code[name]) for name in SWITCHES),
         *(cegar.CutRule(name, (apply,)) for name, apply in extra_cuts.items()),
     )
     return cegar.CutHunt(
@@ -382,22 +392,35 @@ def make_hunt(conditions, extra_cuts=None, nearest_seconds=2.0):
         rules,
         build,
         cegar.Audit(AUDIT_SIZE, oracle, conditions.as_json()),
-        shared_code=(PROGRAM, ZeroAll, Engine, zero_pattern),
+        shared_code=(
+            PROGRAM,
+            ZeroAll,
+            Clingo,
+            zero_pattern,
+            network,
+            brute.zero_given_classes,
+            brute.networks,
+            brute.no_dead_end,
+        ),
         show=show,
     )
 
 
-def search(log, a, hunt):
+class Enough(Exception):
+    """`--max-found` puzzles are listed."""
+
+
+def search(log, a, conditions, extra_cuts):
     """K from `--from` to `--to` on the real board, resuming from `log`."""
     n = a.n
     t0 = time.monotonic()
     deadline = t0 + 60 * a.minutes
-    engine = hunt.build(n, frozenset())
+    engine = ZeroAll(n, conditions, nearest_seconds=a.nearest_seconds, extra=extra_cuts)
     proved = {r["k"] for r in log.lines if r.get("verdict") == "none"}
     found = [r for r in log.lines if r.get("verdict") == "found"]
     if any(r.get("verdict") == "done" for r in log.lines):
         print(f"{log.path}: this run is done")
-        return 0
+        return
     for rec in found:
         engine.cut(network.from_drawing(rec["drawing"]), None)
 
@@ -405,7 +428,7 @@ def search(log, a, hunt):
         record = {
             **line,
             "found": len(found),
-            "local": engine.stats["local"],
+            "local": engine.local_cuts,
             "seconds": round(time.monotonic() - t0, 1),
         }
         log.append(record)
@@ -413,7 +436,7 @@ def search(log, a, hunt):
 
     def on_found(net):
         zeros = sorted(
-            f"{x}{i + 1}:{NAMES[k]}=0" for x, i, k in sorted(zeros_of(net, n))
+            f"{x}{i + 1}:{NAMES[kind]}=0" for x, i, kind in sorted(zeros_of(net, n))
         )
         rec = {
             "verdict": "found",
@@ -424,21 +447,29 @@ def search(log, a, hunt):
         }
         found.append(rec)
         say(**rec)
-
-    for k in range(a.lo, a.to + 1):
-        if k in proved:
-            continue
-        engine.set_bound(k)
-        status, _ = cegar.drive(engine, deadline=deadline, on_found=on_found)
-        if status == "timeout":
-            return say(k=k, verdict="timeout")
-        say(k=k, verdict="none")
         if len(found) >= a.max_found:
-            return say(k=k, verdict="max-found")
-    return say(verdict="done")
+            raise Enough
+
+    k = a.lo
+    try:
+        if len(found) >= a.max_found:
+            raise Enough
+        for k in range(a.lo, a.to + 1):
+            if k in proved:
+                continue
+            engine.set_bound(k)
+            status, _ = cegar.drive(engine, deadline=deadline, on_found=on_found)
+            if status == "timeout":
+                say(k=k, verdict="timeout")
+                return
+            say(k=k, verdict="none")
+    except Enough:
+        say(k=k, verdict="max-found")
+        return
+    say(verdict="done")
 
 
-def main(argv):
+def main(argv, extra_cuts=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--out", required=True, help="the run's directory")
@@ -450,13 +481,13 @@ def main(argv):
     ap.add_argument("--max-zeros", type=int)
     ap.add_argument("--max-found", type=int, default=1000)
     ap.add_argument("--minutes", type=float, default=60)
-    ap.add_argument("--nearest-seconds", type=float, default=2.0)
+    ap.add_argument("--nearest-seconds", type=float, default=NEAREST_SECONDS)
     cegar.add_audit_args(ap)
     a = ap.parse_args(argv)
     if a.to is None:
         a.to = 8 * a.n
     conditions = Conditions(a.all_kinds, a.asymmetric, a.no_lame, a.max_zeros)
-    hunt = make_hunt(conditions, nearest_seconds=a.nearest_seconds)
+    hunt = make_hunt(conditions, extra_cuts)
     config = {
         k: v
         for k, v in vars(a).items()
@@ -466,7 +497,7 @@ def main(argv):
         hunt,
         a.out,
         config,
-        lambda log: search(log, a, hunt),
+        lambda log: search(log, a, conditions, extra_cuts),
         audit_seconds=a.audit_seconds,
     )
 

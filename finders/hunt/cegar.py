@@ -16,14 +16,15 @@ until each cut rule has passed a brute-force comparison on a small board.
 `preflight.md` in `out` is stopped, as the driver stops one), the run lock and
 the resumable JSONL log (`hunt_files.run_log`), then the soundness check, and
 only then hands the log to the hunt's own `search`. The check, on the board
-size and oracle the hunt names, lists every answer of the small board three
-ways and compares each with the oracle: with every cut rule on, and with each
-rule switched off in turn. A mismatch refuses the run (exit 2), naming the cut
+size and oracle the hunt names, lists every answer of the small board and
+compares it with the oracle: with every cut rule on, and again with each rule
+switched off in turn. A mismatch refuses the run (exit 2), naming the cut
 rule and a board it wrongly bans. A pass is cached in `out/cegar-audit.json`,
 keyed by a hash of the rules' code and the rule set, so an unchanged rule is
-not checked again and any change checks it again. The check has a time limit
-(`--audit-seconds`, `SECONDS` by default); an oracle that does not finish in it
-is refused with that reason, never run on a partial list.
+not checked again and any change checks it again. The oracle has a time limit
+(`--audit-seconds`, `SECONDS` by default); one that does not finish in it is
+refused with that reason, never compared on a partial list. A checker that
+times out inside the check is refused the same way.
 """
 
 import contextlib
@@ -133,7 +134,6 @@ class Report:
     refusal: Refusal | None = None
     cached: bool = False
     runs: Mapping = field(default_factory=dict)
-    wanted: int = 0
     reason: str | None = None  # set when the check could not finish
 
 
@@ -192,13 +192,12 @@ def _pick(classes):
     return min(classes, key=repr)
 
 
-def _listed(hunt, off, deadline):
-    """The run with the rules in `off` switched off, or None on a timeout."""
+def _listed(hunt, off):
+    """The run with the rules in `off` switched off, or None when the checker
+    timed out."""
     found = set()
     engine = hunt.build(hunt.audit.size, off)
-    status, rounds = drive(
-        engine, deadline=deadline, on_found=lambda c: found.add(engine.klass(c))
-    )
+    status, rounds = drive(engine, on_found=lambda c: found.add(engine.klass(c)))
     if status != "done":
         return None
     return Pass(frozenset(found), rounds)
@@ -268,18 +267,18 @@ def audit(hunt, seconds=SECONDS, cache=None):
     runs = {}
     for name in (None, *(rule.name for rule in hunt.rules)):
         off = frozenset() if name is None else frozenset({name})
-        run = _listed(hunt, off, deadline)
+        run = _listed(hunt, off)
         if run is None:
             return Report(
-                reason=f"the loop on size {size} did not finish in {seconds:g} s "
+                reason=f"a checker call timed out on size {size} "
                 f"({'every cut on' if name is None else name + ' off'}); "
-                "raise --audit-seconds"
+                "raise the checker's time limit"
             )
         runs[name] = run
     refusal = _compare(hunt, wanted, runs)
     if refusal is None and cache is not None:
         hunt_files.write_json_atomic(cache, [*passed, key])
-    return Report(refusal=refusal, runs=runs, wanted=len(wanted))
+    return Report(refusal=refusal, runs=runs)
 
 
 def add_audit_args(parser):

@@ -2,9 +2,8 @@
 
 The loop is `finders/hunt/cegar.py`, which will not start until each cut rule
 has matched `brute.zero_given_classes` on a 4x4 board. A cut that bans one
-answer too many (the shape of `a6dd931`'s: "S holds a position where N' is not
-0" also banned the puzzles whose answer is N') is planted here and must be
-refused by name. The hunt's classes are compared with the research script's
+answer too many (`a6dd931`'s cut also banned the puzzles whose answer is N')
+is planted here, in the same family, and must be refused by name. The hunt's classes are compared with the research script's
 (`docs/research/2026-12-13-ubahn-zero-all-given/zero_all.py`), which stays as
 it was.
 """
@@ -38,7 +37,8 @@ SMALL_FLAGS = ["--no-lame", "--max-zeros", "2"]
 
 
 def superset_cut(master, net, other, n):
-    """Unsound: with a second network, bar every network whose nonzero set
+    """Unsound, in the family of `a6dd931`'s cut (which banned puzzles whose
+    answer is N'): with a second network, bar every network whose nonzero set
     holds N's, which includes puzzles with fewer 0s than N."""
     pattern = nonzero(net, n)
     if pattern <= set(master.has):
@@ -90,8 +90,33 @@ def test_switching_a_cut_rule_off_changes_the_model():
     on, no_flips, no_local = engines.values()
     atoms = [len(list(e.master.ctl.symbolic_atoms)) for e in engines.values()]
     assert atoms[1] < atoms[0], "the flip rules left the program"
-    assert on.stats["local"] > 0 and no_local.stats["local"] == 0
-    assert no_flips.stats["local"] > 0
+    assert on.local_cuts > 0 and no_local.local_cuts == 0
+    assert no_flips.local_cuts > 0
+
+
+def test_the_cli_refuses_a_planted_unsound_cut_and_searches_nothing(capsys):
+    with tempfile.TemporaryDirectory() as d:
+        code = zero_all.main(
+            ["--n", "4", "--out", d, *SMALL_FLAGS], {"superset": superset_cut}
+        )
+        err = capsys.readouterr().err
+        assert code == 2 and 'cut rule "superset"' in err, err
+        records = read_jsonl(Path(d) / "cegar.jsonl")
+        assert not any("verdict" in x for x in records)
+
+
+def test_every_switch_of_the_engine_is_an_audited_rule():
+    hunt = zero_all.make_hunt(SMALL)
+    assert [rule.name for rule in hunt.rules] == list(zero_all.SWITCHES)
+    with pytest.raises(ValueError, match="no cut rule named"):
+        hunt.build(4, frozenset({"nope"}))
+
+
+def test_the_real_oracle_gives_up_at_the_limit_with_the_audit_timeout():
+    hunt = zero_all.make_hunt(SMALL)
+    with pytest.raises(cegar.AuditTimeout):
+        hunt.audit.oracle(4, lambda: True)
+    assert "did not finish" in cegar.audit(hunt, 0).reason
 
 
 def test_the_hunts_cli_lists_the_oracles_classes_on_4x4():
@@ -103,7 +128,7 @@ def test_the_hunts_cli_lists_the_oracles_classes_on_4x4():
         assert classes_of(records, 4) == brute.zero_given_classes(4, SMALL)
 
 
-def test_a_run_with_no_preflight_is_stopped_and_a_rerun_resumes():
+def test_a_run_with_no_preflight_is_stopped_and_a_rerun_under_another_config_refused():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         short = {"HUNT_PREFLIGHT_SECONDS": "1"}
@@ -114,13 +139,14 @@ def test_a_run_with_no_preflight_is_stopped_and_a_rerun_resumes():
         check_refusal("another config", r, "another config")
 
 
-def test_a_rerun_with_the_same_flags_resumes_and_skips_the_check():
+def test_a_rerun_with_the_same_flags_resumes_and_skips_the_check_from_the_cache():
     with tempfile.TemporaryDirectory() as d:
         flags = ["--n", 4, "--out", d, *NARROW, "--to", 20]
         first = run_cli(SCRIPT, *flags, "--minutes", 0)
         assert first.returncode == 0, first.stderr
         assert read_jsonl(Path(d) / "cegar.jsonl")[-1]["verdict"] == "timeout"
-        second = run_cli(SCRIPT, *flags)
+        # A check that ran again would refuse at once: no oracle finishes in 0 s.
+        second = run_cli(SCRIPT, *flags, "--audit-seconds", 0)
         assert second.returncode == 0, second.stderr
         records = read_jsonl(Path(d) / "cegar.jsonl")
         assert records[-1]["verdict"] == "done"
@@ -142,7 +168,7 @@ def research_classes(n, to, *flags):
 
 @pytest.mark.parametrize(
     ("n", "to", "flags"),
-    [(4, 32, SMALL_FLAGS), (5, 12, NARROW), (6, 4, SMALL_FLAGS)],
+    [(4, 32, [*SMALL_FLAGS, "--asymmetric"]), (5, 12, NARROW), (6, 4, SMALL_FLAGS)],
     ids=["4x4", "5x5-narrow", "6x6-none-up-to-4"],
 )
 def test_the_hunt_lists_the_same_classes_as_the_research_script(n, to, flags):
