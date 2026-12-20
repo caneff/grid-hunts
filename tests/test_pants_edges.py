@@ -5,7 +5,7 @@ name in the same finder folder (all must be reached); else to the files of that
 name in other finder folders (one must be). A name no tracked file has is
 skipped. Pants is required: with none on the PATH this fails, naming it.
 
-    uv run tests/test_pants_edges.py
+    uv run pytest tests/test_pants_edges.py
 """
 
 import ast
@@ -17,9 +17,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "finders" / "hunt"))
-from cli_checks import check, finish
 
 KNOWN_EDGES = [
     (
@@ -134,39 +134,79 @@ def imported(src):
     return names
 
 
-if __name__ == "__main__":
-    deps, stderr = graph()
+@pytest.fixture(scope="module")
+def pants():
+    """Pants's dependency graph of `finders/` and what it warned of."""
+    return graph()
 
+
+@pytest.fixture(scope="module")
+def deps(pants):
+    return pants[0]
+
+
+@pytest.fixture(scope="module")
+def suite_files():
     listing = subprocess.run(
         ["bash", "tests/all.sh", "--list"], capture_output=True, text=True, cwd=REPO
     ).stdout.splitlines()
-    suite_files = [
-        w for line in listing for w in line.split() if w.startswith("finders/")
-    ]
+    return [w for line in listing for w in line.split() if w.startswith("finders/")]
+
+
+@pytest.fixture(scope="module")
+def py_files():
+    return tracked("finders/*.py")
+
+
+@pytest.fixture(scope="module")
+def reached(deps, py_files):
+    """Each owned finder source with the files its Pants closure holds."""
+    owned = ((src, owner(deps, src)) for src in py_files)
+    return {src: closure(deps, a) - {src} for src, a in owned if a is not None}
+
+
+def test_every_gate_suite_has_a_pants_target(deps, suite_files):
     unowned = [f for f in suite_files if owner(deps, f) is None]
-    check(
+    assert suite_files and not unowned, (
         f"every one of the gate's {len(suite_files)} finder suites has a Pants "
-        f"target (a folder with no BUILD file has none): {unowned or 'none missing'}",
-        suite_files and not unowned,
+        f"target (a folder with no BUILD file has none): {unowned or 'none missing'}"
     )
 
-    ambiguous = [line for line in stderr.splitlines() if "ambiguous" in line]
-    check(
-        f"no import is ambiguous to Pants: {ambiguous or 'none'}",
-        not ambiguous,
-    )
 
-    py_files = tracked("finders/*.py")
-    missing, dropped, unloaded = [], [], []
-    for src in py_files:
-        address = owner(deps, src)
-        if address is None:
-            continue
-        reach = closure(deps, address) - {src}
+def test_no_import_is_ambiguous_to_pants(pants):
+    ambiguous = [line for line in pants[1].splitlines() if "ambiguous" in line]
+    assert not ambiguous, f"no import is ambiguous to Pants: {ambiguous}"
+
+
+def test_every_first_party_import_is_a_dependency(reached, py_files):
+    dropped = []
+    for src, reach in reached.items():
         for module in sorted(imported(src)):
             same = [f for f in py_files if f.endswith(f"/{module}.py") and f != src]
             if same and not reach & set(same):
                 dropped.append(f"{src}: import {module}")
+    assert not dropped, (
+        "every first-party module a finder source imports is a dependency of "
+        f"it (a source root in pants.toml resolves it): {dropped}"
+    )
+
+
+def test_every_test_beside_a_conftest_reaches_it(reached, py_files):
+    unloaded = []
+    for src, reach in reached.items():
+        conftest = f"{src.rsplit('/', 1)[0]}/conftest.py"
+        is_test = src.rsplit("/", 1)[-1].startswith("test_")
+        if is_test and conftest in py_files and conftest not in reach:
+            unloaded.append(f"{src} -> {conftest}")
+    assert not unloaded, (
+        "every test beside a conftest.py reaches it (an `edges` entry in its "
+        f"BUILD file): {unloaded}"
+    )
+
+
+def test_every_py_file_named_in_a_string_is_a_dependency(reached, py_files):
+    missing = []
+    for src, reach in reached.items():
         for name in sorted(set(PY_NAME.findall((REPO / src).read_text()))):
             targets, every = named(name, src, py_files)
             targets = [t for t in targets if t != src]
@@ -174,34 +214,20 @@ if __name__ == "__main__":
                 missing += [f"{src} -> {t}" for t in targets if t not in reach]
             elif targets and not reach & set(targets):
                 missing.append(f"{src} -> one of {targets}")
-        conftest = f"{src.rsplit('/', 1)[0]}/conftest.py"
-        is_test = src.rsplit("/", 1)[-1].startswith("test_")
-        if is_test and conftest in py_files and conftest not in reach:
-            unloaded.append(f"{src} -> {conftest}")
-    check(
-        "every first-party module a finder source imports is a dependency of "
-        f"it (a source root in pants.toml resolves it): {dropped or 'none dropped'}",
-        not dropped,
-    )
-    check(
-        "every test beside a conftest.py reaches it (an `edges` entry in its "
-        f"BUILD file): {unloaded or 'none missing'}",
-        not unloaded,
-    )
-    check(
+    assert not missing, (
         "every .py file a finder source names in a string is a dependency of "
-        f"it (an `edges` entry in its BUILD file): {missing or 'none missing'}",
-        not missing,
+        f"it (an `edges` entry in its BUILD file): {missing}"
     )
 
-    for file, why, must, must_not in KNOWN_EDGES:
-        selects = {s for s in suite_files if file in closure(deps, owner(deps, s) or s)}
-        lost = [s for s in must if s not in selects]
-        extra = [s for s in must_not if s in selects]
-        check(
-            f"a change to {file} selects {must} and not {must_not} ({why}): "
-            f"lost {lost or 'none'}, extra {extra or 'none'}",
-            not lost and not extra,
-        )
 
-    finish()
+@pytest.mark.parametrize(
+    "file, why, must, must_not", KNOWN_EDGES, ids=[e[0] for e in KNOWN_EDGES]
+)
+def test_known_edge(deps, suite_files, file, why, must, must_not):
+    selects = {s for s in suite_files if file in closure(deps, owner(deps, s) or s)}
+    lost = [s for s in must if s not in selects]
+    extra = [s for s in must_not if s in selects]
+    assert not lost and not extra, (
+        f"a change to {file} selects {must} and not {must_not} ({why}): "
+        f"lost {lost or 'none'}, extra {extra or 'none'}"
+    )

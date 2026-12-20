@@ -23,32 +23,39 @@ DOC = {
     },
 }
 OTHER = {**DOC, "puzzle": {**DOC["puzzle"], "cells": [{}, {}, {}, {}]}}
-
-os.environ.pop(short_link.FAKE_DIR_ENV, None)
-sent = []
 real = short_link.shorten_link
-short_link.shorten_link = lambda link: (
-    sent.append(link) or "https://sudokumaker.app/p/abc"
-)
-try:
-    assert short_link.mint(DOC) == "https://sudokumaker.app/p/abc"
-finally:
-    short_link.shorten_link = real
-assert sent == [encode_link(DOC)], sent
 
-short_link.shorten_link = lambda link: (_ for _ in ()).throw(
-    AssertionError("the network was reached")
-)
-try:
-    with short_link.fake_mint() as tmp:
-        assert os.environ[short_link.FAKE_DIR_ENV] == tmp
-        link = short_link.mint(DOC)
-        assert SHORT_LINK.fullmatch(link), link
-        assert short_link.mint(DOC) == link
-        assert short_link.mint(OTHER) != link
-        assert short_link.fake_doc(tmp, link) == DOC
-finally:
-    short_link.shorten_link = real
-assert short_link.FAKE_DIR_ENV not in os.environ
 
-print("ok")
+def test_mint():
+
+    os.environ.pop(short_link.FAKE_DIR_ENV, None)
+    sent = []
+    short_link.shorten_link = lambda link: (
+        sent.append(link) or "https://sudokumaker.app/p/abc"
+    )
+    try:
+        assert short_link.mint(DOC) == "https://sudokumaker.app/p/abc"
+    finally:
+        short_link.shorten_link = real
+    assert sent == [encode_link(DOC)], sent
+
+
+def test_fake_mint():
+
+    short_link.shorten_link = lambda link: (_ for _ in ()).throw(
+        AssertionError("the network was reached")
+    )
+    try:
+        with short_link.fake_mint() as tmp:
+            assert os.environ[short_link.FAKE_DIR_ENV] == tmp
+            link = short_link.mint(DOC)
+            assert SHORT_LINK.fullmatch(link), link
+            assert short_link.mint(DOC) == link
+            assert short_link.mint(OTHER) != link
+            assert short_link.fake_doc(tmp, link) == DOC
+    finally:
+        short_link.shorten_link = real
+
+
+def test_short_link_3():
+    assert short_link.FAKE_DIR_ENV not in os.environ

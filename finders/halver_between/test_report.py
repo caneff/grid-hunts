@@ -6,7 +6,7 @@ report says "NOT HELD" for it, with a solution that breaks it, and exits 1.
 Last, a report given no time checks no mark and exits 1: a timeout on the
 board's status is no verdict.
 
-    uv run finders/halver_between/test_report.py
+    uv run pytest finders/halver_between/test_report.py
 """
 
 import json
@@ -25,55 +25,6 @@ def run(*args):
     )
 
 
-done = run()
-assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
-lines = done.stdout.splitlines()
-assert lines[0] == "L1-L6: not_unique", lines[0]
-marks = lines[1:]
-assert marks == [
-    "held      r6c1 = 6",
-    "held      r6c2 = 7",
-    "held      r7c3 = 7",
-    "held      r8c2 = 6",
-    "held      r8c3 = 8",
-    "held      r1c1 in {1,9}",
-    "held      r1c2 in {1,9}",
-    "held      r4c3 in {1,9}",
-    "held      r6c3 in {1,9}",
-    "held      r7c2 in {1,9}",
-    "held      r9c1 in {1,9}",
-    "held      r2c1 in {7,8}",
-    "held      r3c1 in {7,8}",
-    "held      r9c4 in {2,3}",
-    "held      r8c2 is a halver",
-    "held      r9c4 is a halver",
-    "held      a halver 9 in r5c5 or r5c6",
-    "held      2 in r1c3 or r2c3 or r3c3",
-    "held      2 in r7c1 or r8c1 or r9c2",
-    "held      1 in r8c4 or r8c5 or r8c6",
-    "held      9 in r8c4 or r8c5 or r8c6",
-    "held      1 in r7c7 or r7c8 or r7c9 or r9c7 or r9c8 or r9c9",
-    "held      9 in r7c7 or r7c8 or r7c9 or r9c7 or r9c8 or r9c9",
-], "\n".join(marks)
-
-with tempfile.TemporaryDirectory() as tmp:
-    wrong = Path(tmp) / "marks.json"
-    wrong.write_text(json.dumps([{"kind": "digit", "cell": "r1c1", "digit": 2}]))
-    done = run("--marks", str(wrong))
-    assert done.returncode == 1, (done.returncode, done.stdout, done.stderr)
-    out = done.stdout.splitlines()
-    assert out[0] == "L1-L6: not_unique", out
-    assert out[1] == "NOT HELD  r1c1 = 2", out
-    assert out[2].startswith("  broken by: r1 "), out
-
-done = run("--time-limit", "1e-6")
-assert done.returncode == 1, (done.returncode, done.stdout, done.stderr)
-assert done.stdout.splitlines() == [
-    "L1-L6: timeout",
-    "no mark checked: the board's status is timeout",
-], done.stdout
-
-
 # A marks file the report cannot read is refused with the reason, exit 2,
 # nothing on stdout: never the 1 of "a mark did not hold".
 def refused(text, why):
@@ -87,15 +38,6 @@ def refused(text, why):
     assert why in done.stderr, (why, done.stderr)
 
 
-refused(None, "marks.json")
-refused("{not json", "marks.json")
-refused('{"kind": "digit"}', "not a list of marks")
-refused('[{"kind": "parity", "cell": "r1c1"}]', "unknown mark kind 'parity'")
-refused('[{"kind": "digit", "digit": 5}]', "mark 0 has no 'cell'")
-refused('[{"kind": "digit", "cell": "r0c1", "digit": 5}]', "r0c1")
-refused('[{"kind": "digit", "cell": 5, "digit": 5}]', "no cell 5")
-refused('[{"kind": "digit", "cell": null, "digit": 5}]', "no cell None")
-
 # The verdict lines come from halver_report.report_marks: a mark with no verdict in the
 # time limit reads TIMEOUT, never held, and the exit is 1.
 sys.path.insert(0, str(HERE.parent / "halver"))
@@ -107,14 +49,81 @@ import io
 from halver_report import report_marks
 from halver_rules import MarkCheck, mark_name
 
-printed = io.StringIO()
 timed = [{"kind": "digit", "cell": "r1c1", "digit": 5}]
-with contextlib.redirect_stdout(printed):
-    code = report_marks(timed, lambda m: MarkCheck("timeout"), mark_name, str, 5)
-assert printed.getvalue() == "TIMEOUT   r1c1 = 5 (no verdict in 5s)\n", (
-    printed.getvalue()
-)
-assert code == 1, code
 
 
-print("ok")
+def test_run():
+
+    done = run()
+    assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
+    lines = done.stdout.splitlines()
+    assert lines[0] == "L1-L6: not_unique", lines[0]
+    marks = lines[1:]
+    assert marks == [
+        "held      r6c1 = 6",
+        "held      r6c2 = 7",
+        "held      r7c3 = 7",
+        "held      r8c2 = 6",
+        "held      r8c3 = 8",
+        "held      r1c1 in {1,9}",
+        "held      r1c2 in {1,9}",
+        "held      r4c3 in {1,9}",
+        "held      r6c3 in {1,9}",
+        "held      r7c2 in {1,9}",
+        "held      r9c1 in {1,9}",
+        "held      r2c1 in {7,8}",
+        "held      r3c1 in {7,8}",
+        "held      r9c4 in {2,3}",
+        "held      r8c2 is a halver",
+        "held      r9c4 is a halver",
+        "held      a halver 9 in r5c5 or r5c6",
+        "held      2 in r1c3 or r2c3 or r3c3",
+        "held      2 in r7c1 or r8c1 or r9c2",
+        "held      1 in r8c4 or r8c5 or r8c6",
+        "held      9 in r8c4 or r8c5 or r8c6",
+        "held      1 in r7c7 or r7c8 or r7c9 or r9c7 or r9c8 or r9c9",
+        "held      9 in r7c7 or r7c8 or r7c9 or r9c7 or r9c8 or r9c9",
+    ], "\n".join(marks)
+
+
+def test_run_2():
+
+    with tempfile.TemporaryDirectory() as tmp:
+        wrong = Path(tmp) / "marks.json"
+        wrong.write_text(json.dumps([{"kind": "digit", "cell": "r1c1", "digit": 2}]))
+        done = run("--marks", str(wrong))
+        assert done.returncode == 1, (done.returncode, done.stdout, done.stderr)
+        out = done.stdout.splitlines()
+        assert out[0] == "L1-L6: not_unique", out
+        assert out[1] == "NOT HELD  r1c1 = 2", out
+        assert out[2].startswith("  broken by: r1 "), out
+
+
+def test_run_3():
+
+    done = run("--time-limit", "1e-6")
+    assert done.returncode == 1, (done.returncode, done.stdout, done.stderr)
+    assert done.stdout.splitlines() == [
+        "L1-L6: timeout",
+        "no mark checked: the board's status is timeout",
+    ], done.stdout
+
+
+def test_getvalue():
+
+    refused(None, "marks.json")
+    refused("{not json", "marks.json")
+    refused('{"kind": "digit"}', "not a list of marks")
+    refused('[{"kind": "parity", "cell": "r1c1"}]', "unknown mark kind 'parity'")
+    refused('[{"kind": "digit", "digit": 5}]', "mark 0 has no 'cell'")
+    refused('[{"kind": "digit", "cell": "r0c1", "digit": 5}]', "r0c1")
+    refused('[{"kind": "digit", "cell": 5, "digit": 5}]', "no cell 5")
+    refused('[{"kind": "digit", "cell": null, "digit": 5}]', "no cell None")
+
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        code = report_marks(timed, lambda m: MarkCheck("timeout"), mark_name, str, 5)
+    assert printed.getvalue() == "TIMEOUT   r1c1 = 5 (no verdict in 5s)\n", (
+        printed.getvalue()
+    )
+    assert code == 1, code

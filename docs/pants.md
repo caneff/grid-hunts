@@ -3,7 +3,7 @@
 `bash tests/all.sh --changed <base>` asks Pants which suites a diff reaches:
 the suites among the transitive dependents of the changed files, in one call
 (`pants dependents --transitive --closed <files>`). Pants selects and nothing
-more; every suite still runs from the tree as `uv run <file>`. Nobody calls
+more; every suite still runs from the tree as `uv run pytest <file>`. Nobody calls
 Pants by hand to run the gate, and the header of `tests/all.sh` is the one
 statement of when a run narrows and when it widens.
 

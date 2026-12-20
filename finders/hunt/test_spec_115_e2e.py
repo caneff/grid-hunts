@@ -8,7 +8,7 @@ WHAT A GREEN RUN DOES NOT COVER: any real finder's search, hooks or record
 injected by hand into a copy), a hunt long enough for load or timing to
 matter, and how a minted link renders in sudokumaker.app.
 
-    uv run finders/hunt/test_spec_115_e2e.py
+    uv run pytest finders/hunt/test_spec_115_e2e.py
 """
 
 import fcntl
@@ -22,7 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from cli_checks import check, check_refusal, finish, read_jsonl, run_cli
+from cli_checks import check_refusal, read_jsonl, run_cli
 from dedupe import D4
 from driver import run
 from protocol import Verdict
@@ -124,21 +124,23 @@ def links(out):
     return {p.name: p.read_text() for p in d.iterdir()} if d.is_dir() else None
 
 
-def main():
-    hunt_args = (f"--seeds=0:{SEEDS}", "--workers", "1")
+hunt_args = (f"--seeds=0:{SEEDS}", "--workers", "1")
+
+
+def test_reference_hunt_exits_0():
     with fake_mint(), tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         r = cli("--out", str(ref), *hunt_args)
-        check(f"reference hunt exits 0 ({r.stderr[-300:]})", r.returncode == 0)
+        assert r.returncode == 0, f"reference hunt exits 0 ({r.stderr[-300:]})"
         ref_summary = cli("summary", str(ref))
-        check("reference summary exits 0", ref_summary.returncode == 0)
-        check("reference links exit 0", cli("links", str(ref)).returncode == 0)
+        assert ref_summary.returncode == 0, "reference summary exits 0"
+        assert cli("links", str(ref)).returncode == 0, "reference links exit 0"
         ref_links = links(ref)
-        check("the reference hunt has verified hits", bool(ref_links))
+        assert bool(ref_links), "the reference hunt has verified hits"
 
         out = Path(tmp) / "hunt"
         kill_partway(out)
-        check("the kill left a partial hunt", 0 < len(seed_done(out)) < SEEDS)
+        assert 0 < len(seed_done(out)) < SEEDS, "the kill left a partial hunt"
 
         # A kill can cut the last log line short; summary and links read
         # through it as the driver's own resume does.
@@ -149,53 +151,48 @@ def main():
                 f.write(b'{"seed": 9')
         for label, d in (("killed", out), ("torn-tail", torn)):
             r = cli("summary", str(d))
-            check(
-                f"summary of a {label} hunt exits 0 ({r.stderr[-200:]})",
-                r.returncode == 0 and "seeds" in r.stdout,
+            assert r.returncode == 0 and "seeds" in r.stdout, (
+                f"summary of a {label} hunt exits 0 ({r.stderr[-200:]})"
             )
             r = cli("links", str(d))
-            check(
-                f"links of a {label} hunt exits 0 ({r.stderr[-200:]})",
-                r.returncode == 0,
+            assert r.returncode == 0, (
+                f"links of a {label} hunt exits 0 ({r.stderr[-200:]})"
             )
-        check(
-            "a torn tail changes neither summary nor links",
-            cli("summary", str(torn)).stdout == cli("summary", str(out)).stdout
-            and links(torn) == links(out),
+        assert cli("summary", str(torn)).stdout == cli(
+            "summary", str(out)
+        ).stdout and links(torn) == links(out), (
+            "a torn tail changes neither summary nor links"
         )
         killed_links = links(out)
-        check(
-            "the killed hunt's links are a subset of the reference's",
-            killed_links.items() <= ref_links.items(),
+        assert killed_links.items() <= ref_links.items(), (
+            "the killed hunt's links are a subset of the reference's"
         )
 
         r = cli("--out", str(out), *hunt_args)
-        check(f"resume exits 0 ({r.stderr[-300:]})", r.returncode == 0)
+        assert r.returncode == 0, f"resume exits 0 ({r.stderr[-300:]})"
         r = cli("summary", str(out))
-        check(
-            "the resumed summary equals the uninterrupted one",
-            r.returncode == 0 and r.stdout == ref_summary.stdout,
+        assert r.returncode == 0 and r.stdout == ref_summary.stdout, (
+            "the resumed summary equals the uninterrupted one"
         )
-        check("resumed links exit 0", cli("links", str(out)).returncode == 0)
-        check("the resumed links equal the uninterrupted ones", links(out) == ref_links)
+        assert cli("links", str(out)).returncode == 0, "resumed links exit 0"
+        assert links(out) == ref_links, "the resumed links equal the uninterrupted ones"
 
         # render DIR draws each example's own picture.
         from PIL import Image
 
         r = cli("render", str(out))
-        check(f"render exits 0 ({r.stderr[-300:]})", r.returncode == 0)
+        assert r.returncode == 0, f"render exits 0 ({r.stderr[-300:]})"
         examples = read_jsonl(out / "examples.jsonl")
         seeds = sorted(
             e["seed"]
             for e in read_jsonl(out / "progress.jsonl")
             if e.get("outcome") == "example"
         )
-        check(
-            "renders/ holds one picture per example",
+        assert (
             sorted(p.name for p in (out / "renders").iterdir())
             == sorted(f"{s}.png" for s in seeds)
-            and len(seeds) == len(examples) > 1,
-        )
+            and len(seeds) == len(examples) > 1
+        ), "renders/ holds one picture per example"
         finder = E2EFinder()
         own = True
         for seed, record in zip(seeds, examples, strict=True):
@@ -205,10 +202,9 @@ def main():
                     own
                     and img.convert("RGB").tobytes() == want.convert("RGB").tobytes()
                 )
-        check("each picture is its own example's drawing", own)
-        check(
-            "the examples are not all the same picture",
-            len({tuple(e["cells"]) for e in examples}) > 1,
+        assert own, "each picture is its own example's drawing"
+        assert len({tuple(e["cells"]) for e in examples}) > 1, (
+            "the examples are not all the same picture"
         )
 
         # A locked directory refuses every post-pass and changes nothing.
@@ -221,13 +217,10 @@ def main():
                 check_refusal(f"a locked directory refuses {command}", r, "is locked")
         finally:
             os.close(lock)
-        check("and links/ is untouched", links(out) == before)
-
-    finish()
+        assert links(out) == before, "and links/ is untouched"
 
 
 if __name__ == "__main__":
     if AS_FINDER in sys.argv:
         argv = [a for a in sys.argv[1:] if a != AS_FINDER]
         sys.exit(run(E2EFinder(), argv))
-    sys.exit(main())

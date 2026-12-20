@@ -13,7 +13,7 @@ rule reader.
 
 One CaDiCaL thread; a few seconds.
 
-    uv run finders/ubahn/test_ubahn_engine_conformance.py
+    uv run pytest finders/ubahn/test_ubahn_engine_conformance.py
 """
 
 import random
@@ -26,7 +26,6 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import hybrid
 import hybrid_engines
 import network
-from cli_checks import check, finish
 
 TIME_LIMIT = 10.0
 SEEDS = range(4)
@@ -54,58 +53,6 @@ def cond(
     )
 
 
-# (label, conditions, the decision log's word), § Hybrid and § Hybrid:
-# Battenberg markings, the 4x4 answers. The `min_bananas` and `number_circles`
-# rows carry the PySAT engines' word (#219), their grids read by the rules.
-CASES = (
-    ("no condition", cond(), "not_unique"),
-    ("circles r2c2", cond(("r2c2",)), "not_unique"),
-    ("circles c1:turn r2c4", cond(("c1:turn", "r2c4")), "unique"),
-    ("circles r1:turn r4c2", cond(("r1:turn", "r4c2")), "unique"),
-    ("circles r2c2 r2c4", cond(("r2c2", "r2c4")), "infeasible"),
-    ("circles c4:turn r4:turn", cond(("c4:turn", "r4:turn")), "infeasible"),
-    ("circles r1c1", cond(("r1c1",)), "infeasible"),
-    (
-        "2 crosses in r2, circles c1:turn c4:turn",
-        cond(("c1:turn", "c4:turn"), network.Exactly.parse("2:cross:r2")),
-        "not_unique",
-    ),
-    # Not in the decision log: 1 of brute.py's 18 grids of the 4x4 passes
-    # `hybrid.failures` under it (2026-12-10, spec #218's review).
-    ("1 straight in r1", cond(exactly=network.Exactly.parse("1:straight:r1")), "unique"),
-    *(
-        (f"marking {mark}", cond(marks=(mark,)), "unique")
-        for mark in ("c1:turn", "c2:turn", "r3c1", "r1:turn", "r2:turn", "r1c3")
-    ),
-    ("marking r1c1", cond(marks=("r1c1",)), "infeasible"),
-    ("blank strip", cond(strip=True), "not_unique"),
-    ("blank strip, negative constraint", cond(only=True, strip=True), "not_unique"),
-    (
-        "markings c1:turn c2:turn r3c1, negative constraint",
-        cond(marks=("c1:turn", "c2:turn", "r3c1"), only=True),
-        "unique",
-    ),
-    (
-        "markings r1:turn r2:turn r1c3, negative constraint",
-        cond(marks=("r1:turn", "r2:turn", "r1c3"), only=True),
-        "unique",
-    ),
-    ("negative constraint", cond(only=True), "not_unique"),
-    ("negative constraint, marking c1:turn", cond(marks=("c1:turn",), only=True), "infeasible"),
-    ("markings c1:turn r1:turn", cond(marks=("c1:turn", "r1:turn")), "infeasible"),
-    ("at least 2 bananas", cond(bananas=2), "not_unique"),
-    ("at least 3 bananas", cond(bananas=3), "infeasible"),
-    ("circles r2c4, at least 2 bananas", cond(("r2c4",), bananas=2), "unique"),
-    ("at least 2 number circles", cond(numbers=2), "not_unique"),
-    ("at least 3 number circles", cond(numbers=3), "infeasible"),
-    (
-        "circles c1:turn r2c4, at least 2 number circles",
-        cond(("c1:turn", "r2c4"), numbers=2),
-        "unique",
-    ),
-)  # fmt: skip
-
-
 def refused(call):
     """The refusal's text when the call raises `ValueError`, else None."""
     try:
@@ -118,7 +65,7 @@ def refused(call):
 def judged(name, label, conditions, found):
     """Whether a grid the engine gave passes the rule reader."""
     why = hybrid.failures(found, conditions)
-    check(f"{name}, {label}: the grid passes the rule reader ({why})", not why)
+    assert not why, f"{name}, {label}: the grid passes the rule reader ({why})"
 
 
 def conform(name, engine, label, conditions, word):
@@ -135,37 +82,30 @@ def conform(name, engine, label, conditions, word):
         reason = REFUSAL.format(", ".join(missing))
         for what, call in (("classify", classify), ("grid", lambda: grid(0))):
             text = refused(call)
-            check(
-                f"{name}, {label}: {what} is refused, naming the field ({text!r})",
-                text is not None and reason in text,
+            assert text is not None and reason in text, (
+                f"{name}, {label}: {what} is refused, naming the field ({text!r})"
             )
         return
     got = classify()
-    check(
-        f"{name}, {label}: classified {word} (got {got.status})",
-        got.status == word,
-    )
+    assert got.status == word, f"{name}, {label}: classified {word} (got {got.status})"
     if got.network is not None:
         judged(name, f"{label}, classification's grid", conditions, got.network)
     else:
-        check(
-            f"{name}, {label}: no grid given only when none is ({got.status})",
-            word == "infeasible",
+        assert word == "infeasible", (
+            f"{name}, {label}: no grid given only when none is ({got.status})"
         )
     sampled = [grid(seed) for seed in SEEDS]
     want = "infeasible" if word == "infeasible" else "found"
-    check(
+    assert all(s.status == want for s in sampled), (
         f"{name}, {label}: a grid for a seed reads {want} "
-        f"({[s.status for s in sampled]})",
-        all(s.status == want for s in sampled),
+        f"({[s.status for s in sampled]})"
     )
     for s in sampled:
         if s.network is not None:
             judged(name, f"{label}, a grid for a seed", conditions, s.network)
     if word == "unique":
-        check(
-            f"{name}, {label}: every seed and the classification give the one grid",
-            len({s.network for s in sampled} | {got.network}) == 1,
+        assert len({s.network for s in sampled} | {got.network}) == 1, (
+            f"{name}, {label}: every seed and the classification give the one grid"
         )
 
 
@@ -180,41 +120,86 @@ def seeded(name, engine):
         return engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT)
 
     pairs = [(run(seed), run(seed)) for seed in range(VARIETY)]
-    check(
-        f"{name}: each of {VARIETY} seeds gives the same grid twice",
-        all(a.status == "found" and a.network == b.network for a, b in pairs),
+    assert all(a.status == "found" and a.network == b.network for a, b in pairs), (
+        f"{name}: each of {VARIETY} seeds gives the same grid twice"
     )
     grids = {a.network for a, _ in pairs}
-    check(
-        f"{name}: {VARIETY} seeds give more than one grid ({len(grids)})",
-        len(grids) > 1,
+    assert len(grids) > 1, (
+        f"{name}: {VARIETY} seeds give more than one grid ({len(grids)})"
     )
 
 
-# A 14x14 board with six of one grid's valid circles circled: no engine
-# classifies it in a second, and clingo grounds it in a tenth of one, so its
-# limit is reached in the solve itself (2026-12-10, clingo past 60 s).
-HARD = hybrid.Conditions(
-    14,
-    14,
-    cells("c1:branch", "c14:branch", "r3:branch", "r9c11", "r9c13", "r12:straight"),
-)
+def test_classify_past_its_time_limit_says_timeout_got():
+    # (label, conditions, the decision log's word), § Hybrid and § Hybrid:
+    # Battenberg markings, the 4x4 answers. The `min_bananas` and `number_circles`
+    # rows carry the PySAT engines' word (#219), their grids read by the rules.
+    CASES = (
+        ("no condition", cond(), "not_unique"),
+        ("circles r2c2", cond(("r2c2",)), "not_unique"),
+        ("circles c1:turn r2c4", cond(("c1:turn", "r2c4")), "unique"),
+        ("circles r1:turn r4c2", cond(("r1:turn", "r4c2")), "unique"),
+        ("circles r2c2 r2c4", cond(("r2c2", "r2c4")), "infeasible"),
+        ("circles c4:turn r4:turn", cond(("c4:turn", "r4:turn")), "infeasible"),
+        ("circles r1c1", cond(("r1c1",)), "infeasible"),
+        (
+            "2 crosses in r2, circles c1:turn c4:turn",
+            cond(("c1:turn", "c4:turn"), network.Exactly.parse("2:cross:r2")),
+            "not_unique",
+        ),
+        # Not in the decision log: 1 of brute.py's 18 grids of the 4x4 passes
+        # `hybrid.failures` under it (2026-12-10, spec #218's review).
+        ("1 straight in r1", cond(exactly=network.Exactly.parse("1:straight:r1")), "unique"),
+        *(
+            (f"marking {mark}", cond(marks=(mark,)), "unique")
+            for mark in ("c1:turn", "c2:turn", "r3c1", "r1:turn", "r2:turn", "r1c3")
+        ),
+        ("marking r1c1", cond(marks=("r1c1",)), "infeasible"),
+        ("blank strip", cond(strip=True), "not_unique"),
+        ("blank strip, negative constraint", cond(only=True, strip=True), "not_unique"),
+        (
+            "markings c1:turn c2:turn r3c1, negative constraint",
+            cond(marks=("c1:turn", "c2:turn", "r3c1"), only=True),
+            "unique",
+        ),
+        (
+            "markings r1:turn r2:turn r1c3, negative constraint",
+            cond(marks=("r1:turn", "r2:turn", "r1c3"), only=True),
+            "unique",
+        ),
+        ("negative constraint", cond(only=True), "not_unique"),
+        ("negative constraint, marking c1:turn", cond(marks=("c1:turn",), only=True), "infeasible"),
+        ("markings c1:turn r1:turn", cond(marks=("c1:turn", "r1:turn")), "infeasible"),
+        ("at least 2 bananas", cond(bananas=2), "not_unique"),
+        ("at least 3 bananas", cond(bananas=3), "infeasible"),
+        ("circles r2c4, at least 2 bananas", cond(("r2c4",), bananas=2), "unique"),
+        ("at least 2 number circles", cond(numbers=2), "not_unique"),
+        ("at least 3 number circles", cond(numbers=3), "infeasible"),
+        (
+            "circles c1:turn r2c4, at least 2 number circles",
+            cond(("c1:turn", "r2c4"), numbers=2),
+            "unique",
+        ),
+    )  # fmt: skip
 
-
-def timed_out(name, engine):
-    """A classification past its time limit says "timeout", never a
-    verdict."""
-    got = engine.classify(HARD, time_limit=1.0, workers=1)
-    check(
-        f"{name}: classify past its time limit says timeout (got {got.status})",
-        got.status == "timeout",
+    # A 14x14 board with six of one grid's valid circles circled: no engine
+    # classifies it in a second, and clingo grounds it in a tenth of one, so its
+    # limit is reached in the solve itself (2026-12-10, clingo past 60 s).
+    HARD = hybrid.Conditions(
+        14,
+        14,
+        cells("c1:branch", "c14:branch", "r3:branch", "r9c11", "r9c13", "r12:straight"),
     )
 
+    def timed_out(name, engine):
+        """A classification past its time limit says "timeout", never a
+        verdict."""
+        got = engine.classify(HARD, time_limit=1.0, workers=1)
+        assert got.status == "timeout", (
+            f"{name}: classify past its time limit says timeout (got {got.status})"
+        )
 
-for name, engine in hybrid_engines.ENGINES.items():
-    for label, conditions, word in CASES:
-        conform(name, engine, label, conditions, word)
-    seeded(name, engine)
-    timed_out(name, engine)
-
-finish()
+    for name, engine in hybrid_engines.ENGINES.items():
+        for label, conditions, word in CASES:
+            conform(name, engine, label, conditions, word)
+        seeded(name, engine)
+        timed_out(name, engine)

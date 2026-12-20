@@ -13,8 +13,8 @@ check every hit; keep it so (Chris, 2026-12-05). `measure_baseline.py` times a h
 step per seed and cause (#777; by hand, outside both gates). Conditions
 arrive one at a time as finder rules. Preflight answers and measurements:
 `docs/research/2026-10-10-u-bahn-finder-decision-log.md`. The five
-slowest U-Bahn suites run in `just test-slow`, not the gate (#77; the list is
-`finder_slow` in `tests/all.sh`, their times
+slowest U-Bahn suites run in `just test-slow`, not the gate (#77; each is
+marked `slow` in its own file, their times
 `docs/research/2026-10-22-ubahn-suite-times.md`).
 `thermo_solve.py` with `thermo.lp` is U-Bahn with slow thermometers on the
 outside numbers, the one genre of the solver bridge

@@ -11,7 +11,7 @@ needs a few more lines and gets them in about a second.
   budget Empty when the seed's seconds were what ran out; it never crashes
   the hunt and is never a hit.
 
-    uv run finders/halver_between/test_propose.py
+    uv run pytest finders/halver_between/test_propose.py
 """
 
 import random
@@ -49,50 +49,54 @@ def propose(f):
     return f.propose(random.Random(0))
 
 
-free = propose(finder())
-assert isinstance(free, hunt.Hit), free
-k = len(free.added) - len(START)
-assert k >= 1, free
-
-at_limit = propose(finder(max_lines=k))
-assert at_limit == free, at_limit
-short = propose(finder(max_lines=k - 1))
-assert isinstance(short, hunt.Empty), short
-assert short.reason == f"budget: {k - 1} lines added and still not unique", short
-
-limits = []
 real_check, real_sample = halver_query.uniqueness, rules.RuleModel.sample
-
-
-def check(board, time_limit):
-    limits.append(time_limit)
-    return real_check(board, time_limit=time_limit)
-
-
-def sample(self, rng, time_limit):
-    limits.append(time_limit)
-    return real_sample(self, rng, time_limit)
-
-
-with (
-    mock.patch.object(halver_query, "uniqueness", check),
-    mock.patch.object(rules.RuleModel, "sample", sample),
-):
-    bounded = propose(finder(time_limit=30.0, max_seconds=5.0))
-assert isinstance(bounded, hunt.Hit), bounded
-assert limits and all(0 < s <= 5.0 for s in limits), limits
 
 
 def timed_out(board, time_limit):
     return rules.RuleCheck("timeout")
 
 
-with mock.patch.object(halver_query, "uniqueness", timed_out):
-    plain = propose(finder(time_limit=10.0))
-    budget = propose(finder(time_limit=30.0, max_seconds=5.0))
-assert plain == hunt.Empty("timeout: the check after 0 lines (10 s)"), plain
-assert budget == hunt.Empty("budget: 5 s ran out during the check after 0 lines"), (
-    budget
-)
+def test_propose_4():
 
-print("ok")
+    free = propose(finder())
+    assert isinstance(free, hunt.Hit), free
+    k = len(free.added) - len(START)
+    assert k >= 1, free
+
+    at_limit = propose(finder(max_lines=k))
+    assert at_limit == free, at_limit
+    short = propose(finder(max_lines=k - 1))
+    assert isinstance(short, hunt.Empty), short
+    assert short.reason == f"budget: {k - 1} lines added and still not unique", short
+
+
+def test_real_check():
+
+    limits = []
+
+    def check(board, time_limit):
+        limits.append(time_limit)
+        return real_check(board, time_limit=time_limit)
+
+    def sample(self, rng, time_limit):
+        limits.append(time_limit)
+        return real_sample(self, rng, time_limit)
+
+    with (
+        mock.patch.object(halver_query, "uniqueness", check),
+        mock.patch.object(rules.RuleModel, "sample", sample),
+    ):
+        bounded = propose(finder(time_limit=30.0, max_seconds=5.0))
+    assert isinstance(bounded, hunt.Hit), bounded
+    assert limits and all(0 < s <= 5.0 for s in limits), limits
+
+
+def test_Empty():
+
+    with mock.patch.object(halver_query, "uniqueness", timed_out):
+        plain = propose(finder(time_limit=10.0))
+        budget = propose(finder(time_limit=30.0, max_seconds=5.0))
+    assert plain == hunt.Empty("timeout: the check after 0 lines (10 s)"), plain
+    assert budget == hunt.Empty("budget: 5 s ran out during the check after 0 lines"), (
+        budget
+    )

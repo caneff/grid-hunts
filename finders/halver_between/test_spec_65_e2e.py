@@ -18,7 +18,7 @@ its own suite: `test_query_e2e.py` (feasible, unique, enumerate),
 `finders/query/test_query.py` (every question on the toy finder); this test
 only proves they run together, through one entry, into one directory.
 
-    uv run finders/halver_between/test_spec_65_e2e.py
+    uv run pytest finders/halver_between/test_spec_65_e2e.py
 """
 
 import json
@@ -38,7 +38,8 @@ MARKS = [
 QUESTIONS = ("feasible", "unique", "forced", "enumerate", "max", "drop-one")
 
 
-def main():
+def test_spec_65_e2e():
+
     lines = e2e.rules.load_lines(e2e.BOARD)
     with tempfile.TemporaryDirectory() as tmp, e2e.short_link.fake_mint() as fake:
         marks = Path(tmp) / "marks.json"
@@ -77,7 +78,6 @@ def main():
         assert (best["status"], best["label"]) == ("max", "complete"), best
         assert best["value"] == climbed[-1]["value"] == best["solutions"][0]["r1c1"]
         assert shape("drop-one") == [("not_unique", "complete")]
-        print("ok: all six questions answered, each line labelled, in order")
 
         for a in found:
             assert (out / a["picture"]).is_file(), a
@@ -86,15 +86,8 @@ def main():
             assert e2e.links_of(out, a, fake) == expected, a
         for s in [*by_question["feasible"], *by_question["enumerate"][:2]]:
             assert e2e.is_valid(e2e.as_solution(s["solutions"][0]), lines), s
-        print("ok: every answer has its picture and a link that decodes to it")
 
         last = r.stdout.strip().splitlines()[-1]
         shown = last.removeprefix("pictures: ").split()
         assert shown[0] == str(out / best["picture"]), last
         assert sorted(shown) == sorted(str(out / a["picture"]) for a in found)
-        print("ok: the last line names every picture, max's closing one first")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

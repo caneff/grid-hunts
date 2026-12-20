@@ -25,7 +25,8 @@ def check_target_outside_the_map():
     assert status == "outside_domains", status
 
 
-def main():
+def test_sat_model():
+
     check_target_outside_the_map()
     board = SatIsofill(4)
     deadline = time.monotonic() + 120
@@ -40,8 +41,3 @@ def main():
         board.forbid(grid)
     assert grids == 2808, grids
     assert board.cuts == 0, board.cuts
-    print(f"ok: {grids} grids, complete, no lazy cut")
-
-
-if __name__ == "__main__":
-    main()

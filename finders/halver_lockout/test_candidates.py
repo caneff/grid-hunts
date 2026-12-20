@@ -5,7 +5,7 @@ listed line is legal, holds in the target and fails in the second solution,
 once each and shortest first; on a 4x4 board it lists exactly what a brute
 force over every king path finds. Then the cell-counting helpers.
 
-    uv run finders/halver_lockout/test_candidates.py
+    uv run pytest finders/halver_lockout/test_candidates.py
 """
 
 import sys
@@ -30,27 +30,6 @@ def line(*names):
     return Line(cells[0], cells[1:-1], cells[-1])
 
 
-# L1 runs straight along row 4; L2 takes a diagonal step r7c3 -> r6c2.
-DRAWN = [line("r4c3", "r4c4", "r4c5"), line("r8c3", "r7c3", "r6c2", "r6c1")]
-
-
-def violation(*names):
-    return candidates.shape_violation(path(*names), DRAWN)
-
-
-# Accepted: free cells; a diamond shared with L1 (r4c3); both diamonds
-# shared with L1, through the free r5c4.
-assert violation("r1c4", "r1c5", "r1c6") is None
-assert violation("r4c3", "r3c3", "r2c3") is None
-assert violation("r4c3", "r5c4", "r4c5") is None
-
-
-# Refused, one rule each, the reason naming it.
-def refuses(reason, *names):
-    got = violation(*names)
-    assert got is not None and reason in got, (names, got)
-
-
 rules_seen = [
     ("is not a king step", ("r1c4", "r1c6", "r1c7")),
     ("revisits r1c5", ("r1c4", "r1c5", "r2c4", "r1c5", "r1c6")),
@@ -64,8 +43,6 @@ rules_seen = [
     # r1c5 -> r2c6 and r2c5 -> r1c6 are the two diagonals of one 2x2.
     ("crosses itself", ("r1c5", "r2c6", "r2c5", "r1c6")),
 ]
-for reason, names in rules_seen:
-    refuses(reason, *names)
 
 
 def separates(target, second, found, lines, gap):
@@ -117,29 +94,51 @@ def lists_brute_force(lines, n, box, gap, cap):
     return {len(next(iter(pair))) for pair in brute}
 
 
-# On 4x4 (2x2 boxes, gap 2), with one line drawn. Values there run 0.5 to
-# 4, so few lines hold: on these witnesses none is longer than four cells,
-# and the walk, run to six, lists none either.
-SMALL = [line("r1c1", "r2c2", "r3c3")]
-assert lists_brute_force(SMALL, 4, (2, 2), gap=2, cap=6) == {3, 4}
-
-# On 9x9, at the gap of 4, with the not-unique fixture's three lines drawn.
-FIXTURE = rules.load_lines(HERE / "fixtures" / "not_unique.json")
-assert lists_brute_force(FIXTURE, 9, (3, 3), gap=rules.GAP, cap=5) == {3, 4, 5}
-
-# The cell-counting helpers. A line with both diamonds already drawn takes
-# only its body; a fresh line takes every cell.
-assert candidates.new_cells(path("r4c3", "r5c4", "r4c5"), DRAWN) == 1
-assert candidates.new_cells(path("r1c4", "r1c5", "r1c6"), DRAWN) == 3
-assert candidates.free_cell_count(DRAWN, 9) == 81 - 7
-assert candidates.free_cell_count([], 9) == 81
-check = uniqueness(rules.RuleModel(SMALL, n=4, box=(2, 2), gap=2), time_limit=60)
-target, second = check.first, check.second
 cells = [(r, c) for r in range(4) for c in range(4)]
-differ = [cell for cell in cells if target.doubled(cell) != second.doubled(cell)]
-assert not candidates.no_space(target, second, [])
-cover = Line((0, 0), tuple(differ), (0, 0))
-assert candidates.no_space(target, second, [cover])
-assert not candidates.no_space(target, second, [cover._replace(body=differ[1:])])
 
-print("ok")
+
+def test_l1_runs_straight_along_row_4_l2_takes_a_diagonal_step():
+
+    # L1 runs straight along row 4; L2 takes a diagonal step r7c3 -> r6c2.
+    DRAWN = [line("r4c3", "r4c4", "r4c5"), line("r8c3", "r7c3", "r6c2", "r6c1")]
+
+    def violation(*names):
+        return candidates.shape_violation(path(*names), DRAWN)
+
+    # Accepted: free cells; a diamond shared with L1 (r4c3); both diamonds
+    # shared with L1, through the free r5c4.
+    assert violation("r1c4", "r1c5", "r1c6") is None
+    assert violation("r4c3", "r3c3", "r2c3") is None
+    assert violation("r4c3", "r5c4", "r4c5") is None
+
+    # Refused, one rule each, the reason naming it.
+    def refuses(reason, *names):
+        got = violation(*names)
+        assert got is not None and reason in got, (names, got)
+
+    for reason, names in rules_seen:
+        refuses(reason, *names)
+
+    # On 4x4 (2x2 boxes, gap 2), with one line drawn. Values there run 0.5 to
+    # 4, so few lines hold: on these witnesses none is longer than four cells,
+    # and the walk, run to six, lists none either.
+    SMALL = [line("r1c1", "r2c2", "r3c3")]
+    assert lists_brute_force(SMALL, 4, (2, 2), gap=2, cap=6) == {3, 4}
+
+    # On 9x9, at the gap of 4, with the not-unique fixture's three lines drawn.
+    FIXTURE = rules.load_lines(HERE / "fixtures" / "not_unique.json")
+    assert lists_brute_force(FIXTURE, 9, (3, 3), gap=rules.GAP, cap=5) == {3, 4, 5}
+
+    # The cell-counting helpers. A line with both diamonds already drawn takes
+    # only its body; a fresh line takes every cell.
+    assert candidates.new_cells(path("r4c3", "r5c4", "r4c5"), DRAWN) == 1
+    assert candidates.new_cells(path("r1c4", "r1c5", "r1c6"), DRAWN) == 3
+    assert candidates.free_cell_count(DRAWN, 9) == 81 - 7
+    assert candidates.free_cell_count([], 9) == 81
+    check = uniqueness(rules.RuleModel(SMALL, n=4, box=(2, 2), gap=2), time_limit=60)
+    target, second = check.first, check.second
+    differ = [cell for cell in cells if target.doubled(cell) != second.doubled(cell)]
+    assert not candidates.no_space(target, second, [])
+    cover = Line((0, 0), tuple(differ), (0, 0))
+    assert candidates.no_space(target, second, [cover])
+    assert not candidates.no_space(target, second, [cover._replace(body=differ[1:])])

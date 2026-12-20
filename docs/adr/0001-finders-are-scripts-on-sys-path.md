@@ -4,7 +4,7 @@ Status: accepted (Chris, 2026-11-13, all-audits sweep triage, caneff/grid-hunts#
 
 Every finder under `finders/` is a folder of standalone scripts that load
 their neighbours with `sys.path.insert` and a bare module name, and every
-test runs as `uv run <file>`. We keep it that way and do not turn `finders/`
+test runs as `uv run pytest <file>`. We keep it that way and do not turn `finders/`
 into an importable package with qualified imports.
 
 The package route was weighed and declined. It would let Pants infer edges

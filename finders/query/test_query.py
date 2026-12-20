@@ -7,7 +7,7 @@ digits) and asserts what lands in the output directory: each answer's
 forced-mark tests drive the conditions helper through condition files. The
 max tests climb boards whose largest value is known by hand.
 
-    uv run finders/query/test_query.py
+    uv run pytest finders/query/test_query.py
 """
 
 import contextlib
@@ -650,15 +650,3 @@ def test_solve_and_read_entries_keep_their_docstring():
     # halver_query reads marks through read_entries; the tests call solve.
     for symbol in (query.solve, query.read_entries):
         assert symbol.__doc__, f"{symbol.__name__} lost its docstring"
-
-
-def main():
-    tests = [v for k, v in globals().items() if k.startswith("test_")]
-    for test in tests:
-        test()
-        print(f"ok: {test.__name__}")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
