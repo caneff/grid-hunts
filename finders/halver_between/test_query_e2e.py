@@ -163,8 +163,7 @@ def test_helpers_other_modules_import_keep_their_docstring():
         assert helper.__doc__, f"{helper.__name__} lost its docstring"
 
 
-def test_is_valid():
-
+def test_the_query_run_answers_the_board():
     test_helpers_other_modules_import_keep_their_docstring()
     lines = rules.load_lines(BOARD)
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:

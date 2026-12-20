@@ -36,7 +36,6 @@ too_many = (((3, 0, 0, 0, 0), (0, 0, 0, 0, 2)), ((2, 0, 0, 0, 0), (1, 0, 0, 0, 1
 
 
 def test_a_fixture_entry_reads_as_the_loop_s_own_outside_numbers():
-
     # The fixture writes a row or column as cross, branch, straight, turn and leaves the
     # blank count out. A 3x3 board whose top-left 2x2 block is a loop has blank
     # cells in every row and column, and `network.outside_numbers` counts them itself.
@@ -119,7 +118,6 @@ def test_a_fixture_entry_reads_as_the_loop_s_own_outside_numbers():
 
 
 def test_the_verdict_matches_the_brute_force_count_on_all_sets():
-
     space = brute.two_crosses_in_r2()
     wrong = []
     space_cuts = 0
@@ -144,8 +142,7 @@ def test_the_verdict_matches_the_brute_force_count_on_all_sets():
     )
 
 
-def test_counted_so_and_cp_sat_says():
-
+def test_the_cut_keeps_the_network_beside_a_two_part_filling():
     # Two 4x4 sets of numbers that a filling in two parts shares with a network,
     # so a cut has to fire and must not take the network with it. `fillings`
     # counts both sorts without any cut; CP-SAT gives the verdict.
@@ -187,8 +184,7 @@ def test_counted_so_and_cp_sat_says():
         ), f"{name}: {verdict}, with a cut and a network (got {status}, {cuts} cuts)"
 
 
-def test_the_fixture_holds_15_puzzles_got():
-
+def test_the_fixture_holds_15_puzzles():
     puzzles = time_sat.fixture_puzzles()
     assert len(puzzles) == 15, f"the fixture holds 15 puzzles (got {len(puzzles)})"
     for puzzle in puzzles:

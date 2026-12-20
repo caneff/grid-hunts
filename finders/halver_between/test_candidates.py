@@ -67,7 +67,7 @@ def king_paths6(prefix, length):
             yield from king_paths6((*prefix, q), length)
 
 
-def test_violation():
+def test_shape_violations_by_path():
     BOARD = rules.load_lines(HERE / "board.json")
 
     def violation(*names):
@@ -125,8 +125,7 @@ def test_violation():
     assert pruned == naive, (len(pruned), len(naive))
 
 
-def test_Random():
-
+def test_random_candidate_paths():
     rng = random.Random(6)
     grid_a = [[rng.randint(1, 12) for _ in range(6)] for _ in range(6)]
     grid_b = [[rng.randint(1, 12) for _ in range(6)] for _ in range(6)]

@@ -15,6 +15,8 @@ import random
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import rules
@@ -30,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 mark = {"kind": "digit", "cell": "r6c1", "digit": 6}
 
 
-def test_line_name():
+def test_the_board_lines_are_named():
     LINES = rules.load_lines(HERE / "board.json")
 
     # Chris's board switch on #39.
@@ -85,63 +87,48 @@ def test_line_name():
     assert all(rules.line_holds(drawn, line) for line in small.lines), drawn
     assert base.sample(rng, time_limit=1e-6) is None
     small.add_line(rules.Line((2, 0), ((2, 1), (2, 2)), (2, 3)))
-    try:
+    with pytest.raises(ValueError) as caught:
         small.sample(rng, time_limit=10)
-    except ValueError as error:
-        assert "INFEASIBLE" in str(error), error
-    else:
-        raise AssertionError("a sample of lines with no solution returned")
+    assert "INFEASIBLE" in str(caught.value), caught.value
 
 
-def test_one_copy_of_the_question_logic_the_driver_s_spec_65():
-
+def test_halver_model_has_no_check_of_its_own():
     # One copy of the question logic: the driver's (spec #65 story 21).
     assert not hasattr(HalverModel, "check"), "HalverModel.check is back"
 
 
-def test_rules_2():
+def test_halver_model_has_no_mark_holds():
     assert not hasattr(HalverModel, "mark_holds"), "HalverModel.mark_holds is back"
 
 
-def test_parse_cell_refuses_row_or_column_0_and_anything_past():
-
+def test_parse_cell_reads_the_last_cell():
     # parse_cell refuses row or column 0 and anything past the board, by name.
     assert parse_cell("r9c9", 9) == (8, 8)
 
 
-def test_parse_cell():
+def test_parse_cell_refuses_cells_off_the_board():
     for bad in ("r0c1", "r1c0", "r10c1", "r1c10"):
-        try:
+        with pytest.raises(ValueError) as caught:
             parse_cell(bad, 9)
-        except ValueError as error:
-            assert bad in str(error), error
-        else:
-            raise AssertionError(f"parse_cell({bad!r}, 9) was accepted")
+        assert bad in str(caught.value), caught.value
 
 
-def test_parse_cell_2():
-    try:
+def test_parse_cell_refuses_row_0_on_the_default_board():
+    with pytest.raises(ValueError) as caught:
         parse_cell("r0c1")
-    except ValueError as error:
-        assert "r0c1" in str(error), error
-    else:
-        raise AssertionError("parse_cell('r0c1') was accepted")
+    assert "r0c1" in str(caught.value), caught.value
 
 
-def test_a_cell_that_is_no_string_a_marks_file_s_cell_5_is_a():
+def test_parse_cell_refuses_a_cell_that_is_no_string():
     # A cell that is no string (a marks file's `"cell": 5`) is a ValueError too,
     # so a report refuses it with exit 2, never 1.
     for bad in (5, None):
-        try:
+        with pytest.raises(ValueError) as caught:
             parse_cell(bad, 9)
-        except ValueError as error:
-            assert repr(bad) in str(error), error
-        else:
-            raise AssertionError(f"parse_cell({bad!r}, 9) was accepted")
+        assert repr(bad) in str(caught.value), caught.value
 
 
-def test_a_new_mark_kind_is_one_mark_kinds_entry_the_name_and():
-
+def test_a_new_mark_kind_is_one_mark_kinds_entry():
     # A new mark kind is one MARK_KINDS entry: the name and the board-question
     # condition both read it, and an unknown kind is refused once, by name.
     halver_rules.MARK_KINDS["not_digit"] = halver_rules.MarkKind(
@@ -155,11 +142,8 @@ def test_a_new_mark_kind_is_one_mark_kinds_entry_the_name_and():
         del halver_rules.MARK_KINDS["not_digit"]
 
 
-def test_read():
+def test_an_unknown_mark_kind_is_refused_by_name():
     for read in (halver_rules.mark_name, mark_condition):
-        try:
+        with pytest.raises(ValueError) as caught:
             read({"kind": "not_digit", "cell": "r1c1", "digit": 3})
-        except ValueError as error:
-            assert "unknown mark kind 'not_digit'" in str(error), error
-        else:
-            raise AssertionError(f"{read.__name__} accepted an unknown kind")
+        assert "unknown mark kind 'not_digit'" in str(caught.value), caught.value

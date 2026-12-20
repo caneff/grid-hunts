@@ -26,7 +26,6 @@ def check_target_outside_the_map():
 
 
 def test_sat_model():
-
     check_target_outside_the_map()
     board = SatIsofill(4)
     deadline = time.monotonic() + 120

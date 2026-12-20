@@ -225,7 +225,6 @@ def check_verify_takes_the_map(record, tmp):
 
 
 def test_isofill_finder():
-
     check_branch_is_drawn()
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         board = Path(tmp) / "board.json"

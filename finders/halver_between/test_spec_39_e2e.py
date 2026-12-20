@@ -40,7 +40,6 @@ LINES = hunt.BOARD + list(ADDED)
 
 
 def test_spec_39_e2e():
-
     board = rules.RuleModel(LINES)
     check = uniqueness(board, time_limit=60)
     assert check.status == "unique", check.status

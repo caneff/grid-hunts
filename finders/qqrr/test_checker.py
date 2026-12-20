@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checker
 import model
 import oracle
+import pytest
 from grids import TIE_WITNESS, random_sudoku
 from sudoku_kit import cpsat
 
@@ -85,11 +86,6 @@ class Lying:
         return self.s.Value(v)
 
 
-# The recheck is on the path `run` takes: an oracle that finds no tie refuses
-# the model's pair there too.
-real = checker.oracle.seven_digit_ties
-checker.oracle.seven_digit_ties = lambda ranks: []
-
 # The CLI hands --tie to the run: the verdict line it prints (the last one, from
 # the Report) says tie=on only when the run was asked for the tie. A zero
 # timeout ends each run at once, so the verdict is a timeout (exit 2).
@@ -108,7 +104,7 @@ def cli_verdict(*flags):
     return code, out.getvalue().splitlines()[-1]
 
 
-def test_load_opener():
+def test_load_opener_reads_the_opener_file():
     op = checker.load_opener(HERE / "opener.json")
 
     assert op.n == 9
@@ -120,26 +116,24 @@ def test_load_opener():
     assert len(op.digit_hypotheses) == 13
 
 
-def test_checker_2():
+def test_the_corner_names():
     assert checker.CORNERS == {"tl": (0, 0), "tr": (0, 8), "bl": (8, 0), "br": (8, 8)}
 
 
 def test_the_bands_parse_as_the_notes_say_exact_inclusive_range():
-
     # The bands parse as the notes say: exact, inclusive range, open-ended.
     assert checker.parse_band("10", 64) == (10, 10)
 
 
-def test_parse_band():
+def test_parse_band_reads_an_inclusive_range():
     assert checker.parse_band("51-56", 64) == (51, 56)
 
 
-def test_parse_band_2():
+def test_parse_band_reads_an_open_end():
     assert checker.parse_band("58+", 64) == (58, 64)
 
 
-def test_first_row_under():
-
+def test_the_checker_judges_grids_against_clues():
     grid = random_sudoku(random.Random(7))
     ranks, numbers, cranks = oracle.rank_grid(grid)
     # A run whose clues are read off the grid itself: the one clue set that is
@@ -360,7 +354,10 @@ def test_first_row_under():
     # `_extract` fills the whole tie report, the cage flag included.
     sol = checker._extract(solver, qt, [], pairs, clued=[(2, 4), (8, 8)])
     assert sol.tie_touches == [(2, 4)]
-    try:
+    # The recheck is on the path `run` takes: an oracle that finds no tie
+    # refuses the model's pair there too.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(checker.oracle, "seven_digit_ties", lambda ranks: [])
         assert refuses(
             checker.run,
             pinned(TIE_WITNESS, {}),
@@ -373,8 +370,6 @@ def test_first_row_under():
             error=AssertionError,
             saying="is not a tie the oracle finds",
         )
-    finally:
-        checker.oracle.seven_digit_ties = real
 
     # The verdict line says the tie constraint was on: "infeasible" under it
     # means no tie, not a dead opener.
@@ -395,13 +390,12 @@ def test_first_row_under():
     )
 
 
-def test_cli_verdict():
-
+def test_a_timed_out_tie_check_says_so():
     code, verdict = cli_verdict("--tie")
     assert code == 2 and verdict.startswith("timeout:") and "tie=on" in verdict, verdict
 
 
-def test_cli_verdict_2():
+def test_a_timed_out_check_without_tie_says_so():
     code, verdict = cli_verdict()
     assert code == 2 and verdict.startswith("timeout:") and "tie=off" in verdict, (
         verdict

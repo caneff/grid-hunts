@@ -179,7 +179,7 @@ RETIRED = (
 )
 
 
-def test_both_suites_pass_run_as():
+def test_two_passing_suites():
 
     with tempfile.TemporaryDirectory() as d:
         root = Path(d) / "loggers"
@@ -204,7 +204,7 @@ def test_both_suites_pass_run_as():
             )
 
 
-def test_jobs_2_one_suite_fails_it_is_named_with_its_output_the():
+def test_a_failing_suite_is_named_with_its_output():
 
     with tempfile.TemporaryDirectory() as d:
         root = Path(d) / "failing"
@@ -270,7 +270,7 @@ def test_no_suite_selected_nothing_runs_0_of_0():
             ), f"--jobs {value} is refused, exit 2, naming the value"
 
 
-def test_list_changed_one_test_file_lint_the_always_kept_suites():
+def test_changed_selects_suites_by_what_changed():
 
     BASE_ENV = {
         k: v
@@ -737,18 +737,36 @@ def test_the_real_gate_lists_no_suite_under_archive():
     )
 
 
-def test_the_slow_group_lists_no_suite_of_a_retired_finder():
-    slow = subprocess.run(
+def test_the_slow_group_holds_every_file_pytest_finds_a_slow_test_in():
+    """The runner reads the mark by its spelling, pytest by the marker itself:
+    a mark written some other way would leave a slow test in the gate."""
+    collected = subprocess.run(
+        [
+            "uv",
+            "run",
+            "pytest",
+            "finders",
+            "-m",
+            "slow",
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+    )
+    listed = subprocess.run(
         ["bash", str(ALL), "--list", "--group", "slow"],
         capture_output=True,
         text=True,
         cwd=REPO,
     )
-    assert (
-        slow.returncode == 0
-        and slow.stdout
-        and not any(f"finders/{name}/" in slow.stdout for name in RETIRED)
-    ), "the slow group lists no suite of a retired finder"
+    assert (collected.returncode, listed.returncode) == (0, 0), collected.stdout
+    marked = {l.split("::")[0] for l in collected.stdout.splitlines() if "::" in l}
+    suites = {w for w in listed.stdout.split() if w.startswith("finders/")}
+    assert suites == marked and marked
 
 
 def test_is_archived_with_a_readme_and_no_file_of_it_is_left_in():

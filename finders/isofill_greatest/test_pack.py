@@ -50,12 +50,9 @@ def test_saturation():
     )
     # One grid counted cannot tell unique from several.
     for cap in (0, 1):
-        try:
+        with pytest.raises(ValueError) as caught:
             saturation(N, [], POOL, SEVERAL, cap=cap, time_limit=60)
-        except ValueError as error:
-            assert "takes 2 grids" in str(error), error
-        else:
-            raise AssertionError(f"cap {cap} was accepted")
+        assert "takes 2 grids" in str(caught.value), caught.value
 
 
 def check_legal_sharing(lines):
@@ -136,12 +133,9 @@ def test_refuses_a_bad_target():
         lambda: saturation(N, [], POOL, broken, cap=3, time_limit=60),
         lambda: pack(N, [], POOL, DIAG, broken, time_limit=60),
     ):
-        try:
+        with pytest.raises(ValueError) as caught:
             call()
-        except ValueError as error:
-            assert "not a grid of the board" in str(error), error
-        else:
-            raise AssertionError("a broken target was accepted")
+        assert "not a grid of the board" in str(caught.value), caught.value
 
 
 def test_two_stages():

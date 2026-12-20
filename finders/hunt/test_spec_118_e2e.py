@@ -39,7 +39,6 @@ def python(code):
 
 
 def test_gridfirst_py_is_archived_with_its_readme():
-
     # The retired sampler is archived with its README, the uncited script is gone, and
     # the gate lists nothing under archive/.
     assert (ROOT / "archive/finders/gridfirst.py").is_file() and (
@@ -64,7 +63,6 @@ def test_the_gate_lists_suites_and_none_under_archive_exit():
 
 
 def test_connected_py_min_4_max_8_prints_a_shape_exit():
-
     # connected.py on the shared flow encoding: a small size range gives a shape, and the
     # shape it prints is orthogonally connected.
     r = run_cli(
@@ -89,7 +87,6 @@ def test_connected_py_min_4_max_8_prints_a_shape_exit():
 
 
 def test_fastclimb_and_halver_brute_c_load_through_finders_hunt():
-
     # Both C helpers load through the one loader, each in a fresh process.
     loaded = python(
         "import sys; sys.path[:0] = ['finders/counting_shaded', 'finders/halver'];"
@@ -105,7 +102,6 @@ def test_fastclimb_and_halver_brute_c_load_through_finders_hunt():
 
 
 def test_hunt_common_holds_the_tie_hunt_s_rule_corner_5_cage_33():
-
     # The tie finder verifies against hunt_common's rule: the found grid holds, and the
     # same grid filed under another corner is refused, naming the corner and its number.
     hc = python(

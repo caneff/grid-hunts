@@ -66,7 +66,6 @@ rotate180_2x2 = (3, 2, 1, 0)
 
 
 def test_d4_gives_one_key_for_all_eight_images():
-
     images = eight_images(SHAPE)
     keys_d4 = {canonical_key(flat(img), D4) for img in images}
     assert len(keys_d4) == 1, "D4 gives one key for all eight images"
@@ -92,35 +91,29 @@ def test_a_custom_group_dedupes_only_by_its_own_maps_not_by_d4():
 
 
 def test_a_non_permutation_cell_map_is_rejected():
-
     # a non-permutation cell map is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [(0, 0, 0, 0)])
 
 
 def test_a_cell_map_of_the_wrong_length_is_rejected():
-
     # a cell map of the wrong length is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [(0, 1, 2)])
 
 
 def test_an_empty_custom_group_is_rejected():
-
-    # an empty custom group is rejected
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="must not be empty"):
         canonical_key(flat(tiny), [])
 
 
 def test_identity_rotate90_not_closed_is_rejected():
-
     # [identity, rotate90] (not closed) is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [identity_2x2, rotate90_2x2])
 
 
 def test_a_custom_group_missing_the_identity_is_rejected():
-
     # a custom group missing the identity is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [rotate90_2x2, rotate180_2x2, rotate180_2x2])

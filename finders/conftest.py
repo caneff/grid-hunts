@@ -17,11 +17,12 @@ _saved = {}  # folder -> (its modules, its sys.path)
 _current = None
 
 
-def _ours():
+def _finder_modules():
+    """The loaded modules that are files under `finders/`."""
     return {
         name: module
         for name, module in sys.modules.items()
-        if str(getattr(module, "__file__", None)).startswith(f"{FINDERS}/")
+        if (getattr(module, "__file__", None) or "").startswith(f"{FINDERS}/")
         and not name.endswith("conftest")
     }
 
@@ -30,7 +31,7 @@ def _enter(folder):
     global _current
     if folder == _current:
         return
-    modules = _ours()
+    modules = _finder_modules()
     if _current is not None:
         _saved[_current] = (modules, list(sys.path))
     for name in modules:

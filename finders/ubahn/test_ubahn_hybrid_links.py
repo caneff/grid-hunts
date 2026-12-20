@@ -101,7 +101,6 @@ def circles_of(decoded):
 
 
 def test_the_hunt_found_examples():
-
     with tempfile.TemporaryDirectory() as tmp:
         out = hunt(tmp, "plain")
         records = read_jsonl(out / "examples.jsonl")
@@ -317,7 +316,6 @@ def test_the_hunt_found_examples():
 
 
 def test_the_hunt_s_one_grid_has_the_checkerboard_windows_r1():
-
     with tempfile.TemporaryDirectory() as tmp:
         out = hunt(tmp, "marked", "--engine", "pysat-lazy", "--battenberg", "r1c3")
         (seed,) = [
@@ -438,7 +436,6 @@ def test_the_hunt_s_one_grid_has_the_checkerboard_windows_r1():
 
 
 def test_help_names_battenberg_and_battenberg_only():
-
     r = run_cli(FINDER, "--help")
     assert (
         r.returncode == 0

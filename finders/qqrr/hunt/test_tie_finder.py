@@ -40,7 +40,6 @@ def record(grid, **over):
 
 
 def test_hunt_verify_exits_0():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d)
         cases = [
@@ -113,7 +112,6 @@ def test_hunt_verify_exits_0():
 
 
 def test_a_hunt_capped_at_5_s_exits_0():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         args = ["--out", str(out), "--seeds=0:1", "--workers", "1"]
@@ -148,7 +146,6 @@ def test_a_hunt_capped_at_5_s_exits_0():
 
 
 def test_a_hunt_missing_hunt_corner_timeout_refuses_exit_2():
-
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(
             FINDER, "--out", str(Path(d) / "hunt"), "--seeds=0:1", "--ten", "r7c7"
@@ -161,7 +158,6 @@ def test_a_hunt_missing_hunt_corner_timeout_refuses_exit_2():
 
 
 def test_a_hunt_with_a_window_off_the_board_refuses_exit_2():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         flags = ["--hunt", "r1c5", "--corner", "bl", "--timeout", "1", "--ten", "r9c9"]
@@ -171,7 +167,6 @@ def test_a_hunt_with_a_window_off_the_board_refuses_exit_2():
 
 
 def test_the_first_run_over_the_source_with_the_lower_grid_exits():
-
     with tempfile.TemporaryDirectory() as d:
         flags = ["--hunt", "r1c5", "--ten", "r7c7", "--corner", "bl", "--timeout", "1"]
         flags += ["--seeds=0:1", "--q34"]

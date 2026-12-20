@@ -14,6 +14,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c_library
 
@@ -29,8 +31,7 @@ def answer(lib):
     return lib.answer()
 
 
-def test_absent_library_builds():
-
+def test_the_c_library_is_built_and_rebuilt_when_stale():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         src, so = tmp / "lib.c", tmp / "target" / "lib.so"
@@ -89,14 +90,12 @@ def test_absent_library_builds():
         # Failed build: named error with gcc's stderr.
         bad = tmp / "bad.c"
         bad.write_text("this is not C\n")
-        try:
+        with pytest.raises(c_library.CBuildError) as caught:
             c_library.load(bad, tmp / "target" / "bad.so")
-            raise AssertionError("a failed build raises")
-        except c_library.CBuildError as error:
-            assert "gcc" in str(error) and "bad.c" in str(error), (
-                f"failed build names gcc and bad.c ({error})"
-            )
-            assert "error" in str(error), "failed build carries gcc's stderr"
+        assert "gcc" in str(caught.value) and "bad.c" in str(caught.value), (
+            f"failed build names gcc and bad.c ({caught.value})"
+        )
+        assert "error" in str(caught.value), "failed build carries gcc's stderr"
         assert (
             not (tmp / "target" / "bad.so").exists()
             and [p.name for p in so.parent.iterdir() if p.name.startswith("bad")] == []

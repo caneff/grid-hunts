@@ -56,8 +56,7 @@ def timed_out(board, time_limit):
     return rules.RuleCheck("timeout")
 
 
-def test_propose_4():
-
+def test_a_proposal_adds_lines_to_the_start():
     free = propose(finder())
     assert isinstance(free, hunt.Hit), free
     k = len(free.added) - len(START)
@@ -70,8 +69,7 @@ def test_propose_4():
     assert short.reason == f"budget: {k - 1} lines added and still not unique", short
 
 
-def test_real_check():
-
+def test_the_check_gets_the_time_limit():
     limits = []
 
     def check(board, time_limit):
@@ -91,8 +89,7 @@ def test_real_check():
     assert limits and all(0 < s <= 5.0 for s in limits), limits
 
 
-def test_Empty():
-
+def test_a_timed_out_check_is_empty_by_reason():
     with mock.patch.object(halver_query, "uniqueness", timed_out):
         plain = propose(finder(time_limit=10.0))
         budget = propose(finder(time_limit=30.0, max_seconds=5.0))

@@ -37,7 +37,6 @@ BOARD = ["--rows", "4", "--cols", "4", "--timeout", "10"]
 
 
 def test_the_enumeration_18_valid_4x4_grids_one_with_a_marking():
-
     r = run_cli(HERE / "brute.py", "4", "4", "--battenberg", "r1c3")
     assert (
         r.returncode == 0
@@ -50,7 +49,6 @@ def test_the_enumeration_18_valid_4x4_grids_one_with_a_marking():
 
 
 def test_hunt_r1c3_marked_no_engine_the_one_grid_once_on_clingo():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = run_cli(HERE / "hybrid_finder.py", *BOARD, "--battenberg", "r1c3",

@@ -47,8 +47,7 @@ def run(*argv):
 pytestmark = pytest.mark.slow
 
 
-def test_hunt():
-
+def test_the_hunt_records_unique_boards():
     with short_link.fake_mint() as fake, tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hits"
         out.mkdir()

@@ -39,7 +39,6 @@ QUESTIONS = ("feasible", "unique", "forced", "enumerate", "max", "drop-one")
 
 
 def test_spec_65_e2e():
-
     lines = e2e.rules.load_lines(e2e.BOARD)
     with tempfile.TemporaryDirectory() as tmp, e2e.short_link.fake_mint() as fake:
         marks = Path(tmp) / "marks.json"

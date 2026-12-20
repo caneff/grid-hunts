@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from protocol import Empty
 from target_loop import Budget, Found, Hooks, target_loop
@@ -89,7 +91,6 @@ def run(fake, clock, max_steps=10, time_limit=30.0, max_seconds=100.0):
 
 
 def test_a_hit_returns_the_target_and_the_unique_check():
-
     clock = Clock()
     fake = Fake(clock)
     found = run(fake, clock)
@@ -110,7 +111,6 @@ def test_a_hit_returns_the_target_and_the_unique_check():
 
 
 def test_seconds_gone_before_a_check_is_budget():
-
     # The seed's seconds run out before a check.
     clock = Clock()
     fake = Fake(clock, check_cost=40.0)
@@ -120,7 +120,6 @@ def test_seconds_gone_before_a_check_is_budget():
 
 
 def test_a_check_cut_short_by_the_seed_s_seconds_is_budget():
-
     # During a check: the solve was given what the seed had left, less than
     # --time-limit.
     clock = Clock()
@@ -139,7 +138,6 @@ def test_a_check_that_reaches_time_limit_is_timeout():
 
 
 def test_a_finish_at_the_step_cap_is_a_hit():
-
     # The step cap.
     clock = Clock()
     assert isinstance(run(Fake(clock), clock, max_steps=3), Found), (
@@ -174,8 +172,6 @@ def test_a_finish_at_the_step_cap_is_a_hit():
     )
 
     # A check status the loop cannot read.
-    try:
+    with pytest.raises(ValueError) as caught:
         run(Fake(clock, statuses={0: "infeasible"}), clock)
-        raise AssertionError("an unreadable check status raises")
-    except ValueError as error:
-        assert "infeasible" in str(error), "an unreadable check status raises"
+    assert "infeasible" in str(caught.value), "an unreadable check status raises"

@@ -33,7 +33,6 @@ EMPTY = {"TOY_EMPTY": "timeout:2,infeasible:4"}
 
 
 def test_the_hunt_completes_stderr():
-
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         out = Path(tmp) / "hunt"
         hunt = run_cli(TOY, "--out", out, "--seeds", "0:12", env=EMPTY)

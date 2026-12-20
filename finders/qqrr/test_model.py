@@ -61,7 +61,6 @@ def tie_model(grid):
 
 
 def test_concatenation_every_mix_of_one_and_two_digit_ranks_for():
-
     # Concatenation: every mix of one- and two-digit ranks, for one, two and four
     # windows, reproduces the oracle's unpadded number.
     for k in (1, 2, 4):
@@ -78,8 +77,7 @@ def test_concatenation_every_mix_of_one_and_two_digit_ranks_for():
             assert solve(m).Value(num) == oracle.concat(ranks), (ranks, widths)
 
 
-def test_Random():
-
+def test_model_ranks_match_the_oracle_on_random_grids():
     rng = random.Random(592)
     for trial in range(20):
         grid = random_sudoku(rng)
@@ -98,7 +96,6 @@ def test_Random():
 
 
 def test_the_sudoku_houses_are_in_the_model_a_repeated_digit_in():
-
     # The sudoku houses are in the model: a repeated digit in a row, a column or
     # a box each leaves no solution.
     for a, b in (((0, 0), (0, 8)), ((0, 0), (8, 0)), ((0, 0), (2, 2))):
@@ -109,7 +106,6 @@ def test_the_sudoku_houses_are_in_the_model_a_repeated_digit_in():
 
 
 def test_one_width_literal_per_window_shared_by_every_cell():
-
     # One width literal per window, shared by every cell reading it (map #591 item
     # 4 as the ticket states it): 64 literals on a 9x9, not one per cell per window.
     q = model.build(9)
@@ -120,52 +116,49 @@ def test_one_width_literal_per_window_shared_by_every_cell():
 
 
 def test_the_guards_on_the_encoding_bounds_are_the_extreme():
-
     # The guards on the encoding: bounds are the extreme concatenations, and a
     # rank width past two digits is refused rather than mis-encoded.
     assert model.number_bounds(1, 64) == (1, 64)
 
 
-def test_number_bounds():
+def test_number_bounds_of_two_windows():
     assert model.number_bounds(2, 64) == (11, 6464)
 
 
-def test_number_bounds_2():
+def test_number_bounds_of_four_windows():
     assert model.number_bounds(4, 64) == (1111, 64646464)
 
 
-def test_number_bounds_3():
+def test_number_bounds_refuses_a_three_digit_top():
     # a three-digit top must be refused
     with pytest.raises(AssertionError):
         model.number_bounds(2, 100)
 
 
 def test_the_leading_digit_band_read_backwards_rank_10_pins_the():
-
     # The leading-digit band read backwards: rank 10 pins the top-left digit to 2,
     # 51..56 to 8, 58 and up to 9, and the ambiguous rank 8 admits 1 or 2.
     assert model.leading_digits(9, 10, 10) == [2]
 
 
-def test_leading_digits():
+def test_leading_digits_of_51_to_56():
     assert model.leading_digits(9, 51, 56) == [8]
 
 
-def test_leading_digits_2():
+def test_leading_digits_of_58_and_up():
     assert model.leading_digits(9, 58, 64) == [9]
 
 
-def test_leading_digits_3():
+def test_leading_digits_of_the_ambiguous_rank_8():
     assert model.leading_digits(9, 8, 8) == [1, 2]
 
 
 def test_1_23_45_67_and_12_3_45_67_both_read_1234567_the_worked():
-
     # 1|23|45|67 and 12|3|45|67 both read 1234567: the worked tie from #594.
     assert tie_pair_holds(1234567, 1234567, (0, 1, 1, 1), (1, 0, 1, 1))
 
 
-def test_tie_pair_holds():
+def test_different_numbers_are_no_tie():
     assert not tie_pair_holds(1234567, 1234568, (0, 1, 1, 1), (1, 0, 1, 1))
 
 
@@ -179,15 +172,15 @@ def test_six_or_eight_digits_wide_is_not_the_hunt():
     assert not tie_pair_holds(123456, 123456, (0, 0, 1, 1), (1, 0, 0, 1))
 
 
-def test_tie_pair_holds_2():
+def test_eight_digits_wide_is_not_a_tie():
     assert not tie_pair_holds(12345678, 12345678, (1, 1, 1, 1), (1, 1, 1, 1))
 
 
-def test_tie_pair_holds_3():
+def test_one_wide_slot_more_is_not_a_tie():
     assert not tie_pair_holds(1234567, 1234567, (0, 1, 1, 1), (1, 1, 1, 1))
 
 
-def test_tie_pair_holds_4():
+def test_one_wide_slot_more_on_the_other_side_is_not_a_tie():
     assert not tie_pair_holds(1234567, 1234567, (1, 1, 1, 1), (0, 1, 1, 1))
 
 
@@ -196,8 +189,7 @@ def test_six_digits_on_both_sides_narrow_slots_disjoint_only_the():
     assert not tie_pair_holds(123456, 123456, (0, 0, 1, 1), (1, 1, 0, 0))
 
 
-def test_Solve():
-
+def test_the_tie_model_solves_the_witness_grid():
     q, pairs = tie_model(TIE_WITNESS)
     assert len(pairs) == 344
     s = cpsat.solver(30)

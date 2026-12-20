@@ -65,7 +65,7 @@ TWO = {by_drawing(picture) for picture in TWO_BANANAS}
 ONE = by_drawing(ONE_BANANA)
 
 
-def test_reader():
+def test_the_reader_counts_banana_regions():
     for net in TWO:
         assert hybrid.failures(net, hybrid.Conditions(4, 4, min_bananas=2)) == [], (
             "the reader passes a grid with two banana regions asked for two"
@@ -82,7 +82,7 @@ def test_reader():
     ], "a network that is none is refused on that alone"
 
 
-def test_brute():
+def test_brute_counts_by_banana_minimum():
     for n, want in (
         (1, ("not_unique", 18)),
         (2, ("not_unique", 2)),
@@ -106,7 +106,7 @@ def asked(side, n, circles=frozenset(), blank_strip=False, exactly=None):
 
 
 @pytest.mark.parametrize("name", BANANA_ENGINES)
-def test_engine(name):
+def test_each_engine_meets_the_banana_minimum(name):
     engine = hybrid_engines.ENGINES[name]
 
     def classify(conditions):
@@ -240,7 +240,7 @@ def hunt(d, name, *flags, seeds=6):
     )
 
 
-def test_verify():
+def test_verify_holds_the_banana_minimum():
     reader = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
     for net in TWO:
         assert reader.verify(hybrid_engines.Candidate(asked(4, 2), net)).ok, (
@@ -273,7 +273,7 @@ def test_verify():
 
 
 @pytest.mark.parametrize("engine", BANANA_ENGINES)
-def test_cli(engine, tmp_path):
+def test_the_command_line_takes_min_bananas(engine, tmp_path):
     d = tmp_path
     flags = ("--engine", engine)
     examples, _, summary, config = hunt(
@@ -335,7 +335,7 @@ def reason(stderr):
     return line[line.index("--min-bananas") :] if "--min-bananas" in line else line
 
 
-def test_flag():
+def test_min_bananas_below_one_is_refused():
     for bad in ("0", "-1"):
         r = run_cli(FINDER, *BOARD, "--min-bananas", bad, "classify")
         assert (
@@ -356,7 +356,7 @@ def test_flag():
     )
 
 
-def test_timing():
+def test_time_bananas_measures_one_row():
     row = time_bananas.measure(4, 2, 0, "pysat-lazy", TIME_LIMIT)
     assert (row["status"], row["bananas"], row["reader_ok"]) == (
         "found",

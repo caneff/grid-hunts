@@ -97,8 +97,7 @@ def lists_brute_force(lines, n, box, gap, cap):
 cells = [(r, c) for r in range(4) for c in range(4)]
 
 
-def test_l1_runs_straight_along_row_4_l2_takes_a_diagonal_step():
-
+def test_shape_violations_against_drawn_lines():
     # L1 runs straight along row 4; L2 takes a diagonal step r7c3 -> r6c2.
     DRAWN = [line("r4c3", "r4c4", "r4c5"), line("r8c3", "r7c3", "r6c2", "r6c1")]
 

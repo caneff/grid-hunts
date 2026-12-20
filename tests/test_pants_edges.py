@@ -141,11 +141,6 @@ def pants():
 
 
 @pytest.fixture(scope="module")
-def deps(pants):
-    return pants[0]
-
-
-@pytest.fixture(scope="module")
 def suite_files():
     listing = subprocess.run(
         ["bash", "tests/all.sh", "--list"], capture_output=True, text=True, cwd=REPO
@@ -159,13 +154,15 @@ def py_files():
 
 
 @pytest.fixture(scope="module")
-def reached(deps, py_files):
+def reached(pants, py_files):
     """Each owned finder source with the files its Pants closure holds."""
+    deps = pants[0]
     owned = ((src, owner(deps, src)) for src in py_files)
     return {src: closure(deps, a) - {src} for src, a in owned if a is not None}
 
 
-def test_every_gate_suite_has_a_pants_target(deps, suite_files):
+def test_every_gate_suite_has_a_pants_target(pants, suite_files):
+    deps = pants[0]
     unowned = [f for f in suite_files if owner(deps, f) is None]
     assert suite_files and not unowned, (
         f"every one of the gate's {len(suite_files)} finder suites has a Pants "
@@ -223,7 +220,8 @@ def test_every_py_file_named_in_a_string_is_a_dependency(reached, py_files):
 @pytest.mark.parametrize(
     "file, why, must, must_not", KNOWN_EDGES, ids=[e[0] for e in KNOWN_EDGES]
 )
-def test_known_edge(deps, suite_files, file, why, must, must_not):
+def test_known_edge(pants, suite_files, file, why, must, must_not):
+    deps = pants[0]
     selects = {s for s in suite_files if file in closure(deps, owner(deps, s) or s)}
     lost = [s for s in must if s not in selects]
     extra = [s for s in must_not if s in selects]

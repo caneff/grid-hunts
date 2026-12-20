@@ -43,7 +43,6 @@ real_prove, real_sample = UbahnFinder.prove, UbahnFinder.sample
 
 
 def test_one_outcome_per_seed_in_order():
-
     outcomes = measure_baseline.measure(4, 4, SEEDS, timeout=60.0)
     assert [o.seed for o in outcomes] == list(SEEDS), "one outcome per seed, in order"
     assert {"unique", "duplicate", "not_unique"} <= {o.cause for o in outcomes}, (
@@ -132,7 +131,6 @@ def test_an_unexpected_proof_status_stops_the_run():
 
 
 def test_seeds_is_refused():
-
     for seeds in ("5:5", "7:3", "x:3", "3"):
         assert raises(
             lambda seeds=seeds: measure_baseline.main(

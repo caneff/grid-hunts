@@ -94,7 +94,6 @@ def kill_partway(finder, out, seeds, min_seed_done_events=3, extra_args=()):
 
 
 def test_reference_hunt_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         ref_result = seeded_hunt(TOY_FINDER, ref, "0:60")
@@ -141,7 +140,6 @@ def test_reference_hunt_exits_0_stderr():
 
 
 def test_the_kill_left_a_genuine_partial_stateful_hunt():
-
     with tempfile.TemporaryDirectory() as tmp:
         # seeds_seen is a counter this finder can only get right by continuing
         # from a saved value, not by restarting at zero.
@@ -181,7 +179,6 @@ def test_the_kill_left_a_genuine_partial_stateful_hunt():
 
 
 def test_base_stateful_hunt_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A kill between a seed's progress.jsonl event and its state.json save
         # leaves that seed marked done with its contribution to state never
@@ -229,7 +226,6 @@ def test_base_stateful_hunt_exits_0_stderr():
 
 
 def test_base_negative_seed_stateful_hunt_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # Removing state.json after a completed run simulates a kill between
         # negative seed -3's progress event and its state save. progress's
@@ -271,7 +267,6 @@ def test_base_negative_seed_stateful_hunt_exits_0_stderr():
 
 
 def test_seeds_and_a_negative_range_as_two_argv_tokens_exits_0():
-
     with tempfile.TemporaryDirectory() as tmp:
         # The CLI accepts a negative --seeds range as two argv tokens, the form
         # a user types by hand; argparse alone takes it only on Python 3.14+,
@@ -293,7 +288,6 @@ def test_seeds_and_a_negative_range_as_two_argv_tokens_exits_0():
 
 
 def test_the_kill_left_a_genuine_partial_tiny_key_hunt():
-
     with tempfile.TemporaryDirectory() as tmp:
         # Only two possible keys exist for this finder, so a broken dedupe
         # rebuild (e.g. "seen" defaulting to empty on resume) would show up as
@@ -329,7 +323,6 @@ def test_the_kill_left_a_genuine_partial_tiny_key_hunt():
 
 
 def test_base_hunt_for_the_bad_middle_test_exits_0():
-
     with tempfile.TemporaryDirectory() as tmp:
         # An unreadable line that is not the last is no kill's work: the resume
         # refuses it by file and line and leaves the directory as it was.
@@ -353,7 +346,6 @@ def test_base_hunt_for_the_bad_middle_test_exits_0():
 
 
 def test_base_hunt_for_corruption_test_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A half-written trailing line in examples.jsonl, hand-corrupted.
         # progress.jsonl still confirms the seed as an
@@ -395,7 +387,6 @@ def test_base_hunt_for_corruption_test_exits_0_stderr():
 
 
 def test_base_hunt_for_orphan_example_test_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # The other reconciliation direction: an example is fully written to
         # examples.jsonl, but the kill lands before its progress.jsonl event --
@@ -442,7 +433,6 @@ def test_base_hunt_for_orphan_example_test_exits_0_stderr():
 
 
 def test_base_hunt_for_stray_renders_test_exits_0():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A hunt and its resume touch no pictures (#119): a picture left in
         # renders/ -- a stale one, one of a seed the resume reruns, a temp file --
@@ -470,7 +460,6 @@ def test_base_hunt_for_stray_renders_test_exits_0():
 
 
 def test_base_hunt_for_the_render_finder_resume_test_exits_0():
-
     with tempfile.TemporaryDirectory() as tmp:
         # The same for a finder that has `render`: its hunt draws nothing, and a
         # resume leaves a populated renders/ byte for byte (#119).
@@ -501,7 +490,6 @@ def test_base_hunt_for_the_render_finder_resume_test_exits_0():
 
 
 def test_base_hunt_for_argv_mismatch_test_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # This block's base hunt already leaves .lock behind, so it can't
         # witness whether .lock stays absent on a refusal; the next block does.
@@ -525,7 +513,6 @@ def test_base_hunt_for_argv_mismatch_test_exits_0_stderr():
 
 
 def test_no_lock_exists_before_the_refused_rerun():
-
     with tempfile.TemporaryDirectory() as tmp:
         # Classifying --out as fresh or resumed (and checking argv) happens
         # inside the lock, so a refusal creates .lock (harmless) but writes no
@@ -555,7 +542,6 @@ def test_no_lock_exists_before_the_refused_rerun():
 
 
 def test_thread_b_s_call_returned():
-
     with tempfile.TemporaryDirectory() as tmp:
         # Two hunts on the same fresh --out, where the second reads "no
         # run.json" before the first starts but reaches its lock only after the
@@ -629,7 +615,6 @@ def test_thread_b_s_call_returned():
 
 
 def test_base_hunt_for_sha_mismatch_test_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "sha-mismatch"
         result = seeded_hunt(TOY_FINDER, out, "0:30")
@@ -651,7 +636,6 @@ def test_base_hunt_for_sha_mismatch_test_exits_0_stderr():
 
 
 def test_the_kill_left_a_genuine_partial_hunt():
-
     for base_no_verify, resume_no_verify, label in (
         (True, False, "no-verify-then-verify"),
         (False, True, "verify-then-no-verify"),
@@ -700,7 +684,6 @@ def test_the_kill_left_a_genuine_partial_hunt():
 
 
 def test_hunt_verify_before_the_resume_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # #517: a resume that reconciles or appends to examples.jsonl deletes
         # verified.jsonl, whose verdicts describe the old file. Same
@@ -723,7 +706,6 @@ def test_hunt_verify_before_the_resume_exits_0_stderr():
 
 
 def test_hunt_verify_of_a_finished_hunt_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # #517: a resume with nothing left to run leaves examples.jsonl alone,
         # so a current verified.jsonl survives it byte for byte.
@@ -746,7 +728,6 @@ def test_hunt_verify_of_a_finished_hunt_exits_0_stderr():
 
 
 def test_hunt_verify_of_a_killed_hunt_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # #517: a resume that appends a new example (the kill landed before the
         # range finished) deletes verified.jsonl even with no reconciliation.
@@ -769,7 +750,6 @@ def test_hunt_verify_of_a_killed_hunt_exits_0_stderr():
 
 
 def test_a_finder_with_is_refused_at_launch_exit_2_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # #664: a finder with only one of load_state/save_state is refused at
         # launch, before any hunt file exists.

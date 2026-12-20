@@ -61,7 +61,6 @@ def planted(plants):
 
 
 def test_the_first_tie_sample_preset_in_docs_research_2026_09_22():
-
     # The first tie-sample preset in docs/research/2026-09-22-qqrr-explorer.html.
     TIE_SAMPLE_TR7 = grid_rows(
         "365741298/947286513/128395467/216938754/483517629/579462831/651873942/734629185/892154376"
@@ -103,8 +102,7 @@ def test_the_first_tie_sample_preset_in_docs_research_2026_09_22():
     assert oracle.seven_digit_ties(oracle.window_ranks(TIE_SAMPLE_TR7)) == []
 
 
-def test_planted():
-
+def test_nothing_planted_no_tie():
     assert planted({}) == []
 
 

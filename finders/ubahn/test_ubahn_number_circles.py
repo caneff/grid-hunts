@@ -98,7 +98,6 @@ MOST_OF_7X7 = [
 
 
 def test_the_18_grids_6_with_2_valid_circles_on_number_cells_12():
-
     def meeting(k):
         return {net for net in GRIDS if split(net)[0] >= k}
 

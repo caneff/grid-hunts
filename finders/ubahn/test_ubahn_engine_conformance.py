@@ -129,7 +129,7 @@ def seeded(name, engine):
     )
 
 
-def test_classify_past_its_time_limit_says_timeout_got():
+def test_engines_answer_the_4x4_table_alike():
     # (label, conditions, the decision log's word), § Hybrid and § Hybrid:
     # Battenberg markings, the 4x4 answers. The `min_bananas` and `number_circles`
     # rows carry the PySAT engines' word (#219), their grids read by the rules.

@@ -51,8 +51,7 @@ def hunt_dir(path, argv, records, outcomes):
 examples = [{"seed": 0, "outcome": "example"}, {"seed": 1, "outcome": "example"}]
 
 
-def test_cli():
-
+def test_the_hunt_command_line():
     finder = hunt.HalverBetweenFinder(
         max_cells=8,
         pool=20,

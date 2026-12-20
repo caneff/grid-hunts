@@ -36,7 +36,6 @@ def steps(out):
 
 
 def test_a_reference_climb_exits_0():
-
     with fake_mint(), tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         r = run_cli(FINDER, "climb", *BOARD, "--out", ref)

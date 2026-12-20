@@ -23,8 +23,7 @@ SUITES = (
 )
 
 
-def test_node_test_passes_files():
-
+def test_node_test_passes_the_page_modules():
     run = subprocess.run(
         ["node", "--test", "--test-reporter=spec", *map(str, SUITES)],
         capture_output=True,

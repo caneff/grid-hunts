@@ -61,7 +61,6 @@ def verified(script, out, examples):
 
 
 def test_the_enumeration_18_valid_4x4_grids_one_with_c1_turn_and():
-
     r = run_cli(HERE / "brute.py", "4", "4", "--circles", "c1:turn r2c4")
     assert (
         r.returncode == 0
@@ -74,7 +73,6 @@ def test_the_enumeration_18_valid_4x4_grids_one_with_c1_turn_and():
 
 
 def test_hunt_r2c2_circled_no_engine_examples_on_clingo():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = run_cli(HERE / "hybrid_finder.py", *BOARD, "--circles", "r2c2",

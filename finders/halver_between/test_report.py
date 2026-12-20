@@ -52,8 +52,7 @@ from halver_rules import MarkCheck, mark_name
 timed = [{"kind": "digit", "cell": "r1c1", "digit": 5}]
 
 
-def test_run():
-
+def test_the_report_answers_each_question():
     done = run()
     assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
     lines = done.stdout.splitlines()
@@ -86,8 +85,7 @@ def test_run():
     ], "\n".join(marks)
 
 
-def test_run_2():
-
+def test_a_wrong_mark_is_reported():
     with tempfile.TemporaryDirectory() as tmp:
         wrong = Path(tmp) / "marks.json"
         wrong.write_text(json.dumps([{"kind": "digit", "cell": "r1c1", "digit": 2}]))
@@ -99,8 +97,7 @@ def test_run_2():
         assert out[2].startswith("  broken by: r1 "), out
 
 
-def test_run_3():
-
+def test_a_tiny_time_limit_reports_timeout():
     done = run("--time-limit", "1e-6")
     assert done.returncode == 1, (done.returncode, done.stdout, done.stderr)
     assert done.stdout.splitlines() == [
@@ -109,8 +106,7 @@ def test_run_3():
     ], done.stdout
 
 
-def test_getvalue():
-
+def test_bad_marks_files_are_refused():
     refused(None, "marks.json")
     refused("{not json", "marks.json")
     refused('{"kind": "digit"}', "not a list of marks")

@@ -46,7 +46,6 @@ def source(root, name, records):
 
 
 def test_a_grid_of_another_hunt_is_never_a_hint():
-
     with tempfile.TemporaryDirectory() as tmp:
         a = source(
             tmp,

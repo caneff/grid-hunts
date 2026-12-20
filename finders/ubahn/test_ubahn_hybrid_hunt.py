@@ -125,7 +125,6 @@ pytestmark = pytest.mark.slow
 
 
 def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
-
     grids = brute.hybrid_grids(4, 4)
     # The board has number cells above and on the left only, so its one symmetry
     # is the reflection in the main diagonal, which swaps the two sides. A
@@ -306,7 +305,6 @@ def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
 
 
 def test_verify_exits_0_stderr():
-
     # The grids are the ones `test_ubahn_hybrid.py` works out by hand.
     FOUR_LOOPS = network.from_drawing(["┌┐┌┐", "└┼┼┘", "┌┼┼┐", "└┘└┘"])
     C_SHAPE = network.from_drawing(["┌┐┌┐", "└┼┤│", "┌┼┤│", "└┘└┘"])
@@ -439,7 +437,6 @@ def test_verify_exits_0_stderr():
 
 
 def test_classify_stderr():
-
     # `classify`: the decision log's table, § Hybrid, word for word.
     for flags, word, said in (
         ([], "not_unique", "more than one grid"),
@@ -472,7 +469,6 @@ def test_classify_stderr():
 
 
 def test_classify_draws_the_one_grid_of_a_unique_condition():
-
     r = run_cli(FINDER, "classify", *BOARD, "--circles", "c1:turn r2c4")
     (only,) = meeting(["c1:turn", "r2c4"])
     assert r.stdout.splitlines()[1:] == hybrid.drawing(only, 4, 4, [(-1, 0), (1, 3)]), (
@@ -481,7 +477,6 @@ def test_classify_draws_the_one_grid_of_a_unique_condition():
 
 
 def test_classify_takes_r1_blank_with_the_blank_strip_on():
-
     with tempfile.TemporaryDirectory() as d:
         board = ["--rows", "4", "--cols", "4"]
         for i, (flags, reason) in enumerate(
@@ -517,7 +512,6 @@ def test_classify_takes_r1_blank_with_the_blank_strip_on():
 
 
 def test_help_exits_0_and_names_every_flag_and_subcommand():
-
     r = run_cli(FINDER, "--help")
     assert r.returncode == 0 and all(
         word in r.stdout
@@ -533,7 +527,6 @@ def test_help_exits_0_and_names_every_flag_and_subcommand():
 
 
 def test_no_engine_the_hunt_exits_0_stderr():
-
     # The default engine is clingo (Chris's ruling, 2026-12-10).
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "default engine"

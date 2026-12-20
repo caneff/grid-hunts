@@ -20,6 +20,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import pytest
 from ortools.sat.python import cp_model
 from PIL import Image
 
@@ -91,7 +92,7 @@ def corner(image, board_index, col):
     return image.getpixel((x, MARGIN + 6))
 
 
-def test_not_unique_board():
+def test_a_not_unique_board_is_feasible_and_not_unique():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out"
         b = board(tmp, width=3, clues=[[0, 1]])
@@ -206,12 +207,9 @@ def test_a_failed_picture_save_leaves_no_partial_file():
         Image.Image.save = dying_save
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                try:
+                with pytest.raises(OSError) as caught:
                     query.main([str(TOY), str(b), "feasible", "--out", str(out)])
-                except OSError as error:
-                    assert "disk full" in str(error), error
-                else:
-                    raise AssertionError("the failed save was swallowed")
+                assert "disk full" in str(caught.value), caught.value
         finally:
             Image.Image.save = real_save
         left = sorted(p.name for p in out.iterdir())
@@ -608,7 +606,7 @@ def test_drop_one_writes_each_clue_as_found():
         assert (out / first["picture"]).is_file(), first
 
 
-def test_refusals():
+def test_bad_question_arguments_are_refused():
     with tempfile.TemporaryDirectory() as tmp:
         b = board(tmp, width=3, clues=[])
         r = cli(b, Path(tmp) / "out", "sideways")
@@ -637,12 +635,9 @@ def test_unique_on_an_invalid_model_raises():
     model = cp_model.CpModel()
     x = model.NewIntVar(0, 5, "x")
     model.proto.constraints.add().linear.vars.append(99)  # no variable 99
-    try:
+    with pytest.raises(ValueError) as caught:
         query.unique_on(model, {"x": x}, 1.0)
-    except ValueError as error:
-        assert "invalid" in str(error), error
-    else:
-        raise AssertionError("an invalid model gave a status")
+    assert "invalid" in str(caught.value), caught.value
 
 
 def test_solve_and_read_entries_keep_their_docstring():

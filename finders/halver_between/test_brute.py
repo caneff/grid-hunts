@@ -25,6 +25,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import brute
@@ -53,8 +55,7 @@ cells = [(r, c) for r in range(4) for c in range(4)]
 HERE = Path(__file__).resolve().parent
 
 
-def test_as_solution():
-
+def test_hand_drawn_lines_hold_only_on_the_known_solution():
     A = line("r3c4", "r4c3", "r3c2", "r2c1")
     B = line("r2c4", "r2c3", "r1c3", "r2c2")
     E = line("r3c1", "r3c2", "r3c3", "r3c4")
@@ -76,16 +77,11 @@ def test_as_solution():
     assert uniqueness(rules.RuleModel([E], n=4, box=(2, 2))).status == "not_unique"
     assert len(brute.solutions([E], 4, (2, 2), limit=2)) == 2
 
-    try:
+    with pytest.raises(brute.OutOfTime):
         brute.solutions([E], 4, (2, 2), limit=2, deadline=time.monotonic() - 1)
-    except brute.OutOfTime:
-        pass
-    else:
-        raise AssertionError("a search past its deadline returned a count")
 
 
-def test_as_solution_2():
-
+def test_brute_agrees_with_the_model_on_random_lines():
     rng = random.Random(39)
 
     def random_line():
@@ -117,7 +113,7 @@ def test_as_solution_2():
     assert statuses == {"infeasible", "unique", "not_unique"}, statuses
 
 
-def test_line_holds():
+def test_the_two_line_board_has_two_solutions():
     board = rules.load_lines(HERE / "board.json")
     started = time.monotonic()
     found = brute.solutions(board, 9, (3, 3), limit=2)
@@ -127,8 +123,7 @@ def test_line_holds():
     assert time.monotonic() - started < 10, time.monotonic() - started
 
 
-def test_a_unique_9x9_the_five_lines_of_chris_s_first_board():
-
+def test_the_nineteen_line_9x9_is_unique():
     # A unique 9x9: the five lines of Chris's first board (before the switch on
     # #39) plus 14 lines, each chosen to hold in one CP-SAT solution and break
     # the next. A test case only, not a hit: its lines were never checked against

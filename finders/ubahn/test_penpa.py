@@ -89,7 +89,6 @@ want_dividers = {
 
 
 def test_the_published_links_decode_to_a_12_10_and_14_board():
-
     knt = read("publ-knt.txt")
     dandelo = read("publ-dandelo.txt")
     niverio = read("publ-niverio.txt")
@@ -127,7 +126,6 @@ def test_the_published_links_decode_to_a_12_10_and_14_board():
 
 
 def test_centre_point_of_12x12_10x10_14x14_and_9x9_boards():
-
     assert [penpa.center_point(n, n) for n in (12, 10, 14, 9)] == [375, 286, 476, 84], (
         "centre point of 12x12, 10x10, 14x14 and 9x9 boards"
     )
@@ -140,7 +138,6 @@ def test_the_hand_built_network_is_a_network():
 
 
 def test_the_link_is_on_the_penpa_page_in_solve_mode():
-
     url = penpa.link(ROWS, COLS, BLOCK)
     d = Decoded(url)
     assert url.startswith(penpa.PAGE + "#m=solve&p="), (

@@ -75,18 +75,17 @@ import chan_sweep
 
 
 def test_q34_zone_the_windows_sharing_a_cell_with_one_of_r_c_s():
-
     # q34_zone: the windows sharing a cell with one of (r, c)'s four windows, by hand.
     assert hc.q34_zone(9, 4, 4) == [
         (wr, wc) for wr in range(2, 6) for wc in range(2, 6)
     ]
 
 
-def test_q34_zone():
+def test_q34_zone_in_the_corner():
     assert hc.q34_zone(9, 1, 1) == [(wr, wc) for wr in range(3) for wc in range(3)]
 
 
-def test_q34_accept():
+def test_q34_accept_takes_the_counted_cells():
     ranks = [[5] * (n - 1) for _ in range(n - 1)]
     cr = [[100] * n for _ in range(n)]
     cr[3][3] = 35
@@ -109,7 +108,7 @@ def test_edge_cells_are_never_candidates():
     assert hc.q34_accept([[5] * 8 for _ in range(8)], cr2) == []
 
 
-def test_parse_hits():
+def test_parse_hits_reads_a_log():
     text = "\n".join(
         [
             "big: hunt=r5c1 ...",
@@ -133,25 +132,25 @@ def test_parse_hits():
     assert (tie.a, tie.b, tie.number, tie.qqrr) == ("r4c2", "r4c5", "7654321", "34")
 
 
-def test_parse_hits_2():
+def test_parse_hits_of_no_hits_is_empty():
     assert hc.parse_hits("no hits here\n") == []
 
 
-def test_parse_hits_3():
+def test_parse_hits_drops_a_hit_with_no_grid():
     assert [h["grid"] for h in hc.parse_hits(done + "HIT 2 2s\n")] == [G1]
 
 
-def test_parse_hits_4():
+def test_parse_hits_drops_a_hit_cut_off_before_its_grid():
     assert [h["grid"] for h in hc.parse_hits(done + "HIT 2 2s\n" + TIE_B + "\n")] == [
         G1
     ]
 
 
-def test_parse_hits_5():
+def test_parse_hits_drops_a_lone_header():
     assert hc.parse_hits("HIT 1 1s\n") == []
 
 
-def test_parse_hits_6():
+def test_parse_hits_drops_bad_tie_lines():
     for bad in BAD_TIES:
         block = "HIT 2 2s\n" + bad + "\n  grid " + G2 + "\n"
         assert [h["grid"] for h in hc.parse_hits(done + block)] == [G1], bad
@@ -160,7 +159,7 @@ def test_parse_hits_6():
         assert [h["grid"] for h in hc.parse_hits(done + block)] == [G1], bad
 
 
-def test_parse_hits_7():
+def test_parse_hits_drops_bad_grid_lines():
     BAD_GRIDS = [G2[:-1], G2 + "/123456789", G2.replace("9", "x", 1), G2 + " extra"]
     for bad in BAD_GRIDS:
         block = "HIT 2 2s\n" + TIE_B + "\n  grid " + bad + "\n"
@@ -170,8 +169,7 @@ def test_parse_hits_7():
         assert [h["grid"] for h in hc.parse_hits(done + block)] == [G1], bad
 
 
-def test_logged_grids():
-
+def test_logged_grids_reads_every_log():
     with tempfile.TemporaryDirectory() as d:
         log = Path(d) / "big-x.log"
         log.write_text(
@@ -192,7 +190,7 @@ def test_grid_line():
     )
 
 
-def test_parse_hits_8():
+def test_tie_line_reads_back():
     line = hc.tie_line((2, 1), (2, 4), 1234567, [1, 2], [3, 4], 12)
     assert line == "  tie r3c2 1|2 = r3c5 3|4, number 1234567, QQRR 12", line
     assert hc.parse_hits("HIT 1 1s\n" + line + "\n" + hc.grid_line(grid))[0][
@@ -201,27 +199,24 @@ def test_parse_hits_8():
 
 
 def test_qqrr_line_is_the_cage_line_every_finder_prints_the_qr():
-
     # qqrr_line is the cage line every finder prints, the QR window named by its own cell.
     assert hc.qqrr_line(33, 5, (5, 5), 10, 7) == QQRR
 
 
-def test_qqrr_line():
+def test_qqrr_line_names_the_window_given():
     assert hc.qqrr_line(33, 5, (4, 4), 10, 7) == QQRR.replace("r6c6", "r5c5")
 
 
 def test_grid_rows_reads_what_grid_text_wrote():
-
     # grid_rows reads what grid_text wrote.
     assert hc.grid_rows(hc.grid_text(grid)) == grid
 
 
-def test_grid_rows():
+def test_grid_rows_reads_the_logged_grids():
     assert hc.grid_rows(G1)[0] == [1] * 9 and hc.grid_rows(G2)[8] == [1] * 9
 
 
 def test_the_rule_s_four_numbers_and_the_posted_rule_a_grid():
-
     # The rule's four numbers, and the posted rule: a grid fixed cell by cell is feasible exactly
     # when it meets the rule. r1c5's seed meets all of it at (QR 10 at r6c6, corner br) but the tie;
     # r5c1's seed breaks only the bound (r4c1 = 8).
@@ -233,12 +228,11 @@ def test_the_rule_s_four_numbers_and_the_posted_rule_a_grid():
     )
 
 
-def test_solved_with():
-
+def test_the_r1c5_seed_meets_the_rule():
     assert solved_with("r1c5")[0]
 
 
-def test_solved_with_2():
+def test_the_r5c1_seed_does_not_meet_that_rule():
     assert not solved_with("r5c1")[0]
 
 
@@ -247,12 +241,11 @@ def test_digit_channel_rank_10_reads_as_tens_1_units_0_with_the():
     assert solved_with("r1c5", tables=True) == (True, (1, 0))
 
 
-def test_band_tables():
-
+def test_no_band_tables_when_off():
     assert band_tables(False)[2] == []
 
 
-def test_Index():
+def test_band_tables_index_the_model_variables():
     q, t, found = band_tables(True)
     assert len(found) == 1 and [list(e.vars) for e in found[0].exprs] == [
         [q.x[5][5].Index()],
@@ -267,47 +260,45 @@ def test_Index():
         ), d
 
 
-def test_hunts_one_table_the_seed_a_9x9_grid_of_digits():
-
+def test_hunts_is_not_empty():
     # HUNTS: one table, the seed a 9x9 grid of digits.
     assert hc.HUNTS
 
 
-def test_hunt_common_19():
+def test_every_hunt_seed_is_a_9x9_grid():
     for _cage, _target, seed in hc.HUNTS.values():
         assert len(seed.split("/")) == 9 and all(len(r) == 9 for r in seed.split("/"))
 
 
-def test_configure():
-
+def test_configure_reads_workers():
     chan_sweep.configure(["tr", "1", "5", "/dev/null", "r1c5", "2", "lin2", "ten=r5c5"])
     assert chan_sweep.workers == 2
 
 
-def test_hunt_common_21():
+def test_configure_reads_the_flags():
     assert {"lin2"} == chan_sweep.FLAGS
 
 
-def test_hunt_common_22():
+def test_configure_reads_ten():
     assert chan_sweep.TEN == (4, 4)
 
 
-def test_hunt_common_23():
+def test_configure_picks_the_r1c5_cage():
     assert hc.HUNTS["r1c5"][0] == chan_sweep.CAGE
 
 
-def test_configure_2():
+def test_a_second_configure_resets_workers():
     chan_sweep.configure(["tl", "1", "5", "/dev/null", "r5c1"])
     assert chan_sweep.workers == 1
 
 
-def test_hunt_common_25():
+def test_a_second_configure_resets_the_flags():
     assert set() == chan_sweep.FLAGS
 
 
-def test_hunt_common_26():
+def test_a_second_configure_resets_ten():
     assert chan_sweep.TEN == (5, 5)  # not carried over from the previous call
 
 
-def test_hunt_common_27():
+def test_configure_picks_the_r5c1_cage():
     assert hc.HUNTS["r5c1"][0] == chan_sweep.CAGE

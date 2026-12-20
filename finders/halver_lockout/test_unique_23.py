@@ -29,7 +29,6 @@ pytestmark = pytest.mark.slow
 
 
 def test_unique_23():
-
     lines = rules.load_lines(HERE / "fixtures" / "unique_23.json")
     assert len(lines) == 23, len(lines)
     answer = uniqueness(rules.RuleModel(lines), time_limit=120)

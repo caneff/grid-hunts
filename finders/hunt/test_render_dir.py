@@ -92,7 +92,6 @@ def renders_state(out):
 
 
 def test_the_hunt_found_examples():
-
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         r = run_cli(TOY_RENDER_FINDER, "--out", str(out), "--seeds", "0:200")
@@ -151,7 +150,6 @@ def test_the_hunt_found_examples():
 
 
 def test_a_finder_with_no_render_refuses():
-
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "plain"
         run_cli(TOY_FINDER, "--out", str(out), "--seeds", "0:50")
@@ -161,7 +159,6 @@ def test_a_finder_with_no_render_refuses():
 
 
 def test_a_directory_with_no_examples_jsonl_refuses():
-
     with tempfile.TemporaryDirectory() as tmp:
         r = run_cli(TOY_RENDER_FINDER, "render", str(Path(tmp) / "empty"))
         check_refusal(
@@ -170,7 +167,6 @@ def test_a_directory_with_no_examples_jsonl_refuses():
 
 
 def test_render_via_candidate_from_record_exits_0():
-
     with tempfile.TemporaryDirectory() as tmp:
         # candidate_from_record is the rebuild; a kill mid-pass leaves the
         # previous set (or none), and a re-run converges.

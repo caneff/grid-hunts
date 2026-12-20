@@ -190,7 +190,7 @@ def test_two_crosses_in_r2_leave_17_free_edges():
     )
 
 
-def test_4x4_circles_got():
+def test_4x4_circle_answers():
     for names, want in (
         ((), ("not_unique", 18)),
         (("r2c2",), ("not_unique", 4)),
@@ -207,7 +207,7 @@ def test_4x4_circles_got():
         )
 
 
-def test_4x4_battenberg_markings_got():
+def test_4x4_battenberg_answers():
     for names, only, want in (
         ((), False, ("not_unique", 18)),
         ((), True, ("not_unique", 16)),
@@ -237,7 +237,6 @@ def test_4x4_16_grids_have_no_checkerboard_window_and_2_have_3():
 
 
 def test_the_command_prints_a_count_and_class_for_each():
-
     assert printed(
         "4", "4", "--battenberg", "c1:turn", "--battenberg", "c1:turn r1:turn"
     )[-2:] == [
@@ -270,7 +269,6 @@ def test_a_window_off_the_board_is_refused_exit_2_naming_r4c5():
 
 
 def test_brute_and_the_finder_refuse_an_off_board_circle_alike():
-
     # An off-board circle is refused in the same words, exit 2, by brute and by the
     # finder (#136).
     brute_said = refusal("brute.py", "4", "4", "--circles", "r9c9")

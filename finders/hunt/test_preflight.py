@@ -64,13 +64,13 @@ LATE = (
 
 
 def test_a_long_run_with_no_preflight_is_stopped():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         wanted = str(out.resolve() / "preflight.md")
 
         r = hunt(out)
-        check_refusal("a long run with no preflight is stopped", r, wanted)
+        check_refusal("a long run with no preflight is stopped", r, STOPPED)
+        assert wanted in r.stderr, "the stop names where to write one"
         stopped_at = seeds_done(out)
         assert stopped_at < 300, (
             f"it stopped before the last seed ({stopped_at} of 300)"
@@ -100,7 +100,6 @@ def test_a_long_run_with_no_preflight_is_stopped():
 
 
 def test_a_short_run_needs_no_preflight():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = hunt(out, "0:3")
@@ -112,7 +111,6 @@ def test_a_short_run_needs_no_preflight():
 
 
 def test_a_limit_that_is_no_number_is_refused():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = run_cli(
@@ -125,7 +123,6 @@ def test_a_limit_that_is_no_number_is_refused():
 
 
 def test_a_preflight_written_during_the_run_lifts_the_stop():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         argv = [sys.executable, str(SLOW_FINDER), "--out", str(out), "--seeds", "0:600"]
@@ -141,7 +138,6 @@ def test_a_preflight_written_during_the_run_lifts_the_stop():
 
 
 def test_a_long_run_with_a_preflight_is_not_stopped():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         out.mkdir()
@@ -160,7 +156,9 @@ def test_a_step_names_the_search_s_preflight():
             return run_cli("-c", STEP, HERE, search / name, env=SHORT)
 
         wanted = str(search.resolve() / "preflight.md")
-        check_refusal("a step names the search's preflight", step("one"), wanted)
+        r = step("one")
+        check_refusal("a step is stopped", r, STOPPED)
+        assert wanted in r.stderr, "it names the search's preflight"
         (search / "preflight.md").write_text("answered\n")
         r = step("two")
         assert r.returncode == 0, (

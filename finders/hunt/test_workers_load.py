@@ -42,7 +42,6 @@ sys.exit(run(WorkersFinder(), sys.argv[1:]))
 
 
 def test_no_workers_exits_0_stderr():
-
     _script_dir = tempfile.TemporaryDirectory()
     WORKERS_SCRIPT = Path(_script_dir.name) / "workers_finder.py"
     WORKERS_SCRIPT.write_text(WORKERS_FINDER)

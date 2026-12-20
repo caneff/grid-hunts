@@ -22,7 +22,6 @@ BAD = {"id": 2}
 
 
 def test_default_counts():
-
     EVENTS = events((0, "example"), (1, "duplicate"), (2, "rejected"))
     READ = HuntRead({}, EVENTS, [HIT], [{"id": 3}], [(BAD, "why")])
 

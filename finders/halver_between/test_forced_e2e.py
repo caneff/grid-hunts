@@ -86,7 +86,6 @@ def ring(image, cell):
 
 
 def test_forced_e2e():
-
     lines = rules.load_lines(e2e.BOARD)
     marks = json.loads(MARKS.read_text())
     assert len(marks) == 23, len(marks)

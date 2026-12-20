@@ -11,6 +11,7 @@ grid's checkerboard windows.
 """
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -30,14 +31,24 @@ import network
 import pytest
 
 ROWS, COLS = 3, 4  # not square, so no mirror pair is solved once for two
+
+
 # Seed 1 of the real engine: a 3x4 grid with 2 valid circles on number cells
 # and 2 checkerboard windows.
-_, HELD = hybrid_engines.ENGINES["pysat-lazy"].grid(
-    hybrid.Conditions(ROWS, COLS), random.Random(1), time_limit=30
-)
-BOARD = hybrid.values(HELD, ROWS, COLS, False)
-CIRCLES = len(hybrid.number_cell_circles(BOARD))
-WINDOWS = frozenset(hybrid.checkerboard_windows(BOARD))
+@functools.cache
+def held():
+    """The grid the fake engine holds, its count of valid circles on number
+    cells and its checkerboard windows. Solved on first use, not at
+    collection."""
+    _, grid = hybrid_engines.ENGINES["pysat-lazy"].grid(
+        hybrid.Conditions(ROWS, COLS), random.Random(1), time_limit=30
+    )
+    board = hybrid.values(grid, ROWS, COLS, False)
+    return (
+        grid,
+        len(hybrid.number_cell_circles(board)),
+        frozenset(hybrid.checkerboard_windows(board)),
+    )
 
 
 class Fake:
@@ -48,17 +59,17 @@ class Fake:
 
     def grid(self, conditions, rng, *, time_limit):
         self.asked.append(conditions)
-        if conditions.number_circles > CIRCLES:
+        if conditions.number_circles > held()[1]:
             return hybrid.Sampled("infeasible", None)
-        return hybrid.Sampled("found", HELD)
+        return hybrid.Sampled("found", held()[0])
 
     def classify(self, conditions, *, time_limit, workers):
         # A worker process, so a refusal here is the worker dying.
         if not conditions.battenberg_only:
             raise AssertionError("fewest_markings left the negative constraint off")
-        if conditions.battenberg == WINDOWS:
-            return hybrid.Classified("unique", HELD)
-        return hybrid.Classified("not_unique", HELD)
+        if conditions.battenberg == held()[2]:
+            return hybrid.Classified("unique", held()[0])
+        return hybrid.Classified("not_unique", held()[0])
 
 
 def said(call, *args, **kwargs):
@@ -87,10 +98,10 @@ def test_climb_finds_and_proves_the_maximum():
             out,
             engines={"fake": fake},
         )
-        assert f"maximum {CIRCLES}: proven on fake" in text, (
-            f"climb: the maximum is the fake's {CIRCLES}, proven on 'fake'"
+        assert f"maximum {held()[1]}: proven on fake" in text, (
+            f"climb: the maximum is the fake's {held()[1]}, proven on 'fake'"
         )
-        assert [c.number_circles for c in fake.asked] == [0, CIRCLES + 1], (
+        assert [c.number_circles for c in fake.asked] == [0, held()[1] + 1], (
             "climb: it asked for no circles, then for one more than the grid holds"
         )
         steps = [
@@ -176,7 +187,7 @@ def test_fewest_markings_finds_and_proves_the_minimum():
     fake = Fake()
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "fewest"
-        size = len(WINDOWS)
+        size = len(held()[2])
         text = said(
             hybrid_searches.fewest_markings,
             hybrid.Conditions(ROWS, COLS),

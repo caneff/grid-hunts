@@ -72,7 +72,6 @@ def banned(module, solver):
 
 
 def test_prove_a_unique_network_with_no_cp_sat():
-
     unique = brute.two_crosses_in_r2().unique
     shared = sorted(brute.two_crosses_in_r2().valid - unique, key=sorted)
 
@@ -278,8 +277,7 @@ def test_prove_a_unique_network_with_no_cp_sat():
             ), f"verify refuses {name}, exit 2, naming {reason!r}"
 
 
-def test_is_refused_exit_2_naming():
-
+def test_bad_flags_are_refused_exit_2():
     with tempfile.TemporaryDirectory() as d:
         board = ["--rows", "4", "--cols", "4"]
         for i, (flags, reason) in enumerate(
@@ -302,7 +300,6 @@ def test_is_refused_exit_2_naming():
 
 
 def test_a_2x8_hunt_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as d:
         # 2x8 has 16 cells, a square's count: D4 would take it for a 4x4.
         out = Path(d) / "hunt"

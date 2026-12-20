@@ -43,15 +43,13 @@ ADDED = hit_fixture.ADDED
 swap = {1: 2, 2: 1}
 
 
-def test_uniqueness():
-
+def test_the_added_lines_give_the_known_unique_solution():
     check = uniqueness(rules.RuleModel(list(ADDED)), time_limit=60)
     assert check.status == "unique", check.status
     assert check.first == hit_fixture.SOLUTION, check.first
 
 
-def test_line_name():
-
+def test_each_added_line_has_a_legal_shape():
     drawn = []
     for line in ADDED:
         reason = candidates.shape_violation(candidates.path_of(line), drawn)
@@ -59,8 +57,7 @@ def test_line_name():
         drawn.append(line)
 
 
-def test_lines_from_doc():
-
+def test_the_hit_record_round_trips_through_its_link():
     finder = hunt.HalverLockoutFinder(**hunt.DEFAULTS)
     hit = hunt.Hit(ADDED, hit_fixture.SOLUTION)
     with short_link.fake_mint() as fake:

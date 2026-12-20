@@ -30,6 +30,7 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
 from ortools.sat.python import cp_model
 
 HERE = Path(__file__).resolve().parent
@@ -124,8 +125,7 @@ import os
 import tempfile
 
 
-def test_agree():
-
+def test_brute_agrees_with_the_model_on_random_lines():
     paths, every = [[cell] for cell in cells], set()
     for size in (2, 3, 4):
         paths = [longer for path in paths for longer in extend(path)]
@@ -147,7 +147,6 @@ def test_agree():
 
 
 def test_the_9x9_fixtures_each_status_with_the_same_solutions():
-
     # The 9x9 fixtures: each status, with the same solutions from both checks.
     for name, expected in [
         ("infeasible", "infeasible"),
@@ -160,7 +159,6 @@ def test_the_9x9_fixtures_each_status_with_the_same_solutions():
 
 
 def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
-
     # The unique fixture's one answer is the CP-SAT check's.
     unique = rules.load_lines(HERE / "fixtures" / "unique.json")
     answer = uniqueness(rules.RuleModel(unique), time_limit=60)
@@ -177,29 +175,21 @@ def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
 
     # A deadline already past stops the search before its first node: no count,
     # never a short one read as a count.
-    try:
+    with pytest.raises(brute.OutOfTime):
         brute.solutions(unique, 9, (3, 3), limit=2, deadline=time.monotonic() - 1)
-    except brute.OutOfTime:
-        pass
-    else:
-        raise AssertionError("a search past its deadline returned a count")
 
     # A deadline that passes mid-search stops it too: the 23-line board takes
     # minutes, so a tenth of a second is never enough.
     board_23 = rules.load_lines(HERE / "fixtures" / "unique_23.json")
-    try:
+    with pytest.raises(brute.OutOfTime):
         brute.solutions(board_23, 9, (3, 3), limit=2, deadline=time.monotonic() + 0.1)
-    except brute.OutOfTime:
-        pass
-    else:
-        raise AssertionError("a search past its deadline returned a count")
 
     # A search that ends after its deadline, between two of the C search's clock
     # reads, returns no count either: the clock read after the call says the
     # deadline has passed.
     start = time.monotonic()
     reads = iter([start, start + 10])
-    try:
+    with pytest.raises(brute.OutOfTime):
         brute.solutions(
             four,
             9,
@@ -210,29 +200,20 @@ def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
                 halver_brute_c.solutions, clock=lambda: next(reads, start + 10)
             ),
         )
-    except brute.OutOfTime:
-        pass
-    else:
-        raise AssertionError("a search that ended past its deadline returned a count")
 
 
 def test_the_c_search_s_arrays_hold_a_9x9_board_and_256_lines():
-
     # The C search's arrays hold a 9x9 board and 256 lines: anything larger is
     # refused before the C code is called.
     for n, count in [(10, 1), (9, 257)]:
-        try:
+        with pytest.raises(ValueError) as caught:
             brute.solutions([Line((0, 0), ((0, 1),), (0, 2))] * count, n, (3, 3), 2)
-        except ValueError as error:
-            assert "the C search takes up to 9x9 and 256 lines" in str(error), error
-        else:
-            raise AssertionError(
-                f"a {n}x{n} board with {count} lines reached the C search"
-            )
+        assert "the C search takes up to 9x9 and 256 lines" in str(caught.value), (
+            caught.value
+        )
 
 
-def test_load():
-
+def test_a_failed_c_build_is_reported():
     with tempfile.TemporaryDirectory() as tmp:
         saved_so, saved_path = halver_brute_c.SO, os.environ["PATH"]
         halver_brute_c.SO = Path(tmp) / "target" / "halver_brute.so"

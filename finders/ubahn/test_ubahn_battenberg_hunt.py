@@ -326,7 +326,6 @@ def test_the_hunt_exits_0_stderr():
 
 
 def test_hunt_engine_cpsat_is_refused_exit_2_naming_the_flag():
-
     with tempfile.TemporaryDirectory() as d:
         for i, (flags, named) in enumerate(
             (
@@ -359,8 +358,7 @@ def test_hunt_engine_cpsat_is_refused_exit_2_naming_the_flag():
             )
 
 
-def test_is_refused_exit_2_naming_the_flag():
-
+def test_verify_and_render_refuse_the_battenberg_flags():
     for command in ("verify", "render"):
         for flags, named in (
             (["--battenberg", "c1:turn"], "--battenberg"),
@@ -373,8 +371,7 @@ def test_is_refused_exit_2_naming_the_flag():
             ), f"{command} {' '.join(flags)} is refused, exit 2, naming the flag"
 
 
-def test_5x5_markings_the_reflection_is():
-
+def test_the_reflection_is_kept_only_for_self_mapping_markings():
     # The condition's symmetry counts markings: the reflection in the main
     # diagonal is kept only when the marked windows map onto themselves.
     for names, kept in (
@@ -395,7 +392,6 @@ def test_5x5_markings_the_reflection_is():
 
 
 def test_help_names_battenberg_and_battenberg_only():
-
     r = run_cli(FINDER, "--help")
     assert (
         r.returncode == 0

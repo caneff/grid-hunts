@@ -82,7 +82,6 @@ def own_points(names):
 
 
 def test_drop_one_e2e():
-
     names = json.loads(UNIQUE.read_text())
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint():
         out = Path(tmp) / "out"

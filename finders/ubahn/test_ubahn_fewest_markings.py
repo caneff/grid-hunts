@@ -98,7 +98,7 @@ def subdirectories(out):
 pytestmark = pytest.mark.slow
 
 
-def test_the_brute_force_has_an_answer_to_test_against_a_minimum():
+def test_the_fewest_markings_search():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     HELD = by_brute()
@@ -650,7 +650,6 @@ def test_the_brute_force_has_an_answer_to_test_against_a_minimum():
 
 
 def test_help_names_fewest_markings_and_its_flags():
-
     r = run_cli(FINDER, "--help")
     assert r.returncode == 0 and all(
         word in r.stdout for word in ("fewest-markings", "--max-size", "--workers")

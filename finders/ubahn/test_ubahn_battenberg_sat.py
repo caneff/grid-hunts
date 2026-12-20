@@ -22,6 +22,8 @@ One CaDiCaL thread; about twenty seconds.
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
@@ -92,7 +94,6 @@ def blank_accepts(grid, marked, only):
 
 
 def test_the_brute_force_s_grids_exactly_listed():
-
     grids = brute.hybrid_grids(4, 4)
     for engine in hybrid_engines.PYSAT_CONNECTIVITIES:
         for names, only, count in TABLE:
@@ -134,17 +135,14 @@ def test_the_brute_force_s_grids_exactly_listed():
                 f"force's {count} ({len(got.grids)} listed)"
             )
 
-        try:
+        with pytest.raises(ValueError) as caught:
             hybrid_sat.rules(hybrid.Conditions(4, 4, battenberg=frozenset({(3, 3)})))
-            raise AssertionError(f"{engine}: a window off the board is refused")
-        except ValueError as e:
-            assert "r4c4" in str(e) and "r4c5 is off the board" in str(e), (
-                f"{engine}: a window off the board is refused, naming r4c5 ({e})"
-            )
+        assert "r4c4" in str(caught.value) and "r4c5 is off the board" in str(
+            caught.value
+        ), f"{engine}: a window off the board is refused, naming r4c5 ({caught.value})"
 
 
 def test_5x5_no_condition_31_grids_all_passed_by_the_rule_reader():
-
     # 5x5: every grid, which no brute force reaches. The count is the engines'
     # own (decision log, § Hybrid: the PySAT engines), and the reader passes each.
     every = listed(hybrid_sat.LAZY, 5, frozenset(), False, 32)
@@ -191,7 +189,6 @@ def test_5x5_no_condition_31_grids_all_passed_by_the_rule_reader():
 
 
 def test_7x7_blank_strip_a_marking_on_a_window_that_touches_the():
-
     # With the blank-strip window left unmarked the grid must not be listed: only
     # the clause forbidding that window does that.
     for engine in hybrid_engines.PYSAT_CONNECTIVITIES:
@@ -244,7 +241,6 @@ def test_7x7_blank_strip_a_marking_on_a_window_that_touches_the():
 
 
 def test_the_cpsat_model_refuses_by_name():
-
     for name, conditions in (
         ("a marking", hybrid.Conditions(4, 4, battenberg=frozenset({(0, 2)}))),
         ("the negative constraint", hybrid.Conditions(4, 4, battenberg_only=True)),

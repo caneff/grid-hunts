@@ -24,6 +24,8 @@ import random
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
@@ -117,12 +119,6 @@ CROSS_AT_AN_END = [
     "│┌┴┼┐├┘",
     "└┴─┴┴┘ ",
 ]
-
-# A field outside `TAKES` is refused by name, never built without (a new
-# hybrid condition goes on clingo only, Chris, 2026-12-10). Every field of
-# today is taken, so one is taken away for the check.
-taken = hybrid_sat.TAKES
-hybrid_sat.TAKES = taken - {"min_bananas"}
 
 
 def test_4x4_no_condition_the_brute_force_counts_18():
@@ -234,18 +230,16 @@ def test_4x4_no_condition_the_brute_force_counts_18():
             set(),
         )
 
-        try:
+        with pytest.raises(ValueError) as caught:
             hybrid_sat.listing(
                 hybrid.Conditions(4, 4, frozenset({(-1, -1)})),
                 engine,
                 cap=1,
                 time_limit=TIME_LIMIT,
             )
-            raise AssertionError(f"{engine}: a circle on an icon cell is refused")
-        except ValueError as e:
-            assert "off the board" in str(e), (
-                f"{engine}: a circle on an icon cell is refused"
-            )
+        assert "off the board" in str(caught.value), (
+            f"{engine}: a circle on an icon cell is refused"
+        )
 
         grid = hybrid_sat.Engine(engine).grid
         conditions = hybrid.Conditions(4, 4, cells("r2c2"))
@@ -284,7 +278,6 @@ def test_4x4_no_condition_the_brute_force_counts_18():
 
 
 def test_5x5_bent_three_the_rule_reader_passes_it_with_r1c2():
-
     # A circle in an odd region, which no 4x4 grid has. On this 5x5 grid, r1c2 is
     # a branch in a bent region of three.
     BENT_THREE = network.from_drawing(["┌┬─┬┐", "├┼┬┤│", "│├┘├┤", "├┴┬┼┘", "└─┴┘ "])
@@ -335,7 +328,7 @@ def test_5x5_bent_three_the_rule_reader_passes_it_with_r1c2():
         )
 
 
-def test_x_the_rule_reader_passes_the_grid():
+def test_drawn_grids_the_reader_passes_the_engines_take():
     refused, wrongly_taken, odd_regions = [], [], {}
     for drawn in (BRANCH_OF_3, STRAIGHT_OF_5, CROSS_AT_AN_END):
         side, found = len(drawn), network.from_drawing(drawn)
@@ -391,14 +384,16 @@ def test_7x7_a_cross_at_an_end_of_5_even_cells_the_rule_reader():
     )
 
 
-def test_a_field_the_pysat_engines_do_not_take_is_refused_by():
+def test_a_field_the_pysat_engines_do_not_take_is_refused(monkeypatch):
+    # A field outside `TAKES` is refused by name, never built without (a new
+    # hybrid condition goes on clingo only, Chris, 2026-12-10). Every field of
+    # today is taken, so one is taken away for the check.
+    monkeypatch.setattr(hybrid_sat, "TAKES", hybrid_sat.TAKES - {"min_bananas"})
     try:
         hybrid_sat.rules(hybrid.Conditions(4, 4, min_bananas=1))
         refused = ""
     except ValueError as e:
         refused = str(e)
-    finally:
-        hybrid_sat.TAKES = taken
     assert "do not take min_bananas" in refused, (
         f"a field the PySAT engines do not take is refused by name ({refused!r})"
     )

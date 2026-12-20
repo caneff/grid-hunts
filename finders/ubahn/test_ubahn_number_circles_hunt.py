@@ -346,7 +346,6 @@ def test_at_least_the_hunt_exits_0():
 
 
 def test_number_circles_1_is_refused():
-
     with tempfile.TemporaryDirectory() as d:
         unused = Path(d) / "unused"
         r = run_cli(

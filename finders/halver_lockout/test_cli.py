@@ -38,8 +38,7 @@ def call(*argv):
     return status, out.getvalue(), err.getvalue()
 
 
-def test_cli():
-
+def test_the_hunt_command_line():
     START = datetime(2026, 10, 19, 19, 51, 38, tzinfo=UTC)
 
     def hunt_dir(path, records, outcomes, seconds=None):

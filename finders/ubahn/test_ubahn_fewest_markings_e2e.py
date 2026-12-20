@@ -62,7 +62,6 @@ pytestmark = pytest.mark.slow
 
 
 def test_the_brute_force_has_one_answer_to_drive_markings():
-
     held = {}
     for net in brute.hybrid_grids(4, 4):
         board = hybrid.values(net, 4, 4)

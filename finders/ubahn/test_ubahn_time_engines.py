@@ -100,8 +100,7 @@ def solved(engine, seed, status, seconds, case="8x8"):
     }
 
 
-def test_one_solve_per_seed_in_order():
-
+def test_the_engine_timing_tool():
     OPEN = time_engines.Case("4x4", "grid", hybrid.Conditions(4, 4))
     NO_GRID = time_engines.Case("4x4 r1c1", "grid", circled("r1c1"))
 

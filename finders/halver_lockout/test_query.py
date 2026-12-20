@@ -40,8 +40,7 @@ def ask(board, out):
     )
 
 
-def test_query():
-
+def test_each_fixture_gets_its_status():
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         for name, status, count in (
             ("unique", "unique", 1),

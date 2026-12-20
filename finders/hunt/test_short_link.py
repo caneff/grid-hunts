@@ -26,8 +26,7 @@ OTHER = {**DOC, "puzzle": {**DOC["puzzle"], "cells": [{}, {}, {}, {}]}}
 real = short_link.shorten_link
 
 
-def test_mint():
-
+def test_mint_shortens_the_encoded_link():
     os.environ.pop(short_link.FAKE_DIR_ENV, None)
     sent = []
     short_link.shorten_link = lambda link: (
@@ -40,8 +39,7 @@ def test_mint():
     assert sent == [encode_link(DOC)], sent
 
 
-def test_fake_mint():
-
+def test_fake_mint_never_reaches_the_network():
     short_link.shorten_link = lambda link: (_ for _ in ()).throw(
         AssertionError("the network was reached")
     )
@@ -57,5 +55,5 @@ def test_fake_mint():
         short_link.shorten_link = real
 
 
-def test_short_link_3():
+def test_fake_mint_leaves_the_environment_clean():
     assert short_link.FAKE_DIR_ENV not in os.environ

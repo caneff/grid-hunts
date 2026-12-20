@@ -17,6 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -152,7 +153,6 @@ def names(directory):
 
 
 def test_a_chocolate_cell_is_filled_with_the_chocolate_colour():
-
     # The board, number cells and all (cross, branch, straight, turn from the
     # outside in):
     #
@@ -257,13 +257,11 @@ def test_a_chocolate_cell_is_filled_with_the_chocolate_colour():
         "the rings are the same with a marking: the two conditions ringed in the "
         "given colour, the other two valid circles bare"
     )
-    try:
+    with pytest.raises(ValueError) as caught:
         hybrid_render.Picture(GRID, 4, 4, battenberg=[cell("r1c1")])
-        raise AssertionError("a marking on a window that is no checkerboard is refused")
-    except ValueError as e:
-        assert "Battenberg marking at r1c1" in str(e), (
-            f"a marking on a window that is no checkerboard is refused ({e})"
-        )
+    assert "Battenberg marking at r1c1" in str(caught.value), (
+        f"a marking on a window that is no checkerboard is refused ({caught.value})"
+    )
 
     x, y = centre(picture, "r1c1")
     assert picture.image.getpixel((x - 3, y - 3)) == hybrid_render.NETWORK, (
@@ -428,7 +426,6 @@ def test_a_chocolate_cell_is_filled_with_the_chocolate_colour():
 
 
 def test_help_names_the_render_command_and_its_flags():
-
     r = run_cli(FINDER, "--help")
     assert r.returncode == 0 and all(
         word in r.stdout for word in ("render", "--seed", "--png")

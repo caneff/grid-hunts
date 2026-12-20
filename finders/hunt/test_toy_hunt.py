@@ -27,7 +27,6 @@ SLOW_FINDER = HERE / "toy_slow_finder.py"
 
 
 def test_exit_code_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         result = subprocess.run(
@@ -75,7 +74,6 @@ def test_exit_code_0_stderr():
 
 
 def test_an_out_holding_examples_jsonl_but_no_run_json_is():
-
     with tempfile.TemporaryDirectory() as tmp:
         # An --out that holds a hunt's output file but no run.json is not a
         # hunt this driver can resume, and it is not empty: the hunt refuses
@@ -103,7 +101,6 @@ def test_an_out_holding_examples_jsonl_but_no_run_json_is():
 
 
 def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A second hunt on an --out whose first hunt is still running must
         # refuse and leave the first one's output alone. The first is slow and
@@ -145,7 +142,6 @@ def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
 
 
 def test_empty_range_exits_0_stderr():
-
     with tempfile.TemporaryDirectory() as tmp:
         # An empty seed range is a completed hunt that found nothing, not an
         # error: all four files exist, summary.json's counts zero.
@@ -168,7 +164,6 @@ def test_empty_range_exits_0_stderr():
 
 
 def test_a_finder_with_a_partial_symmetry_group_refuses():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A finder whose declared symmetry group isn't closed under composition
         # ([identity, rotate90] on a 2x2 board is missing rotate180 and
@@ -223,7 +218,6 @@ sys.exit(run(PartialGroupFinder(), sys.argv[1:]))
 
 
 def test_a_typo_d_string_symmetry_refuses():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A typo'd string symmetry (e.g. "d4" instead of dedupe.D4) must not
         # slip past the pre-flight gate and reach `canonical_key` uncaught
@@ -273,7 +267,6 @@ sys.exit(run(TypoSymmetryFinder(), sys.argv[1:]))
 
 
 def test_a_symmetry_group_whose_map_length_doesn_t_match_key():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A structurally valid, closed custom group (#511's own checks all pass)
         # whose maps are simply the wrong length for the finder's real key()
@@ -670,7 +663,6 @@ sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
 
 
 def test_resuming_a_reconcilable_away_done_seed_into_a_symmetry():
-
     with tempfile.TemporaryDirectory() as tmp:
         # The symmetry probe must check the seeds reconciliation will actually
         # leave un-done (#525), not a raw read of progress.jsonl. Seed 0 is
@@ -743,7 +735,6 @@ sys.exit(run(ReconciledFirstSeedFinder(), sys.argv[1:]))
 
 
 def test_resuming_an_already_fully_done_hunt_into_a_stale():
-
     with tempfile.TemporaryDirectory() as tmp:
         # A resume whose whole seed range is done gives the live probe no
         # un-done seed to check, so a group that no longer fits the recorded
@@ -813,7 +804,6 @@ sys.exit(run(AllDoneStaleShapeFinder(), sys.argv[1:]))
 
 
 def test_base_hunt_for_the_live_reference_state_test_exits_0():
-
     with tempfile.TemporaryDirectory() as tmp:
         # The probe's save_state()/load_state() round-trip must deep-copy: here
         # save_state returns a live list that propose appends to, so a shallow

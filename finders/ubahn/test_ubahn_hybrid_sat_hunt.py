@@ -165,7 +165,6 @@ def test_the_hunt_exits_0_stderr():
 
 
 def test_engine_pysat_lazy_is_the_pysat_engine_with_lazy():
-
     assert hybrid_engines.ENGINES["pysat-lazy"] == hybrid_sat.Engine(hybrid_sat.LAZY), (
         "--engine pysat-lazy is the PySAT engine with lazy connectivity cuts"
     )

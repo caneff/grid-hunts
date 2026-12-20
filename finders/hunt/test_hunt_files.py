@@ -28,8 +28,7 @@ def refused(call, *needles):
     return False
 
 
-def test_the_first_holder_gets_the_lock():
-
+def test_the_hunt_files_lock_and_records():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
 

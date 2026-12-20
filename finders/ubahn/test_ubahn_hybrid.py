@@ -42,7 +42,6 @@ def value_rows(net, rows, cols, blank_strip=False):
 
 
 def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
-
     LOOP3 = ring(0, 0, 2, 2)
     values = hybrid.values(LOOP3, 3, 3)
     assert [[values[r, c] for c in range(3)] for r in range(3)] == [
@@ -295,13 +294,11 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         ("r4:turn", "r5:turn"),
         ("r1:blank", "r1:blank"),
     ):
-        try:
+        with pytest.raises(ValueError) as caught:
             hybrid.parse_windows(f"r1c3 {bad}", 4, 4)
-            raise AssertionError(f"parse_windows refuses {bad}")
-        except ValueError as e:
-            assert f"window {bad} " in str(e) and f"{off} is off" in str(e), (
-                f"parse_windows refuses {bad}, naming {off} ({e})"
-            )
+        assert f"window {bad} " in str(caught.value) and f"{off} is off" in str(
+            caught.value
+        ), f"parse_windows refuses {bad}, naming {off} ({caught.value})"
     assert hybrid.parse_windows("r1:blank", 4, 4, blank_strip=True) == frozenset(
         [(0, -5)]
     ), "parse_windows takes r1:blank with the blank strip on"

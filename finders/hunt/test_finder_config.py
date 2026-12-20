@@ -20,7 +20,6 @@ from protocol import Empty
 
 
 def test_fresh_hunt_with_a_finder_config_exits_0():
-
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = config_hunt(out, "0:40", "--parity", "odd")
@@ -49,8 +48,7 @@ def test_fresh_hunt_with_a_finder_config_exits_0():
         assert r.returncode == 0, "resume under the same config exits 0"
 
 
-def test_some_seeds_come_back_empty():
-
+def test_empty_seeds_are_logged_with_their_reason():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         config_hunt(out, "0:40", "--parity", "odd")
@@ -69,7 +67,6 @@ def test_some_seeds_come_back_empty():
 
 
 def test_empty_with_no_reason_is_refused():
-
     try:
         Empty()
         reasonless = True

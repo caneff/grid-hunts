@@ -70,8 +70,7 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def test_the_card_test_s_tools_are_installed_run_once():
-
+def test_the_card_test_s_tools_are_installed():
     if not installed():
         raise AssertionError(
             f"the card test's tools are installed; run once: {INSTALL}"

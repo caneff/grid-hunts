@@ -28,6 +28,8 @@ import random
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
@@ -95,7 +97,7 @@ def takes(conditions, net):
     return status != cp_model.INFEASIBLE
 
 
-def test_4x4_no_condition_18_grids():
+def test_the_4x4_answers():
     TWO_CROSSES = network.Exactly.parse("2:cross:r2")
 
     grids = brute.hybrid_grids(4, 4)
@@ -206,15 +208,12 @@ def test_4x4_no_condition_18_grids():
 
 
 def test_a_circle_on_an_icon_cell_is_refused():
-    try:
+    with pytest.raises(ValueError) as caught:
         hybrid_model.build(hybrid.Conditions(4, 4, frozenset({(-1, -1)})))
-        raise AssertionError("a circle on an icon cell is refused")
-    except ValueError as e:
-        assert "off the board" in str(e), "a circle on an icon cell is refused"
+    assert "off the board" in str(caught.value), "a circle on an icon cell is refused"
 
 
 def test_5x5_bent_three_the_values_round_r1c2_as_worked_by_hand():
-
     BRANCH_AT = cells("r1c2")
     BENT_THREE = network.from_drawing(["┌┬─┬┐", "├┼┬┤│", "│├┘├┤", "├┴┬┼┘", "└─┴┘ "])
     board = hybrid.values(BENT_THREE, 5, 5)
@@ -265,7 +264,6 @@ def test_5x5_bent_three_the_values_round_r1c2_as_worked_by_hand():
 
 
 def test_6x6_the_rule_reader_passes_the_engine_s_grids_own():
-
     refused, wrongly_taken, circled = [], [], 0
     for seed in range(3):
         found = hybrid_model.grid(

@@ -55,8 +55,7 @@ def refused(doc, why, marks=None):
     assert why in done.stderr, (why, done.stderr)
 
 
-def test_run():
-
+def test_the_unique_fixture_is_answered():
     done = run(UNIQUE, "--marks", FIXTURES / "unique_marks.json")
     assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
     assert done.stdout.splitlines() == [
@@ -69,8 +68,7 @@ def test_run():
     ], done.stdout
 
 
-def test_run_2():
-
+def test_a_wrong_mark_is_reported():
     with tempfile.TemporaryDirectory() as tmp:
         wrong = Path(tmp) / "marks.json"
         wrong.write_text(json.dumps([{"kind": "digit", "cell": "r1c1", "digit": 2}]))
@@ -97,8 +95,7 @@ def test_run_2():
         assert out[2].startswith("  broken by: r1 ") and len(out) == 3, out
 
 
-def test_run_3():
-
+def test_an_infeasible_board_exits_1():
     done = run(FIXTURES / "infeasible.json", "--marks", FIXTURES / "unique_marks.json")
     assert done.returncode == 1, (done.returncode, done.stdout, done.stderr)
     assert done.stdout.splitlines() == [
@@ -107,8 +104,7 @@ def test_run_3():
     ], done.stdout
 
 
-def test_run_4():
-
+def test_a_tiny_time_limit_times_out():
     done = run(
         UNIQUE, "--marks", FIXTURES / "unique_marks.json", "--time-limit", "1e-6"
     )
@@ -119,7 +115,7 @@ def test_run_4():
     ], done.stdout
 
 
-def test_run_5():
+def test_a_board_with_no_lockout_lines_is_refused():
     done = run(between)
     assert done.returncode == 2, (done.returncode, done.stdout, done.stderr)
     assert done.stdout == "", done.stdout
@@ -128,8 +124,7 @@ def test_run_5():
     )
 
 
-def test_run_6():
-
+def test_changed_lockout_boards():
     board = json.loads(UNIQUE.read_text())
     constraints = board["puzzle"]["constraints"]
     (lockout,) = [c for c in constraints if c.get("type") == 407]

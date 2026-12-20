@@ -31,12 +31,10 @@ def is_unique(givens):
 
 
 def test_the_fully_given_puzzle_is_unique_sanity():
-
     assert is_unique(SOLUTION), "the fully given puzzle is unique (sanity)"
 
 
 def test_at_least_one_given_was_removed():
-
     stripped = strip(SOLUTION, keep=set(), test=is_unique)
     assert len(stripped) < len(SOLUTION), "at least one given was removed"
     assert is_unique(stripped), "the stripped puzzle is still unique"
@@ -49,6 +47,5 @@ def test_at_least_one_given_was_removed():
 
 
 def test_a_kept_item_survives_stripping():
-
     kept = strip(SOLUTION, keep={(0, 0)}, test=is_unique)
     assert (0, 0) in kept, "a kept item survives stripping"
