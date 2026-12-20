@@ -54,9 +54,7 @@ Encodings are grid-hunts' own (renbanana_model), both documented exact.
 
     uv run --project /home/caneff/src/grid-hunts python parity_probe.py OUT.jsonl
 """
-
 import json, sys, time
-
 sys.path.insert(0, "/home/caneff/src/grid-hunts/finders")
 from ortools.sat.python import cp_model
 from renbanana_model import CELLS, N, forbid_banana_rectangles, rectangle_lemma, sudoku
@@ -80,40 +78,21 @@ for case, choc_is_odd in (("odd cells shaded", True), ("even cells shaded", Fals
     s.parameters.max_time_in_seconds = LIMIT
     t = time.time()
     st = s.solve(m)
-    row = {
-        "case": case,
-        "status": s.status_name(st),
-        "seconds": round(time.time() - t, 2),
-        "limit": LIMIT,
-    }
+    row = {"case": case, "status": s.status_name(st), "seconds": round(time.time() - t, 2), "limit": LIMIT}
     if st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         grid = {p: s.value(d[p]) for p in CELLS}
         is_choc = {p: (grid[p] % 2 == 1) == choc_is_odd for p in CELLS}
         bad = []
         for i in range(N):
-            if sorted(grid[i, c] for c in range(N)) != list(range(1, 10)):
-                bad.append(f"row {i}")
-            if sorted(grid[r, i] for r in range(N)) != list(range(1, 10)):
-                bad.append(f"col {i}")
+            if sorted(grid[i, c] for c in range(N)) != list(range(1, 10)): bad.append(f"row {i}")
+            if sorted(grid[r, i] for r in range(N)) != list(range(1, 10)): bad.append(f"col {i}")
         for b in range(9):
-            if sorted(
-                grid[b // 3 * 3 + i, b % 3 * 3 + j] for i in range(3) for j in range(3)
-            ) != list(range(1, 10)):
-                bad.append(f"box {b}")
-        bad += [
-            f"choc group at {g[0]} not a rectangle"
-            for g in components(is_choc, True)
-            if not is_rectangle(g)
-        ]
-        bad += [
-            f"banana group at {g[0]} is a rectangle"
-            for g in components(is_choc, False)
-            if is_rectangle(g)
-        ]
+            if sorted(grid[b // 3 * 3 + i, b % 3 * 3 + j] for i in range(3) for j in range(3)) != list(range(1, 10)): bad.append(f"box {b}")
+        bad += [f"choc group at {g[0]} not a rectangle" for g in components(is_choc, True) if not is_rectangle(g)]
+        bad += [f"banana group at {g[0]} is a rectangle" for g in components(is_choc, False) if is_rectangle(g)]
         row["grid"] = ["".join(str(grid[r, c]) for c in range(N)) for r in range(N)]
         row["recheck_violations"] = bad
-    out.write(json.dumps(row) + "\n")
-    out.flush()
+    out.write(json.dumps(row) + "\n"); out.flush()
     print(json.dumps(row))
 ```
 
@@ -176,47 +155,28 @@ every column also ends on exactly 5.
 ```python
 """SCRATCH: which rules does 'odd = chocolate is impossible' need?
 Pattern only: odd[p] booleans, no digits."""
-
 import sys, itertools
-
 sys.path.insert(0, "/home/caneff/src/grid-hunts/finders")
 from ortools.sat.python import cp_model
 from renbanana_model import CELLS, N, forbid_banana_rectangles, rectangle_lemma
-
 
 def run(rows, cols, boxes, choc_rect=True, banana_nonrect=True, show=False):
     m = cp_model.CpModel()
     odd = {p: m.new_bool_var(f"o{p}") for p in CELLS}
     if rows:
-        for r in range(N):
-            m.add(sum(odd[r, c] for c in range(N)) == 5)
+        for r in range(N): m.add(sum(odd[r, c] for c in range(N)) == 5)
     if cols:
-        for c in range(N):
-            m.add(sum(odd[r, c] for r in range(N)) == 5)
+        for c in range(N): m.add(sum(odd[r, c] for r in range(N)) == 5)
     if boxes:
-        for b in range(9):
-            m.add(
-                sum(
-                    odd[b // 3 * 3 + i, b % 3 * 3 + j]
-                    for i in range(3)
-                    for j in range(3)
-                )
-                == 5
-            )
-    if choc_rect:
-        rectangle_lemma(m, odd)
-    if banana_nonrect:
-        forbid_banana_rectangles(m, odd)
-    s = cp_model.CpSolver()
-    s.parameters.num_workers = 1
-    s.parameters.max_time_in_seconds = 60
+        for b in range(9): m.add(sum(odd[b//3*3+i, b%3*3+j] for i in range(3) for j in range(3)) == 5)
+    if choc_rect: rectangle_lemma(m, odd)
+    if banana_nonrect: forbid_banana_rectangles(m, odd)
+    s = cp_model.CpSolver(); s.parameters.num_workers = 1; s.parameters.max_time_in_seconds = 60
     st = s.solve(m)
     name = s.status_name(st)
     if show and name in ("OPTIMAL", "FEASIBLE"):
-        for r in range(N):
-            print("   ", "".join("#" if s.value(odd[r, c]) else "." for c in range(N)))
+        for r in range(N): print("   ", "".join("#" if s.value(odd[r, c]) else "." for c in range(N)))
     return name
-
 
 for rows, cols, boxes in itertools.product((1, 0), repeat=3):
     print(f"rows={rows} cols={cols} boxes={boxes}: {run(rows, cols, boxes, show=True)}")
@@ -229,36 +189,24 @@ print("all counts, banana-non-rectangle rule only:", run(1, 1, 1, choc_rect=Fals
 ```python
 """SCRATCH: n x n 0/1 grid, ones-groups are rectangles (no 2x2 window with
 exactly three ones), m ones per row and per column. Which (n, m) work?"""
-
 from ortools.sat.python import cp_model
-
-
 def run(n, m, col="eq", rowsum=True, show=False):
     M = cp_model.CpModel()
     x = {(r, c): M.new_bool_var("") for r in range(n) for c in range(n)}
-    for r in range(n):
-        M.add(sum(x[r, c] for c in range(n)) == m)
+    for r in range(n): M.add(sum(x[r, c] for c in range(n)) == m)
     for c in range(n):
         s = sum(x[r, c] for r in range(n))
-        if col == "eq":
-            M.add(s == m)
-        elif col == "le":
-            M.add(s <= m)
-        elif col == "ge":
-            M.add(s >= m)
+        if col == "eq": M.add(s == m)
+        elif col == "le": M.add(s <= m)
+        elif col == "ge": M.add(s >= m)
     for r in range(n - 1):
         for c in range(n - 1):
             M.add(x[r, c] + x[r, c + 1] + x[r + 1, c] + x[r + 1, c + 1] != 3)
-    s = cp_model.CpSolver()
-    s.parameters.num_workers = 1
-    s.parameters.max_time_in_seconds = 60
+    s = cp_model.CpSolver(); s.parameters.num_workers = 1; s.parameters.max_time_in_seconds = 60
     st = s.status_name(s.solve(M))
     if show and st == "OPTIMAL":
-        for r in range(n):
-            print("   ", "".join("#" if s.value(x[r, c]) else "." for c in range(n)))
+        for r in range(n): print("   ", "".join("#" if s.value(x[r, c]) else "." for c in range(n)))
     return {"OPTIMAL": "yes", "INFEASIBLE": "NO", "UNKNOWN": "t/o"}[st]
-
-
 print("m:   " + " ".join(f"{m:>3}" for m in range(1, 13)))
 for n in range(2, 13):
     print(f"n={n:<2} " + " ".join(f"{run(n, m):>3}" for m in range(1, n + 1)))

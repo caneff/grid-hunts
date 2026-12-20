@@ -75,7 +75,6 @@ B: the pilot's model (flags tables, hint, criteria=q34) with every cell pinned
 C: the same model with the grid as a hint only (a warm start), no pin.
 1 CP-SAT worker, 120 s cap per solve.
 """
-
 import sys
 import time
 from pathlib import Path
@@ -119,10 +118,7 @@ def solve(q):
 finder = tf.TieFinder(HUNT, TEN, CORNER, CAP, True)
 for i, g in enumerate(GRIDS):
     flat = tuple(int(d) for d in g.replace("/", ""))
-    print(
-        f"grid {i}: A verify -> {finder.verify(tf.Candidate(flat, HUNT, TEN, CORNER, True))}",
-        flush=True,
-    )
+    print(f"grid {i}: A verify -> {finder.verify(tf.Candidate(flat, HUNT, TEN, CORNER, True))}", flush=True)
     q = model()
     for r, row in enumerate(g.split("/")):
         for c, d in enumerate(row):
@@ -133,9 +129,7 @@ for i, g in enumerate(GRIDS):
 status, secs, s, q = solve(model(hint=GRIDS[0]))
 got = ""
 if status in ("OPTIMAL", "FEASIBLE"):
-    got = tf.hc.grid_text(
-        tf.grid_rows(tuple(s.Value(q.x[r][c]) for r in range(N) for c in range(N)))
-    )
+    got = tf.hc.grid_text(tf.grid_rows(tuple(s.Value(q.x[r][c]) for r in range(N) for c in range(N))))
 print(f"C hinted with grid 0 -> {status} in {secs} s {got}", flush=True)
 ```
 
