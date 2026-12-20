@@ -46,7 +46,7 @@ because the checker reads them and nothing under `docs/research/` does
 | Grid and clues solved together in one model | `finders/counting_shaded/joint.py`, `jointharvest.py` |
 | Bounded solution counter plus local search | `finders/counting_shaded/shapes.py` (`climb`), `harvest.py` |
 | Hot loop in C through `ctypes`, with a parity test | `finders/counting_shaded/fastclimb.py`, `finders/halver/halver_brute_c.py` |
-| Independent re-check sharing no code with the finder | `archive/finders/doppelganger_rank/reprove.py`, `finders/counting_shaded/verify_all.py` |
+| Independent re-check sharing no code with the finder | `archive/finders/doppelganger_rank/reprove.py` (archived, untested), `finders/counting_shaded/verify_all.py` |
 | Greedy clue minimising that keeps a clue on a timeout | `finders/counting_shaded/minimal.py` |
 
 ## Each finder's guide
