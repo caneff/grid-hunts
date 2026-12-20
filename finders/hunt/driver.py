@@ -1,7 +1,7 @@
 """The hunt driver: `run(finder, argv)` (#483/#484/#487).
 
 A thin loop over a finder's `propose`/`verify`/`record`/`key`: it owns the
-output directory, inline verification, dedupe and resume after a kill -- no
+hunt directory, inline verification, dedupe and resume after a kill -- no
 finder rule, no search strategy. A fresh `--out` (no `run.json`) starts a
 new hunt; an `--out` that already has one resumes it: seeds with a
 `seed_done` event are skipped, the dedupe set is rebuilt from the durable
