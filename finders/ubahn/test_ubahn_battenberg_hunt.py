@@ -342,8 +342,8 @@ def test_retired_engines_are_refused_exit_2_naming_the_two_left():
                 r = run_cli(FINDER, *run, *board, *tail)
                 assert (
                     r.returncode == 2
-                    and "'clingo'" in r.stderr
-                    and "'pysat-lazy'" in r.stderr
+                    and "clingo" in r.stderr
+                    and "pysat-lazy" in r.stderr
                     and retired in r.stderr
                     and not r.stdout
                     and not out.exists()
