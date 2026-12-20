@@ -245,12 +245,14 @@ test('only a unique answer reached without marks can be linked', async () => {
     [{ ...unique, count_status: 'capped' }, 'find_all'],
     [{ ...unique, status: 'timeout', count: 0 }, 'find_all'],
     [{ error: 'no' }, 'find_all'],
-    [unique, 'show_one']
+    [unique, 'show_one'],
+    [found, 'check'] // a receiver on older code sends no network
   ]
   for (const [reply, action] of none) {
     assert.equal((await press(fakePu(), reply, { action })).run.solved, undefined, `${action} ${JSON.stringify(reply)}`)
   }
-  const { run } = await press(marked(), { ...unique, marks: 1, mark_lines: 1 })
+  // What was sent decides, not the counts echoed back.
+  const { run } = await press(marked(), unique)
   assert.equal(run.solved, undefined)
   assert.match(text(run), /no solve link: .*light-blue marks/)
 })

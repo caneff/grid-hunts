@@ -29,7 +29,8 @@ export const maxValue = (pu) => Math.max(pu.nx, pu.ny) - STRIPS
 // What the board held, for the line under a verdict.
 export const summary = (result) => `thermos: ${result.thermos}, givens: ${result.givens}`
 
-// The edges of a show-one answer, which the card draws in grey.
+// The edges of the answer's one network (a show-one answer, or a unique one):
+// the card's grey preview, or its solve link's answer.
 export const preview = (result) => result.edges ?? []
 
 // {numbers: {index: values}, lines: [[index, index]]} of a find-all answer.

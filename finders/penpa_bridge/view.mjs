@@ -65,7 +65,7 @@ const CSS = `
 // Build the card. `genres` maps a name to its page module, `picker` is
 // genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
 // resolves to a run, `stop()` cuts that run short, `clear()` removes the marks
-// `linkFor(solved)` the solve link of a unique answer, and `reachable()`
+// `linkFor(solved)` gives the solve link of a unique answer, and `reachable()`
 // resolves once the receiver answers (card.mjs). `addCard` is
 // the desk's (penpa-edit docs/ui/desk.js), absent where the card must float.
 // Returns `refresh`, to call when the title or the puzzle may have changed, and

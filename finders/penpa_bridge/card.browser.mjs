@@ -4,7 +4,7 @@
 // run in the page as Tampermonkey would run it, and everything is then done
 // through the page: the card's controls and Penpa+'s own undo key.
 
-/* global pu */
+/* global pu, create_newboard */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -445,6 +445,18 @@ test('the solve link opens with no marks, takes the network as its answer and le
     return [plain, marked]
   })
   assert.equal(marked, plain, 'a solve link drops it from the start')
+  // New grid replaces `pu`: the card guards the new one too.
+  await page.evaluate(() => create_newboard())
+  await page.waitForTimeout(1200)
+  const [fresh, dropped] = await page.evaluate(() => {
+    const fresh = pu.maketext_solve()
+    pu.pu_q.line[Object.keys(pu.frame)[0]] = 9
+    return [fresh, pu.maketext_solve()]
+  })
+  assert.equal(dropped, fresh, 'and on a new grid')
+  await page.reload()
+  await load(page)
+  await setUp(page)
   assert.match(await press(page, 'Find all + candidates'), /^1 network\n/)
   const network = await page.evaluate(() => Object.keys(pu.pu_q.line).filter((k) => pu.pu_q.line[k] === 9))
   assert.equal(network.length, 4)
@@ -500,6 +512,12 @@ test('a unique check links too, a board changed since does not, and a marked ans
   await card.getByText(/the board changed since that answer/).waitFor()
   assert.equal(await card.getByRole('textbox', { name: 'solve link' }).count(), 0)
   await setUp(page)
+  await press(page, 'Check')
+  assert.equal(await button.isDisabled(), false)
+  const { genre } = cardOf(page)
+  await genre.selectOption('')
+  await genre.selectOption('ubahn-slow-thermo')
+  assert.equal(await button.isDisabled(), true, 'a new genre choice forgets the answer')
   await press(page, 'Find all + candidates')
   assert.match(await press(page, 'Find all + candidates'), /no solve link/)
   assert.equal(await button.isDisabled(), true)

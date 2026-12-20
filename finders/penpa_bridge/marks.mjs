@@ -1,7 +1,8 @@
 // The light-blue marks, the bridge's one protocol with the page whatever the
 // genre: number style 8 and line style 9 in the Problem layer (`pu_q`), a
 // colour only the bridge uses. A send holds them as truth; an answer
-// overwrites the cells it settles and leaves the rest.
+// overwrites the cells it settles and leaves the rest. Because the marks can
+// be the solution, the guard on Penpa+'s links and the solve link are here too.
 
 const MARK_NUMBER = 8 // style.js set_font_style
 const MARK_LINE = 9 // style.js set_line_style

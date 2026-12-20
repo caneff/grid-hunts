@@ -62,14 +62,17 @@ export function clear (pu) {
 // The network of a unique answer, or nothing: what a solve link can carry.
 function uniqueNetwork (result, action, genre) {
   if (action === 'show_one' || result.status !== 'found') return
-  if (result.count === 1 && result.count_status === 'exact') return genre.preview(result)
+  if (result.count !== 1 || result.count_status !== 'exact') return
+  // No edges, as from a receiver still on older code: no answer to carry.
+  const edges = genre.preview(result)
+  if (edges.length) return edges
 }
 
 // "Solve link": the link for the board `solved` answered, or why there is none.
 export function linkFor ({ getPu, genre, solved, boxes }) {
   const pu = getPu()
   if (pu !== solved.pu || JSON.stringify(genre.read(pu, isMark)) !== solved.puzzle) {
-    return { refused: 'the board changed since that answer: run Check again' }
+    return { refused: 'the board changed since that answer: Clear marks, then Check again' }
   }
   return { link: solveLink(pu, solved.edges, boxes) }
 }
@@ -141,8 +144,8 @@ export async function send ({ action, getPu, genre, name, base, fetch, limits: {
   const answered = report(result, action, genre.summary)
   const edges = uniqueNetwork(result, action, genre)
   // Unique only with the marks held: a link leaves them out.
-  if (edges && (result.marks || result.mark_lines)) {
-    answered.lines.push('no solve link: this answer rests on the light-blue marks, which a link leaves out')
+  if (edges && (Object.keys(board.marks).length || board.mark_lines.length)) {
+    answered.lines.push('no solve link: this answer rests on the light-blue marks, which a link leaves out (Clear marks, then Check)')
   } else if (edges) {
     answered.solved = { pu, edges, puzzle: JSON.stringify(genre.read(pu, isMark)) }
   }
