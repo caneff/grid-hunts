@@ -2,8 +2,9 @@
 engine behind the finder's `--engine` flag.
 
 The rules are `hybrid_clingo.lp`, stated from `hybrid.py`'s reader and the
-spec, not carried over from another engine's clauses. Connectivity is native
-reachability there: every cell with an arm is reached from the first one,
+spec, not carried over from another engine's clauses, on the network core
+`network.lp` (#247), loaded ahead of it. Connectivity is native
+reachability in that core: every cell with an arm is reached from the first one,
 with no cut loop and no propagator. This module gives the board as facts and
 reads an answer set's `on/4` atoms back into a network, a frozenset of edges
 in the form `network.py` writes them:

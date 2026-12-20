@@ -182,7 +182,7 @@ class Sources:
                 and path not in self.loaded
             ):
                 self.loaded[path] = read_source(path)
-        for genre in GENRES.values():  # the genre's ASP programs
+        for genre in GENRES.values():
             for path in genre.PROGRAMS:
                 if path not in self.loaded:
                     self.loaded[path] = read_source(path)

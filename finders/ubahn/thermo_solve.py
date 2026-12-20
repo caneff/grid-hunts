@@ -166,8 +166,8 @@ def _control(args, facts, switches):
     """The grounded program and the assumptions that switch every thermometer,
     given and mark on."""
     ctl = clingo.Control(args)
-    ctl.load(str(NETWORK_PROGRAM))
-    ctl.load(str(PROGRAM))
+    for program in PROGRAMS:
+        ctl.load(str(program))
     ctl.add("base", [], facts)
     ctl.ground([("base", [])])
     return ctl, [(clingo.Function("use", [s]), True) for s in switches]
