@@ -359,7 +359,7 @@ def test_7x7_a_cross_at_an_end_of_5_even_cells_the_rule_reader():
     )
 
 
-def test_a_field_the_pysat_engines_do_not_take_is_refused(monkeypatch):
+def test_a_field_the_pysat_engine_does_not_take_is_refused(monkeypatch):
     # A field outside `TAKES` is refused by name, never built without (a new
     # hybrid condition goes on clingo only, Chris, 2026-12-10). Every field of
     # today is taken, so one is taken away for the check.
@@ -369,6 +369,6 @@ def test_a_field_the_pysat_engines_do_not_take_is_refused(monkeypatch):
         refused = ""
     except ValueError as e:
         refused = str(e)
-    assert "do not take min_bananas" in refused, (
-        f"a field the PySAT engines do not take is refused by name ({refused!r})"
+    assert "does not take min_bananas" in refused, (
+        f"a field the PySAT engine does not take is refused by name ({refused!r})"
     )

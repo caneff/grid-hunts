@@ -309,8 +309,8 @@ def fewest_markings(
         windows = hybrid.windows(board)
         mirrored = condition_symmetry(conditions) != IDENTITY
         path = out / "sets.jsonl"
-        # A worker process is sent its engine by pickle: it gets the one engine
-        # it solves with.
+        # A worker process is sent its engines by pickle, and a test's fake
+        # may not pickle: it gets only the one engine it solves with.
         mine = {engine: engines[engine]}
         timed, unique, size = [], [], 0
         # A worker appends to the file itself (`hunt_files.open_log`), so what the

@@ -11,9 +11,9 @@ spec #781). Run by hand, one engine at a time; no gate runs it (its test,
 one core, and appends one JSON line per solve to the progress file as the
 solve ends, so a kill loses nothing; run again with the same file, it skips
 the seeds the file already holds. `report` reads the progress files and
-prints the Markdown tables. It reads the bar against `cpsat`, the engine the
-records of 2026-10-11 were read against; `--against` names another engine to
-read it against. `cpsat` and `pysat-propagator` were retired (#245): `run`
+prints the Markdown tables. It reads the bar against `cpsat` where the records hold it
+(those of 2026-10-11 do), else `pysat-lazy`, else `clingo`; `--against` names
+another engine to read it against. `cpsat` and `pysat-propagator` were retired (#245): `run`
 refuses them, and `report` still reads their progress files.
 
 The cases are Chris's (spec #781): a grid for a seed with no condition at
@@ -60,13 +60,13 @@ from ubahn_finder import DEFAULT_TIMEOUT
 CAP_AFTER = 20
 
 # Chris's bar (spec #781): an engine wins only if it is at least this many
-# times faster than the engine it is read against (CP-SAT unless `report` is
-# given `--against`, #223) at every one of these cases.
+# times faster than the engine it is read against (read against the first of
+# `BASE_ENGINES` unless `report` is given `--against`, #223) at every one of these cases.
 BAR = 2
-# The engine the bar is read against unless `report` is given another,
-# whatever the finder's default is. It is retired, so a report of new runs
-# names `--against`; the records of 2026-10-11 still hold it.
-BASE_ENGINE = "cpsat"
+# The engines the bar is read against unless `report` is given another, the
+# first one the records hold. `cpsat` is retired and leads: the records of
+# 2026-10-11 hold it, and a new run cannot.
+BASE_ENGINES = ("cpsat", "pysat-lazy", "clingo")
 # Every engine a progress file may name, retired ones included.
 RECORDED_ENGINES = ("cpsat", "pysat-propagator", *ENGINES)
 BAR_CASES = ("8x8", "10x10")
@@ -276,9 +276,19 @@ def _disagreements(rans):
     return lines
 
 
-def report(rans, against=BASE_ENGINE):
+def report(rans, against=None):
     """The Markdown tables for these runs, then the reading against the bar,
-    read against the engine `against`."""
+    read against the engine `against`, or against the first of `BASE_ENGINES`
+    these runs hold. Raises ValueError when none is held and none is named."""
+    if against is None:
+        held = {ran.engine for ran in rans}
+        against = next((name for name in BASE_ENGINES if name in held), None)
+        if against is None:
+            raise ValueError(
+                "the progress files hold none of "
+                f"{', '.join(BASE_ENGINES)}: name the engine to read against with "
+                "--against"
+            )
     lines = [
         "| Case | Engine | Seeds | Found | Proven impossible | Timed out "
         "| Solves timed | Median ms | Mean ms | 90th ms | Max ms "
@@ -396,7 +406,7 @@ def main(argv):
     runs.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     reports = commands.add_parser("report")
     reports.add_argument("progress", nargs="+", metavar="FILE")
-    reports.add_argument("--against", choices=RECORDED_ENGINES, default=BASE_ENGINE)
+    reports.add_argument("--against", choices=RECORDED_ENGINES)
     args = parser.parse_args(argv)
     try:
         if args.command == "report":

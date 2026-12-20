@@ -3,8 +3,8 @@ Choco-Banana laid over the grid cells and the number cells (spec #781).
 
 The `pysat-lazy` engine, behind the finder's `--engine` flag, on the clauses
 `rules` builds. The network's own rules are `sat_model.py`'s clauses. The hybrid's are stated here from the spec and from
-`hybrid.py`'s reader, not carried over from the CP-SAT model, so that the
-engines check each other (clingo and this one):
+`hybrid.py`'s reader, not carried over from `hybrid_clingo.lp`, so that the
+two engines check each other:
 
 - A cell's value: a grid cell's is its kind's, a number cell's is a count
   of one kind over its row or column, kept in unary by `_at_least`. Each
@@ -38,8 +38,6 @@ engines check each other (clingo and this one):
 Connectivity is not encoded. `listing` solves, and a full grid whose network
 is in several parts is refused with `sat_model.cut_clauses`, the connectivity
 cut, and the solve goes on, on the same solver, so what it learned is kept.
-(A propagator engine that raised the conflict before the grid was full was
-retired in #245: `archive/finders/ubahn-hybrid-engines/`.)
 """
 
 import sys
@@ -266,7 +264,7 @@ def rules(conditions):
     missing = conditions.not_taken(TAKES)
     if missing:
         raise ValueError(
-            f"the PySAT engines do not take {', '.join(missing)}: they have no "
+            f"the PySAT engine does not take {', '.join(missing)}: it has no "
             "clauses of it"
         )
     rows, cols, circles = conditions.rows, conditions.cols, conditions.circles

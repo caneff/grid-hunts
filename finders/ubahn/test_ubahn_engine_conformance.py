@@ -132,7 +132,7 @@ def seeded(name, engine):
 def test_engines_answer_the_4x4_table_alike():
     # (label, conditions, the decision log's word), § Hybrid and § Hybrid:
     # Battenberg markings, the 4x4 answers. The `min_bananas` and `number_circles`
-    # rows carry the PySAT engines' word (#219), their grids read by the rules.
+    # rows carry the PySAT engine's word (#219), their grids read by the rules.
     CASES = (
         ("no condition", cond(), "not_unique"),
         ("circles r2c2", cond(("r2c2",)), "not_unique"),

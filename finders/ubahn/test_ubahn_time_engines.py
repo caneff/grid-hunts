@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+RECORD = HERE.parent.parent / "docs/research/2026-10-11-u-bahn-hybrid-engine-timing"
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import hybrid
@@ -411,10 +412,7 @@ def test_the_engine_timing_tool():
             assert code == 2 and "pysat-lazy" in err and "clingo" in err, (
                 f"run: the retired {retired} is refused, exit 2, naming the two left"
             )
-        record = (
-            HERE.parent.parent / "docs/research/2026-10-11-u-bahn-hybrid-engine-timing"
-        )
-        code, text, _ = cli("report", *map(str, sorted(record.glob("*.jsonl"))))
+        code, text, _ = cli("report", *map(str, sorted(RECORD.glob("*.jsonl"))))
         assert (
             code == 0
             and "| 8x8 | cpsat |" in text
@@ -525,9 +523,24 @@ def test_the_engine_timing_tool():
             "report --against: 500 over 250 on the 4x4 reads 2 times"
         )
         code, text, _ = cli("report", *paths)
-        assert code == 0 and "| Times faster than `cpsat` |" in text, (
-            "report: without --against the bar is still read against cpsat"
+        assert code == 0 and "| Times faster than `pysat-lazy` |" in text, (
+            "report: without --against the bar is read against the first base "
+            "engine the files hold, here pysat-lazy"
         )
+        code, text, _ = cli("report", str(RECORD / "pysat-propagator.jsonl"))
+        assert code == 2, (
+            "report: files holding no base engine and no --against are refused"
+        )
+        record_files = [*map(str, sorted(RECORD.glob("*.jsonl")))]
+        code, text, _ = cli("report", *record_files)
+        assert code == 0 and "| Times faster than `cpsat` |" in text, (
+            "report: the 2026-10-11 records are read against cpsat"
+        )
+        for retired in ("cpsat", "pysat-propagator"):
+            code, text, _ = cli("report", "--against", retired, *record_files)
+            assert code == 0 and f"`{retired}` median ms" in text, (
+                f"report --against: the retired {retired} is read from the records"
+            )
         code, _, err = cli("report", "--against", "no-such-engine", *paths)
         assert code == 2 and "no-such-engine" in err, (
             "report --against: an unknown engine is refused, exit 2, naming it"

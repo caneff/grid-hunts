@@ -1,4 +1,4 @@
-"""Battenberg markings on the hybrid's PySAT engines (spec #20, #22), held
+"""Battenberg markings on the hybrid's PySAT engine (spec #20, #22), held
 to the brute force on 4x4 and to the solver-free rule reader on 5x5.
 
 On 4x4 each engine must list the brute force's grids for every row of the
@@ -137,7 +137,7 @@ def test_the_brute_force_s_grids_exactly_listed():
 
 def test_5x5_no_condition_31_grids_all_passed_by_the_rule_reader():
     # 5x5: every grid, which no brute force reaches. The count is the engines'
-    # own (decision log, § Hybrid: the PySAT engines), and the reader passes each.
+    # own (decision log, § Hybrid: the PySAT engine), and the reader passes each.
     every = listed(5, frozenset(), False, 32)
     assert (
         every is not None
