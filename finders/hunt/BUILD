@@ -1,6 +1,7 @@
 # The toy finders each test starts as a subprocess.
 code_dir(
     edges={
+        "test_cegar.py": ["./toy_cegar_hunt.py:py"],
         "test_finder_config.py": ["./toy_config_finder.py:py"],
         "test_hunt_verify.py": [
             "./toy_finder.py:py",

@@ -38,6 +38,7 @@ because the checker reads them and nothing under `docs/research/` does
 |-|-|
 | Hunt driver: hunt directory, dedupe, resume, verify, load gate | `finders/hunt/driver.py`, `protocol.py` |
 | Hunt files: lock, JSONL logs safe against a torn last line, atomic writes | `finders/hunt/hunt_files.py` |
+| Cut loop (master, checker, cut rules) that refuses to start until each cut rule matches brute force on a small board; first port: `finders/ubahn/zero_all.py` | `finders/hunt/cegar.py` (worked example `toy_cegar_hunt.py`) |
 | Target-grid loop: add a step that holds on the target and fails on a second solution, until unique | `finders/hunt/target_loop.py` |
 | Board questions: feasible, unique, forced, enumerate, max, drop-one (CP-SAT) | `finders/query/` |
 | Separating-line walk over legal line shapes | `finders/halver/halver_shapes.py` (`separating_paths`) |
