@@ -134,4 +134,20 @@ with tempfile.TemporaryDirectory() as d:
     took = time.monotonic() - began
     check(f"its workers are stopped too ({took:.1f} s)", took < 15)
 
+# The stop outlives the block: the main thread leaves the gate while the timer
+# thread is still saying why (a terminated worker ends the block's join).
+LATE = (
+    "import sys; sys.path.insert(0, sys.argv[1]); import threading, time, driver\n"
+    "saying = threading.Event()\n"
+    "say = driver._preflight_message\n"
+    "def slow(out, why):\n"
+    "    saying.set(); time.sleep(0.5); return say(out, why)\n"
+    "driver._preflight_message = slow\n"
+    "with driver.preflight_gate(sys.argv[2]):\n"
+    "    saying.wait(30)\n"
+)
+with tempfile.TemporaryDirectory() as d:
+    r = run_cli("-c", LATE, HERE, d, env=SHORT)
+    check_refusal("a block ending during the stop still stops", r, "stopped")
+
 finish()
