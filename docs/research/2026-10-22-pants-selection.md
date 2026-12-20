@@ -60,7 +60,9 @@ any edge, failed on two: `doppelganger_rank/test_check.py` and
 it. The BUILD file #69 needs when it lands:
 
 ```python
-code_dir(edges={"test_check.py": ["./check.py:py"], "test_opening.py": ["./check.py:py"]})
+code_dir(
+    edges={"test_check.py": ["./check.py:py"], "test_opening.py": ["./check.py:py"]}
+)
 ```
 
 On the main tree the check found 22 such edges and one ambiguous import

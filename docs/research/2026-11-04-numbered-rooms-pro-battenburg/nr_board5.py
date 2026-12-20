@@ -11,13 +11,25 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from nr import CLUES, build, clue_name, is_sudoku, line_cells, marks, outside, show, targets
+from nr import (
+    CLUES,
+    build,
+    clue_name,
+    is_sudoku,
+    line_cells,
+    marks,
+    outside,
+    show,
+    targets,
+)
 from nr_board4 import DIGITS, GREEN, MARKS, PINK, RING, cell
 from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
 BOARD = MARKS - {(5, 7)}
 GONE = {"r6c8", "r6c9", "r7c8", "r7c9"}
-COLOURS = [(n, 1) for n in PINK if n not in GONE] + [(n, 0) for n in GREEN if n not in GONE]
+COLOURS = [(n, 1) for n in PINK if n not in GONE] + [
+    (n, 0) for n in GREEN if n not in GONE
+]
 CAP = 200
 
 
@@ -98,7 +110,7 @@ def main():
         if status not in SOLVED:
             break
         grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
-        assert is_sudoku(grid) and BOARD <= marks(grid)
+        assert is_sudoku(grid) and marks(grid) >= BOARD
         ring = outside(grid)
         assert all(ring[k] == v for k, v in RING.items())
         t = targets(grid)

@@ -51,7 +51,10 @@ def main(out):
                     rel = frozenset((r - top, c - left) for r, c in cells)
                     pair = (ROW - top, c8 - left)
                     mirrored_w = max(c for _, c in rel)
-                    twin = (frozenset((r, mirrored_w - c) for r, c in rel), (pair[0], mirrored_w - pair[1]))
+                    twin = (
+                        frozenset((r, mirrored_w - c) for r, c in rel),
+                        (pair[0], mirrored_w - pair[1]),
+                    )
                     label = min((sorted(rel), pair), (sorted(twin[0]), twin[1]))
                     ways.setdefault(str(label), (rel, top, left, got, c8))
     print(f"{len(ways)} ways up to the mirror", flush=True)
@@ -67,24 +70,56 @@ def main(out):
         x0 = PAD + (i % columns) * tile_w
         y0 = PAD + (i // columns) * tile_h + CAPTION
         row_y = y0 + (ROW - top) * CELL + CELL / 2
-        draw.text((x0, y0 - CAPTION), f"way {i + 1}: dashes mark the row", font=caption_font, fill="black")
+        draw.text(
+            (x0, y0 - CAPTION),
+            f"way {i + 1}: dashes mark the row",
+            font=caption_font,
+            fill="black",
+        )
         for r, c in rel:
             x, y = x0 + c * CELL, y0 + r * CELL
             cell = (r + top, c + left)
             shaded = cell != tuple(hole)
-            draw.rectangle((x, y, x + CELL, y + CELL), fill="#b8b8b8" if shaded else "white", outline="#888888")
+            draw.rectangle(
+                (x, y, x + CELL, y + CELL),
+                fill="#b8b8b8" if shaded else "white",
+                outline="#888888",
+            )
             digit = place[cell] if shaded else 5
-            draw.text((x + CELL / 2, y + CELL / 2), str(digit), font=digit_font, fill="black", anchor="mm")
+            draw.text(
+                (x + CELL / 2, y + CELL / 2),
+                str(digit),
+                font=digit_font,
+                fill="black",
+                anchor="mm",
+            )
             if digit == 8:
-                draw.ellipse((x + 5, y + 5, x + CELL - 5, y + CELL - 5), outline="#2471a3", width=4)
+                draw.ellipse(
+                    (x + 5, y + 5, x + CELL - 5, y + CELL - 5),
+                    outline="#2471a3",
+                    width=4,
+                )
         for r, c in rel:
             x, y = x0 + c * CELL, y0 + r * CELL
-            for (dr, dc), line in (((-1, 0), (x, y, x + CELL, y)), ((1, 0), (x, y + CELL, x + CELL, y + CELL)), ((0, -1), (x, y, x, y + CELL)), ((0, 1), (x + CELL, y, x + CELL, y + CELL))):
+            for (dr, dc), line in (
+                ((-1, 0), (x, y, x + CELL, y)),
+                ((1, 0), (x, y + CELL, x + CELL, y + CELL)),
+                ((0, -1), (x, y, x, y + CELL)),
+                ((0, 1), (x + CELL, y, x + CELL, y + CELL)),
+            ):
                 if (r + dr, c + dc) not in rel:
                     draw.line(line, fill="black", width=5)
         for x in range(int(x0 - 14), int(x0 + 4 * CELL + 14), 14):
-            draw.line((x, row_y + CELL / 2 - 1, x + 7, row_y + CELL / 2 - 1), fill="#c0392b", width=2)
-            draw.line((x, row_y - CELL / 2 + 1, x + 7, row_y - CELL / 2 + 1), fill="#c0392b", width=2)
+            draw.line(
+                (x, row_y + CELL / 2 - 1, x + 7, row_y + CELL / 2 - 1),
+                fill="#c0392b",
+                width=2,
+            )
+            draw.line(
+                (x, row_y - CELL / 2 + 1, x + 7, row_y - CELL / 2 + 1),
+                fill="#c0392b",
+                width=2,
+            )
     temp = out / "second-shape.tmp.png"
     picture.save(temp)
     os.replace(temp, out / "second-shape.png")

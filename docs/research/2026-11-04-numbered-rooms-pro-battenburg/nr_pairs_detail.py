@@ -35,8 +35,15 @@ def grid_for(board, wants):
             lits = []
             for i, target in enumerate(cells):
                 lit = m.NewBoolVar("hit")
-                m.AddBoolAnd([b[first[0], first[1], i + 1], b[target[0], target[1], d]]).OnlyEnforceIf(lit)
-                m.AddBoolOr([b[first[0], first[1], i + 1].Not(), b[target[0], target[1], d].Not()]).OnlyEnforceIf(lit.Not())
+                m.AddBoolAnd(
+                    [b[first[0], first[1], i + 1], b[target[0], target[1], d]]
+                ).OnlyEnforceIf(lit)
+                m.AddBoolOr(
+                    [
+                        b[first[0], first[1], i + 1].Not(),
+                        b[target[0], target[1], d].Not(),
+                    ]
+                ).OnlyEnforceIf(lit.Not())
                 lits.append(lit)
             m.AddBoolOr(lits)
     s = solver(120.0)
@@ -60,7 +67,10 @@ def reads(grid, line):
 
 
 def main(path, *lines):
-    board = frozenset((int(n[1]) - 1, int(n[3]) - 1) for n in json.loads(Path(path).read_text())["marks"])
+    board = frozenset(
+        (int(n[1]) - 1, int(n[3]) - 1)
+        for n in json.loads(Path(path).read_text())["marks"]
+    )
     options = {}
     for line in lines:
         options[line] = []
@@ -74,7 +84,11 @@ def main(path, *lines):
             combos = []
             for values in itertools.product(*(options[line] for line in group)):
                 if grid_for(board, list(zip(group, values, strict=True))):
-                    combos.append(" ".join(f"{line}={d}" for line, d in zip(group, values, strict=True)))
+                    combos.append(
+                        " ".join(
+                            f"{line}={d}" for line, d in zip(group, values, strict=True)
+                        )
+                    )
             print(" + ".join(group), "together:", combos or "never", flush=True)
 
 

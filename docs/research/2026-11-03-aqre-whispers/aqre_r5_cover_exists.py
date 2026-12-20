@@ -16,7 +16,7 @@ import sys
 import time
 from pathlib import Path
 
-from aqre_r5_cover import ROW_MASK, allowed, components, FULL, load
+from aqre_r5_cover import FULL, allowed, components, load
 from aqre_r5_fixed_regions import can_match
 from ortools.sat.python import cp_model
 
@@ -92,7 +92,10 @@ def main(out, mode):
     if mode == "control":
         for n in (4,):
             name, chosen, spent, cuts = solve(table, n, True)
-            print(f"control, 9 in r5c{n + 1}, low list widened: {name} in {spent:.1f}s, cuts {cuts}", flush=True)
+            print(
+                f"control, 9 in r5c{n + 1}, low list widened: {name} in {spent:.1f}s, cuts {cuts}",
+                flush=True,
+            )
         return
     for n in (4, 3, 5, 2, 6, 1, 7, 0, 8):
         print(f"9 in r5c{n + 1}", flush=True)
@@ -100,10 +103,18 @@ def main(out, mode):
         print(f"  {name} in {spent:.1f}s, cuts {cuts}", flush=True)
         if chosen:
             with (out / "cover-exists.jsonl").open("a") as f:
-                f.write(json.dumps({
-                    "n": n,
-                    "regions": [{"column": c, "mask": str(mask), "kind": kind} for _, c, mask, kind, _ in chosen],
-                }) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "n": n,
+                            "regions": [
+                                {"column": c, "mask": str(mask), "kind": kind}
+                                for _, c, mask, kind, _ in chosen
+                            ],
+                        }
+                    )
+                    + "\n"
+                )
 
 
 if __name__ == "__main__":

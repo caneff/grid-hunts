@@ -57,7 +57,18 @@ def main(seconds, seed, limit, out):
     log = open(out, "a")
 
     def write(kind, **fields):
-        log.write(json.dumps({"kind": kind, "evals": evals, "limit": limit, "t": round(seconds - (end - time.time())), **fields}) + "\n")
+        log.write(
+            json.dumps(
+                {
+                    "kind": kind,
+                    "evals": evals,
+                    "limit": limit,
+                    "t": round(seconds - (end - time.time())),
+                    **fields,
+                }
+            )
+            + "\n"
+        )
         log.flush()
 
     while time.time() < end:
@@ -69,7 +80,11 @@ def main(seconds, seed, limit, out):
         cur = (value[0], value[1])
         stuck = 0
         while time.time() < end and stuck < STUCK:
-            pinned = {cell: d for cell, d in zip(BORDER, border, strict=True) if rng.random() < rng.uniform(0.3, 0.8)}
+            pinned = {
+                cell: d
+                for cell, d in zip(BORDER, border, strict=True)
+                if rng.random() < rng.uniform(0.3, 0.8)
+            }
             cand = sample(rng.randrange(1 << 30), limit, pinned)
             stuck += 1
             if cand is None or cand == border:
@@ -91,8 +106,13 @@ def main(seconds, seed, limit, out):
                 if grid is None or isinstance(grid, str):
                     write("hit_failed", why=str(grid), marks=len(board))
                     continue
-                write("HIT", count=len(board), borders=value[1], marks=sorted(board),
-                      grid=" ".join("".join(map(str, row)) for row in grid))
+                write(
+                    "HIT",
+                    count=len(board),
+                    borders=value[1],
+                    marks=sorted(board),
+                    grid=" ".join("".join(map(str, row)) for row in grid),
+                )
                 limit = len(board) - 1
                 best = None
                 break

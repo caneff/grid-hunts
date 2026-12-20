@@ -7,12 +7,12 @@ the catalogue: how many r5 cells it holds, where the 8 and the 9 sit, and how ma
 import json
 import sys
 from collections import Counter
+from itertools import permutations
 from pathlib import Path
 
+from aqre_jigsaw_feasible import neighbours
 from aqre_r5_eight_regions import ROW
 from aqre_r5_seven_unshaded import lines_of
-from aqre_jigsaw_feasible import neighbours
-from itertools import permutations
 from jigsaw_r5_diversity import shape_key
 
 SHAPE = [(0, 0), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1), (2, 2), (3, 0), (3, 1)]
@@ -64,11 +64,29 @@ def main(out):
             shown += 1
             rows = sorted({r for r, _ in cells})
             cols = sorted({c for _, c in cells})
-            print(f"8 in r5c{root[1] + 1}, 9 in r5c{second[0][1] + 1}: {len(found)} fillings, {len(holes)} places for the 5", flush=True)
+            print(
+                f"8 in r5c{root[1] + 1}, 9 in r5c{second[0][1] + 1}: {len(found)} fillings, {len(holes)} places for the 5",
+                flush=True,
+            )
             for r in rows:
-                print("   ", "".join(("8" if (r, c) == root else "9" if (r, c) == second[0] else "#") if (r, c) in cells else "." for c in cols), flush=True)
+                print(
+                    "   ",
+                    "".join(
+                        ("8" if (r, c) == root else "9" if (r, c) == second[0] else "#")
+                        if (r, c) in cells
+                        else "."
+                        for c in cols
+                    ),
+                    flush=True,
+                )
     both = [e for e in entries if sum(x[0] == ROW for x in e["cells"]) == 2]
-    gaps = Counter(abs(next(x[1] for x in e["cells"] if x[0] == ROW and x[1] != e["column"]) - e["column"]) for e in both)
+    gaps = Counter(
+        abs(
+            next(x[1] for x in e["cells"] if x[0] == ROW and x[1] != e["column"])
+            - e["column"]
+        )
+        for e in both
+    )
     print("distance between the 8 and the 9 on r5:", sorted(gaps.items()), flush=True)
 
 

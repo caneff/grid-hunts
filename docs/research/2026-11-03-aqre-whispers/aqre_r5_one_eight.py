@@ -35,7 +35,12 @@ def eight_regions(layout, n):
 def main(out):
     start = time.time()
     rng = random.Random(31)
-    pool = [x for seed in (41, 42, 43, 44, 45, 46) for x in walk(seed, 20.0) if measure(x)["straight"] == 0]
+    pool = [
+        x
+        for seed in (41, 42, 43, 44, 45, 46)
+        for x in walk(seed, 20.0)
+        if measure(x)["straight"] == 0
+    ]
     rng.shuffle(pool)
     print(f"{len(pool)} layouts sampled", flush=True)
     tally = {}
@@ -44,7 +49,11 @@ def main(out):
     for raw in pool:
         if time.time() - start >= BUDGET:
             break
-        pair = [c for c in range(9) if sum(raw[ROW, x] == raw[ROW, c] for x in range(9)) == 2]
+        pair = [
+            c
+            for c in range(9)
+            if sum(raw[ROW, x] == raw[ROW, c] for x in range(9)) == 2
+        ]
         for n in pair:
             layout = relabel(raw, ROW, n)
             looked += 1
@@ -53,22 +62,38 @@ def main(out):
             if len(able) != 1 or ninth:
                 continue
             qualified += 1
-            print(f"case {qualified}, looked at {looked}, 8 region at r5c{able[0] + 1}, 9 in r5c{n + 1}, {time.time() - start:.0f}s", flush=True)
+            print(
+                f"case {qualified}, looked at {looked}, 8 region at r5c{able[0] + 1}, 9 in r5c{n + 1}, {time.time() - start:.0f}s",
+                flush=True,
+            )
             outcome, digits, shade = attempt(layout, ROW, n)
             tally[outcome] = tally.get(outcome, 0) + 1
-            print(f"  tally {tally}; regions able, by count {sorted(spread.items())}", flush=True)
+            print(
+                f"  tally {tally}; regions able, by count {sorted(spread.items())}",
+                flush=True,
+            )
             with (out / "one-eight-r5.jsonl").open("a") as f:
-                f.write(json.dumps({
-                    "n": n,
-                    "eight": able[0],
-                    "outcome": outcome,
-                    "region": [[layout[r, c] for c in range(9)] for r in range(9)],
-                }) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "n": n,
+                            "eight": able[0],
+                            "outcome": outcome,
+                            "region": [
+                                [layout[r, c] for c in range(9)] for r in range(9)
+                            ],
+                        }
+                    )
+                    + "\n"
+                )
             if digits:
                 finish(digits, shade, layout, n, out)
                 print(f"cases {qualified}, tally {tally}", flush=True)
                 return
-    print(f"no grid: looked at {looked}, {qualified} cases, tally {tally}, able by count {sorted(spread.items())}", flush=True)
+    print(
+        f"no grid: looked at {looked}, {qualified} cases, tally {tally}, able by count {sorted(spread.items())}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

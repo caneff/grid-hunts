@@ -34,7 +34,10 @@ def seven_not_eight(entry):
 
 
 def sheet(title, items, path):
-    items = sorted(items, key=lambda x: (max(r for r, _ in x[0]) + 1, max(c for _, c in x[0]) + 1, x[0]))
+    items = sorted(
+        items,
+        key=lambda x: (max(r for r, _ in x[0]) + 1, max(c for _, c in x[0]) + 1, x[0]),
+    )
     width = max(max(c for _, c in s) + 1 for s, _ in items)
     height = max(max(r for r, _ in s) + 1 for s, _ in items)
     side = max(width, height)
@@ -49,18 +52,32 @@ def sheet(title, items, path):
         cells = set(shape)
         for r, c in shape:
             x, y = ox + c * CELL, oy + r * CELL
-            draw.rectangle((x, y, x + CELL, y + CELL), fill=(232, 238, 248), outline=(200, 200, 200))
+            draw.rectangle(
+                (x, y, x + CELL, y + CELL),
+                fill=(232, 238, 248),
+                outline=(200, 200, 200),
+            )
             if (r, c) in marks:
-                draw.ellipse((x + 4, y + 4, x + CELL - 4, y + CELL - 4), fill=(20, 60, 160))
+                draw.ellipse(
+                    (x + 4, y + 4, x + CELL - 4, y + CELL - 4), fill=(20, 60, 160)
+                )
         for r, c in shape:
             x, y = ox + c * CELL, oy + r * CELL
-            for (dr, dc), edge in (((-1, 0), (x, y, x + CELL, y)), ((1, 0), (x, y + CELL, x + CELL, y + CELL)), ((0, -1), (x, y, x, y + CELL)), ((0, 1), (x + CELL, y, x + CELL, y + CELL))):
+            for (dr, dc), edge in (
+                ((-1, 0), (x, y, x + CELL, y)),
+                ((1, 0), (x, y + CELL, x + CELL, y + CELL)),
+                ((0, -1), (x, y, x, y + CELL)),
+                ((0, 1), (x + CELL, y, x + CELL, y + CELL)),
+            ):
                 if (r + dr, c + dc) not in cells:
                     draw.line(edge, fill=(20, 20, 20), width=2)
     tmp = str(path) + ".tmp.png"
     image.save(tmp)
     os.replace(tmp, path)
-    print(f"wrote {path}: {image.size}, {len(items)} shapes, {sum(len(m) for _, m in items)} marks", flush=True)
+    print(
+        f"wrote {path}: {image.size}, {len(items)} shapes, {sum(len(m) for _, m in items)} marks",
+        flush=True,
+    )
 
 
 def main(out):
@@ -74,7 +91,9 @@ def main(out):
     alone = {}
     for shape in shapes:
         lines = lines_of(set(shape))
-        alone[shape] = 8 if holds(shape, 8, lines) else 7 if holds(shape, 7, lines) else 6
+        alone[shape] = (
+            8 if holds(shape, 8, lines) else 7 if holds(shape, 7, lines) else 6
+        )
     # marks hold one cell per symmetry class of pair, so widen them to the shape's every equal cell
     full = defaultdict(set)
     total = 0
@@ -84,14 +103,28 @@ def main(out):
             if not holds(shape, 8, lines, root) and holds(shape, 7, lines, root):
                 full[shape].add(root)
                 total += 1
-    print(f"pairs before symmetry {total}, free pairs {sum(seven_not_eight(p['entry']) for p in pairs.values())}", flush=True)
+    print(
+        f"pairs before symmetry {total}, free pairs {sum(seven_not_eight(p['entry']) for p in pairs.values())}",
+        flush=True,
+    )
     if total != 4887 or sum(v == 7 for v in alone.values()) != 345:
         raise SystemExit("COUNT FAILED")
     a = [(s, full[s]) for s in shapes if alone[s] == 7]
     b = [(s, full[s]) for s in shapes if alone[s] == 8 and full[s]]
-    print(f"sheet A marks {sum(len(m) for _, m in a)}, sheet B marks {sum(len(m) for _, m in b)}, 8-able shapes with no such cell {sum(alone[s] == 8 and not full[s] for s in shapes)}", flush=True)
-    sheet(f"A: {len(a)} shapes that can be 7 but not 8. Dot = circle here can be the 7; no dot = tops out at 6 with the circle there", a, out / "top-seven-a.png")
-    sheet(f"B: {len(b)} shapes that can hold 8, with circle cells where they can be 7 but not 8 (dots)", b, out / "top-seven-b.png")
+    print(
+        f"sheet A marks {sum(len(m) for _, m in a)}, sheet B marks {sum(len(m) for _, m in b)}, 8-able shapes with no such cell {sum(alone[s] == 8 and not full[s] for s in shapes)}",
+        flush=True,
+    )
+    sheet(
+        f"A: {len(a)} shapes that can be 7 but not 8. Dot = circle here can be the 7; no dot = tops out at 6 with the circle there",
+        a,
+        out / "top-seven-a.png",
+    )
+    sheet(
+        f"B: {len(b)} shapes that can hold 8, with circle cells where they can be 7 but not 8 (dots)",
+        b,
+        out / "top-seven-b.png",
+    )
 
 
 if __name__ == "__main__":

@@ -19,7 +19,10 @@ def main(out):
     with (out / "oriented.pickle").open("rb") as f:
         table = pickle.load(f)
     by_mask = {c: {e["mask"]: e for e in table[c]} for c in table}
-    records = [json.loads(line) for line in (out / "split-layouts.jsonl").read_text().splitlines()]
+    records = [
+        json.loads(line)
+        for line in (out / "split-layouts.jsonl").read_text().splitlines()
+    ]
     kept = 0
     sevens = Counter()
     kept_sevens = Counter()
@@ -46,7 +49,9 @@ def main(out):
         if not able:
             kept += 1
             kept_sevens[kind] += 1
-    print(f"{len(records)} layouts; other r5 regions able to be the 8 by shape alone: {sorted(others.items())}")
+    print(
+        f"{len(records)} layouts; other r5 regions able to be the 8 by shape alone: {sorted(others.items())}"
+    )
     print(f"{kept} layouts have no other 8-able r5 region")
     print("7 in all layouts:", sorted(sevens.items()))
     print("7 in those kept:", sorted(kept_sevens.items()))

@@ -47,7 +47,9 @@ def line_report(mark_set):
             for s in sorted(set(spans)):
                 if s >= last + 2:
                     best, last = best + 1, s
-            print(f"{label}{i + 1}: disjoint marks {best}, spans start {sorted(set(spans))}")
+            print(
+                f"{label}{i + 1}: disjoint marks {best}, spans start {sorted(set(spans))}"
+            )
 
 
 def report(title, mark_set, ring):
@@ -67,9 +69,7 @@ def report(title, mark_set, ring):
         row = []
         for c in range(9):
             options = [
-                d
-                for d in range(1, 10)
-                if feasible(mark_set, ring, ("b", (r, c), d))
+                d for d in range(1, 10) if feasible(mark_set, ring, ("b", (r, c), d))
             ]
             row.append("".join(map(str, options)) if len(options) < 9 else ".")
         print(f"r{r + 1}", " ".join(f"{x:>9}" for x in row), flush=True)

@@ -68,7 +68,10 @@ def catalogue(out):
             else:
                 counts = tuple(v for v in range(1, 7) if holds(cells, root, v, lines))
                 table[c]["low"].append((mask, counts))
-        print(f"r5c{c + 1}: 8 {len(table[c]['eight'])}, 7 {len(table[c]['seven'])}, low {len(table[c]['low'])}, {time.time() - start:.0f}s", flush=True)
+        print(
+            f"r5c{c + 1}: 8 {len(table[c]['eight'])}, 7 {len(table[c]['seven'])}, low {len(table[c]['low'])}, {time.time() - start:.0f}s",
+            flush=True,
+        )
     for c in range(5, 9):
         source = table[8 - c]
         table[c]["eight"] = [mirror(m) for m in source["eight"]]
@@ -79,8 +82,11 @@ def catalogue(out):
         pickle.dump(table, f)
     (out / "cover-catalogue.tmp").replace(out / "cover-catalogue.pickle")
     lows = [v for _, v in table[4]["low"]]
-    print("r5c5 low regions by counts held, top 6 kinds:", sorted(
-        ((lows.count(k), k) for k in set(lows)), reverse=True)[:6], flush=True)
+    print(
+        "r5c5 low regions by counts held, top 6 kinds:",
+        sorted(((lows.count(k), k) for k in set(lows)), reverse=True)[:6],
+        flush=True,
+    )
 
 
 def flip(mask):
@@ -101,11 +107,13 @@ def load(out):
     for c in range(4):
         table[c]["eight"] = [m for m in table[c]["eight"] if m <= flip(m)]
     table[4]["eight"] = [
-        m for m in table[4]["eight"]
-        if m == min(m, flip(m), mirror(m), flip(mirror(m)))
+        m for m in table[4]["eight"] if m == min(m, flip(m), mirror(m), flip(mirror(m)))
     ]
-    print("8 regions kept, one per symmetry group, r5c1-5:",
-          [len(table[c]["eight"]) for c in range(5)], flush=True)
+    print(
+        "8 regions kept, one per symmetry group, r5c1-5:",
+        [len(table[c]["eight"]) for c in range(5)],
+        flush=True,
+    )
     return table
 
 
@@ -183,7 +191,9 @@ def probe(table, rng):
             break
         best = None
         for c in roots:
-            options = [(m, v) for m, v in table[c]["low"] if m & free == m and allowed(m, c, n)]
+            options = [
+                (m, v) for m, v in table[c]["low"] if m & free == m and allowed(m, c, n)
+            ]
             if best is None or len(options) < len(best[1]):
                 best = (c, options)
         c, options = best
@@ -201,7 +211,11 @@ def probe(table, rng):
         return 0, None, depth
     if not can_match(counts):
         return 0, None, depth + 1
-    return weight, {"n": n, "eight": c8, "seven": c7, "picked": picked, "ninth": free}, depth + 1
+    return (
+        weight,
+        {"n": n, "eight": c8, "seven": c7, "picked": picked, "ninth": free},
+        depth + 1,
+    )
 
 
 def estimate(out, seconds):
@@ -219,15 +233,26 @@ def estimate(out, seconds):
             found.append(layout)
     mean = statistics.fmean(weights)
     error = statistics.pstdev(weights) / len(weights) ** 0.5
-    print(f"{len(weights)} probes in {time.time() - begun:.0f}s; deepest reached {sorted(depths.items())}", flush=True)
-    print(f"estimated layouts: {mean:.3g}, standard error {error:.3g}; completed probes {len(found)}", flush=True)
+    print(
+        f"{len(weights)} probes in {time.time() - begun:.0f}s; deepest reached {sorted(depths.items())}",
+        flush=True,
+    )
+    print(
+        f"estimated layouts: {mean:.3g}, standard error {error:.3g}; completed probes {len(found)}",
+        flush=True,
+    )
     with (out / "cover-layouts.jsonl").open("a") as f:
         for layout in found:
-            f.write(json.dumps({
-                **{k: layout[k] for k in ("n", "eight", "seven")},
-                "picked": {str(c): str(m) for c, m in layout["picked"].items()},
-                "ninth": str(layout["ninth"]),
-            }) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        **{k: layout[k] for k in ("n", "eight", "seven")},
+                        "picked": {str(c): str(m) for c, m in layout["picked"].items()},
+                        "ninth": str(layout["ninth"]),
+                    }
+                )
+                + "\n"
+            )
 
 
 if __name__ == "__main__":

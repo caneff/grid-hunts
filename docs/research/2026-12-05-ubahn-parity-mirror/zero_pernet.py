@@ -39,9 +39,7 @@ def shape_symmetric(net, n):
     def corner(edges):
         r0 = min(r for e in edges for r, _ in e)
         c0 = min(c for e in edges for _, c in e)
-        return frozenset(
-            tuple(sorted((r - r0, c - c0) for r, c in e)) for e in edges
-        )
+        return frozenset(tuple(sorted((r - r0, c - c0) for r, c in e)) for e in edges)
 
     images = [
         frozenset(tuple(sorted((f(*a), f(*b)))) for a, b in net)
@@ -152,7 +150,9 @@ def main(argv):
         touched = []
         for c in range(n):
             t = s._var()
-            s.solver.add_clause([-t] + [-s.kind[(r, c), network.BLANK] for r in range(n)])
+            s.solver.add_clause(
+                [-t] + [-s.kind[(r, c), network.BLANK] for r in range(n)]
+            )
             touched.append(t)
         for c in CardEnc.atleast(
             touched, bound=a.min_cols, vpool=s.pool, encoding=EncType.seqcounter
@@ -163,9 +163,7 @@ def main(argv):
         # every set of 0 givens inside N's zero set unless N is 0 at some
         # givable position where R is not.
         for rect in zero_hunt.rectangle_loops(n):
-            s.solver.add_clause(
-                [-s.at[p][1] for p in h.nonzero(rect) if p in h.pick]
-            )
+            s.solver.add_clause([-s.at[p][1] for p in h.nonzero(rect) if p in h.pick])
     edges = list(s.edge)
     seen, tried, learned = set(), 0, 0
     while tried < a.count and time.monotonic() < deadline:

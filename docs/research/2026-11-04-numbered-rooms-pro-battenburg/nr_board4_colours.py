@@ -33,7 +33,12 @@ def main():
     m, _, _, changed = changes_model()
     m.Minimize(sum(changed.values()))
     s, status = status_of(m)
-    print("fewest colour changes:", s.StatusName(status), s.ObjectiveValue(), s.BestObjectiveBound())
+    print(
+        "fewest colour changes:",
+        s.StatusName(status),
+        s.ObjectiveValue(),
+        s.BestObjectiveBound(),
+    )
     size = round(s.ObjectiveValue())
     seen = []
     while len(seen) < CAP:
@@ -54,7 +59,7 @@ def main():
         m.Minimize(sum(w[k] for k in WINDOWS if k not in MARKS))
         s, status = status_of(m)
         grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
-        assert is_sudoku(grid) and MARKS <= marks(grid)
+        assert is_sudoku(grid) and marks(grid) >= MARKS
         ring = outside(grid)
         assert all(ring[c] == v for c, v in RING.items())
         t = targets(grid)

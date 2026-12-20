@@ -99,18 +99,27 @@ def main(out):
                     disagree += 1
             if got:
                 held.append((cells, got))
-        print(f"r5c{c + 1}: {len(all_sets)} sets, {len(kept)} not straight, {len(held)} can be the circled 8", flush=True)
+        print(
+            f"r5c{c + 1}: {len(all_sets)} sets, {len(kept)} not straight, {len(held)} can be the circled 8",
+            flush=True,
+        )
         for cells, (hole, place) in held:
-            catalogue.append({
-                "column": c,
-                "cells": sorted(cells),
-                "hole": hole,
-                "digits": [[*cell, digit] for cell, digit in sorted(place.items())],
-            })
+            catalogue.append(
+                {
+                    "column": c,
+                    "cells": sorted(cells),
+                    "hole": hole,
+                    "digits": [[*cell, digit] for cell, digit in sorted(place.items())],
+                }
+            )
     print(f"solver cross-check: {checked} sets, {disagree} disagree", flush=True)
     shapes = Counter(shape_key(sorted(tuple(x) for x in e["cells"])) for e in catalogue)
     print(f"total {len(catalogue)}, {len(shapes)} distinct free shapes", flush=True)
-    print("with a second r5 cell:", sum(sum(r == ROW for r, _ in e["cells"]) == 2 for e in catalogue), flush=True)
+    print(
+        "with a second r5 cell:",
+        sum(sum(r == ROW for r, _ in e["cells"]) == 2 for e in catalogue),
+        flush=True,
+    )
     (out / "eight-regions-r5.json").write_text(json.dumps(catalogue))
 
 

@@ -28,7 +28,12 @@ def main(path, border, pin_text, size, required=""):
     rings = [outside(g) for g in grids]
     given = {(k[0], int(k[1:]) - 1) for k in data["outside"]}
     free = [c for c in CLUES if c not in given and len({r[c] for r in rings}) > 1]
-    print("clues that can still differ:", len(free), [clue_name(c) for c in free], flush=True)
+    print(
+        "clues that can still differ:",
+        len(free),
+        [clue_name(c) for c in free],
+        flush=True,
+    )
     bit = {c: 1 << i for i, c in enumerate(free)}
     winners = []
     clue_tally = collections.Counter()
@@ -59,7 +64,10 @@ def main(path, border, pin_text, size, required=""):
             sets = [
                 combo
                 for combo in sets
-                if all(any(clue_name(c) == k and str(me[c]) == v for c in combo) for k, v in need.items())
+                if all(
+                    any(clue_name(c) == k and str(me[c]) == v for c in combo)
+                    for k, v in need.items()
+                )
             ]
             if not sets:
                 continue
@@ -80,8 +88,19 @@ def main(path, border, pin_text, size, required=""):
                 cell[r, c][grids[i][r][c]] += 1
     print("most common digit per cell (count of", len(winners), "):")
     for r in range(9):
-        print(" ".join(f"{cell[r, c].most_common(1)[0][0]}:{cell[r, c].most_common(1)[0][1]:>3}" for c in range(9)))
-    print("rows of the commonest digits:", " ".join("".join(str(cell[r, c].most_common(1)[0][0]) for c in range(9)) for r in range(9)))
+        print(
+            " ".join(
+                f"{cell[r, c].most_common(1)[0][0]}:{cell[r, c].most_common(1)[0][1]:>3}"
+                for c in range(9)
+            )
+        )
+    print(
+        "rows of the commonest digits:",
+        " ".join(
+            "".join(str(cell[r, c].most_common(1)[0][0]) for c in range(9))
+            for r in range(9)
+        ),
+    )
 
 
 if __name__ == "__main__":

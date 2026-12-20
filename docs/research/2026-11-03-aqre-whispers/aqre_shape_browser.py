@@ -252,7 +252,10 @@ refresh();
 def main(out, target):
     with (out / "free-circle-classes.pickle").open("rb") as f:
         pairs = pickle.load(f)
-    shapes = sorted({p["shape"] for p in pairs.values()}, key=lambda s: (max(r for r, _ in s) + 1, max(c for _, c in s) + 1, s))
+    shapes = sorted(
+        {p["shape"] for p in pairs.values()},
+        key=lambda s: (max(r for r, _ in s) + 1, max(c for _, c in s) + 1, s),
+    )
     records = []
     tally = Counter()
     for i, shape in enumerate(shapes, 1):
@@ -267,10 +270,23 @@ def main(out, target):
             low = [bool(entry[False][1]), bool(entry[False][2]), list(entry[False][3])]
             seven = high[0] or high[1] or low[0] or low[1]
             tally["pair", 8 if eight else 7 if seven else 6] += 1
-            cells.append({"e": int(eight), "h": [int(high[0]), int(high[1]), high[2]], "l": [int(low[0]), int(low[1]), low[2]]})
+            cells.append(
+                {
+                    "e": int(eight),
+                    "h": [int(high[0]), int(high[1]), high[2]],
+                    "l": [int(low[0]), int(low[1]), low[2]],
+                }
+            )
         records.append({"i": i, "t": top, "c": [list(x) for x in shape], "k": cells})
     print(dict(tally), flush=True)
-    wanted = {("top", 6): 1, ("top", 7): 345, ("top", 8): 902, ("pair", 6): 16, ("pair", 7): 4887, ("pair", 8): 6329}
+    wanted = {
+        ("top", 6): 1,
+        ("top", 7): 345,
+        ("top", 8): 902,
+        ("pair", 6): 16,
+        ("pair", 7): 4887,
+        ("pair", 8): 6329,
+    }
     if dict(tally) != wanted:
         raise SystemExit("TOTALS FAILED")
     data = json.dumps(records, separators=(",", ":"))

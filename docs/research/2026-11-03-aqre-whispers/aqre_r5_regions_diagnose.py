@@ -76,11 +76,17 @@ def main(path, k):
         "no counts": {"counts": False},
         "no straight rule": {"no_straight": False},
         "no region connectivity": {"joined": False},
-        "only digits in regions": {"counts": False, "no_straight": False, "joined": False},
+        "only digits in regions": {
+            "counts": False,
+            "no_straight": False,
+            "joined": False,
+        },
         "connected only": {"counts": False, "no_straight": False},
     }
     for name, flags in variants.items():
-        tally = Counter(search(row["digits"], row["shaded"], ROW, **flags) for row in picks)
+        tally = Counter(
+            search(row["digits"], row["shaded"], ROW, **flags) for row in picks
+        )
         print(f"{name}: {dict(tally)}", flush=True)
 
 

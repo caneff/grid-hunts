@@ -43,7 +43,12 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.rows = b, []
 
     def on_solution_callback(self):
-        self.rows.append({k: next(d for d in range(1, 10) if self.Value(self.b[k, d])) for k in BORDER})
+        self.rows.append(
+            {
+                k: next(d for d in range(1, 10) if self.Value(self.b[k, d]))
+                for k in BORDER
+            }
+        )
         if len(self.rows) >= CAP:
             self.StopSearch()
 
@@ -94,18 +99,34 @@ def main(path, out):
                 a, z = ends(line)
                 hits = sum(r[a] + r[z] == 10 for r in rows)
                 if hits:
-                    found[line] = "always" if hits == len(rows) and complete else f"{hits} of {len(rows)}{'' if complete else '+'}"
+                    found[line] = (
+                        "always"
+                        if hits == len(rows) and complete
+                        else f"{hits} of {len(rows)}{'' if complete else '+'}"
+                    )
             confirmed = {}
             for line, how in found.items():
                 value = confirm(board, line)
                 if value is not None:
                     confirmed[lname(line)] = (how, value)
             others = {k: v for k, v in confirmed.items() if k != "r9"}
-            record = {"variant": label, "borders": len(rows), "complete": complete, "lines": confirmed}
+            record = {
+                "variant": label,
+                "borders": len(rows),
+                "complete": complete,
+                "lines": confirmed,
+            }
             log.write(json.dumps(record) + "\n")
             log.flush()
             if others or label == "as is":
-                print(label, "| borders", f"{len(rows)}{'' if complete else '+'}", "| lines", confirmed, flush=True)
+                print(
+                    label,
+                    "| borders",
+                    f"{len(rows)}{'' if complete else '+'}",
+                    "| lines",
+                    confirmed,
+                    flush=True,
+                )
     print("done", flush=True)
 
 

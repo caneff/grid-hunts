@@ -85,7 +85,8 @@ placed() { case $'\n'"$affected" in *$'\n'"$1:"*) return 0 ;; esac; return 1; }
 suites() {
   local f
   printf 'lint\t%s\n' \
-    "uv run ruff check finders tests" "uv run ruff format --check finders tests" "uv lock --check"
+    "uv run ruff check finders tests docs/research" \
+    "uv run ruff format --check finders tests docs/research" "uv lock --check"
   printf 'test\t%s\n' "$runner_test" "$edges_test"
   for f in finders/**/test_*.py; do
     if listed "$finder_slow" "$f"; then continue

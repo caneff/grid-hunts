@@ -13,9 +13,10 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from finders.hunt.render import GridCanvas
 from ortools.sat.python import cp_model
 from sudoku_kit.cpsat import solver, sudoku_model
+
+from finders.hunt.render import GridCanvas
 
 ROW = 4
 SEEDS = range(6)
@@ -23,7 +24,17 @@ SECONDS_PER_SEED = 20.0
 SAMPLE_EVERY = 300
 STEPS = ((0, 1), (1, 0), (0, -1), (-1, 0))
 CELLS = [(r, c) for r in range(9) for c in range(9)]
-COLOURS = ["#f4a6a6", "#a6d8f4", "#b6e3a8", "#f7d794", "#d3b6f0", "#f4b6dc", "#a8e6d9", "#d9d9a0", "#c9c9c9"]
+COLOURS = [
+    "#f4a6a6",
+    "#a6d8f4",
+    "#b6e3a8",
+    "#f7d794",
+    "#d3b6f0",
+    "#f4b6dc",
+    "#a8e6d9",
+    "#d9d9a0",
+    "#c9c9c9",
+]
 
 
 def around(cell):
@@ -116,7 +127,9 @@ def fill(region):
     s = solver(60.0)
     status = s.solve(m)
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return s.status_name(status), [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
+        return s.status_name(status), [
+            [s.value(x[r, c]) for c in range(9)] for r in range(9)
+        ]
     return s.status_name(status), None
 
 
@@ -154,7 +167,11 @@ def main(out_dir):
         print(f"{key}: {sorted(Counter(s[key] for s in stats).items())}", flush=True)
     order = sorted(
         range(len(pool)),
-        key=lambda i: (stats[i]["straight"], -stats[i]["shapes"], -stats[i]["min_width"]),
+        key=lambda i: (
+            stats[i]["straight"],
+            -stats[i]["shapes"],
+            -stats[i]["min_width"],
+        ),
     )
     for rank, i in enumerate(order[:40]):
         status, grid = fill(pool[i])
@@ -166,12 +183,21 @@ def main(out_dir):
                 and sum(pool[i][x] == k for x in CELLS) == 9
                 for k in range(9)
             )
-            print("\n".join("".join(str(pool[i][r, c]) for c in range(9)) for r in range(9)), flush=True)
-            (out / "layout-r5.json").write_text(json.dumps({
-                "region": [[pool[i][r, c] for c in range(9)] for r in range(9)],
-                "digits": grid,
-                "measure": stats[i],
-            }))
+            print(
+                "\n".join(
+                    "".join(str(pool[i][r, c]) for c in range(9)) for r in range(9)
+                ),
+                flush=True,
+            )
+            (out / "layout-r5.json").write_text(
+                json.dumps(
+                    {
+                        "region": [[pool[i][r, c] for c in range(9)] for r in range(9)],
+                        "digits": grid,
+                        "measure": stats[i],
+                    }
+                )
+            )
             draw(pool[i], out / "layout-r5.png")
             print("picture", out / "layout-r5.png", flush=True)
             return

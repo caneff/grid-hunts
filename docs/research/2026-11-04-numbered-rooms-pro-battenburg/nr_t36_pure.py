@@ -37,7 +37,7 @@ def grid_of(rows):
 class Patterns(cp_model.CpSolverSolutionCallback):
     def __init__(self, t):
         super().__init__()
-        self.t, self.n, self.first, self.yes = t, 0, None, {c: 0 for c in CELLS}
+        self.t, self.n, self.first, self.yes = t, 0, None, dict.fromkeys(CELLS, 0)
 
     def on_solution_callback(self):
         self.n += 1
@@ -88,7 +88,14 @@ def check():
     }.items():
         grid = grid_of(rows)
         n, _, opened, complete = patterns(marks(grid))
-        print(label, "patterns", n if complete else f"{n}+", "open cells", opened, flush=True)
+        print(
+            label,
+            "patterns",
+            n if complete else f"{n}+",
+            "open cells",
+            opened,
+            flush=True,
+        )
 
 
 def fill(board, border, pattern):
@@ -126,7 +133,9 @@ def climb(seconds, seed, min_marks, out):
         stuck = 0
         while time.time() < end and stuck < STUCK and hits < 3:
             keep = rng.uniform(0.4, 0.9)
-            pinned = {k: d for k, d in zip(BORDER, border, strict=True) if rng.random() < keep}
+            pinned = {
+                k: d for k, d in zip(BORDER, border, strict=True) if rng.random() < keep
+            }
             cand = sample(rng.randrange(1 << 30), min_marks, pinned)
             stuck += 1
             if cand is None or cand == border:
@@ -141,14 +150,26 @@ def climb(seconds, seed, min_marks, out):
             border, cur = cand, (n,)
             if best is None or n < best:
                 best = n
-                write("best", patterns=n, complete=complete, open=opened, marks=len(board), border="".join(map(str, cand)))
+                write(
+                    "best",
+                    patterns=n,
+                    complete=complete,
+                    open=opened,
+                    marks=len(board),
+                    border="".join(map(str, cand)),
+                )
             if n == 1 and complete and len(pattern) == 36:
                 grid = fill(board, cand, pattern)
                 if grid is None:
                     write("no_fill", marks=len(board))
                     continue
                 hits += 1
-                write("HIT", count=len(board), marks=sorted(board), grid=" ".join("".join(map(str, row)) for row in grid))
+                write(
+                    "HIT",
+                    count=len(board),
+                    marks=sorted(board),
+                    grid=" ".join("".join(map(str, row)) for row in grid),
+                )
     write("done", hits=hits, best=best)
 
 

@@ -14,7 +14,19 @@ from nr_full_targets_edges import BORDER
 from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
 BOARD = frozenset(
-    (r - 1, c - 1) for r, c in [(2, 1), (2, 3), (2, 5), (2, 7), (4, 2), (4, 6), (6, 2), (6, 6), (8, 2), (8, 6)]
+    (r - 1, c - 1)
+    for r, c in [
+        (2, 1),
+        (2, 3),
+        (2, 5),
+        (2, 7),
+        (4, 2),
+        (4, 6),
+        (6, 2),
+        (6, 6),
+        (8, 2),
+        (8, 6),
+    ]
 )
 
 
@@ -34,7 +46,7 @@ def can(extra=None):
     if status not in SOLVED:
         return None
     grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
-    assert is_sudoku(grid) and BOARD <= marks(grid)
+    assert is_sudoku(grid) and marks(grid) >= BOARD
     return grid
 
 
@@ -42,7 +54,9 @@ def main():
     grid = can()
     print("feasible:", bool(grid))
     print(show(grid))
-    print("targets", len(targets(grid)), "marks in witness", len(marks(grid)), flush=True)
+    print(
+        "targets", len(targets(grid)), "marks in witness", len(marks(grid)), flush=True
+    )
     for r in range(9):
         row = ""
         for c in range(9):
@@ -52,11 +66,14 @@ def main():
         print(row, flush=True)
     for cell in BORDER:
         allowed = [
-            d for d in range(1, 10)
+            d
+            for d in range(1, 10)
             if can(lambda m, b, t, d=d: m.Add(b[cell[0], cell[1], d] == 1))
         ]
         if len(allowed) < 9:
-            print(f"r{cell[0] + 1}c{cell[1] + 1}", "".join(map(str, allowed)), flush=True)
+            print(
+                f"r{cell[0] + 1}c{cell[1] + 1}", "".join(map(str, allowed)), flush=True
+            )
 
 
 if __name__ == "__main__":

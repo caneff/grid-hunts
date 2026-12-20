@@ -5,27 +5,29 @@ at 1000, then whole-board shading: free counts, and counts equal to the region's
 1-8 with region 9 free, each with and without 5-whispers on shaded cells.
 """
 
-import sys
 from itertools import combinations
-from pathlib import Path
 
 from aqre_jigsaw_feasible import connected, controls, neighbours, violations
 from connected import add_flow_connectivity
 from ortools.sat.python import cp_model
 from sudoku_kit.cpsat import sudoku_model
 
-BOARD = """111123333
-441222223
-441156623
-441556623
-441556623
-745556683
-799599688
-779999888
-777779888""".split()
+BOARD = [
+    "111123333",
+    "441222223",
+    "441156623",
+    "441556623",
+    "441556623",
+    "745556683",
+    "799599688",
+    "779999888",
+    "777779888",
+]
 LIMIT = 120.0
 CELLS = [(r, c) for r in range(9) for c in range(9)]
-REGIONS = [[cell for cell in CELLS if int(BOARD[cell[0]][cell[1]]) == k] for k in range(1, 10)]
+REGIONS = [
+    [cell for cell in CELLS if int(BOARD[cell[0]][cell[1]]) == k] for k in range(1, 10)
+]
 
 
 def worker(limit=LIMIT):
@@ -103,7 +105,10 @@ def shading(whispers, labelled):
     s = worker()
     status = s.solve(m)
     name = s.status_name(status)
-    print(f"whispers {whispers}, counts = labels {labelled}: {name} in {s.wall_time:.1f}s", flush=True)
+    print(
+        f"whispers {whispers}, counts = labels {labelled}: {name} in {s.wall_time:.1f}s",
+        flush=True,
+    )
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return
     digits = [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
@@ -112,12 +117,24 @@ def shading(whispers, labelled):
     broken = violations(digits, shade, REGIONS)
     if not whispers:
         broken = [b for b in broken if not b.startswith("whisper")]
-    print(f"  reader: {broken or 'none'}; counts {[sum(shade[r][c] for r, c in cells) for cells in REGIONS]}", flush=True)
-    print("  " + "\n  ".join("".join("#" if v else "." for v in row) for row in shade), flush=True)
+    print(
+        f"  reader: {broken or 'none'}; counts {[sum(shade[r][c] for r, c in cells) for cells in REGIONS]}",
+        flush=True,
+    )
+    print(
+        "  " + "\n  ".join("".join("#" if v else "." for v in row) for row in shade),
+        flush=True,
+    )
 
 
 def main():
-    print("region sizes", [len(x) for x in REGIONS], "connected", [connected(x) for x in REGIONS], flush=True)
+    print(
+        "region sizes",
+        [len(x) for x in REGIONS],
+        "connected",
+        [connected(x) for x in REGIONS],
+        flush=True,
+    )
     print("shape max by label", [shape_max(x) for x in REGIONS], flush=True)
     print("sudoku fills, capped at 1000:", fills(), flush=True)
     for whispers in (False, True):

@@ -38,7 +38,13 @@ def main(path, variants):
         if len(lines) < 2:
             continue
         kind, name = label.split()[0], label.split()[-1]
-        board = base if kind == "as" else base - {cell(name)} if kind == "remove" else base | {cell(name)}
+        board = (
+            base
+            if kind == "as"
+            else base - {cell(name)}
+            if kind == "remove"
+            else base | {cell(name)}
+        )
         both = []
         for a, b in itertools.combinations(lines, 2):
             m, x, _, _ = build(board, {})

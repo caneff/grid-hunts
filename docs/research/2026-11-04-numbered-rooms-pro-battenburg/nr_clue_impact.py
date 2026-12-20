@@ -28,7 +28,12 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.rows = b, []
 
     def on_solution_callback(self):
-        self.rows.append("".join(str(next(d for d in range(1, 10) if self.Value(self.b[k, d]))) for k in BORDER))
+        self.rows.append(
+            "".join(
+                str(next(d for d in range(1, 10) if self.Value(self.b[k, d])))
+                for k in BORDER
+            )
+        )
 
 
 def main(path, binary):
@@ -42,7 +47,13 @@ def main(path, binary):
     status = s.Solve(m, keep)
     assert s.StatusName(status) == "OPTIMAL"
     print("borders", len(keep.rows), flush=True)
-    done = subprocess.run([binary], input="\n".join(keep.rows) + "\n", capture_output=True, text=True, check=True)
+    done = subprocess.run(
+        [binary],
+        input="\n".join(keep.rows) + "\n",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     tally = {clue: dict.fromkeys(range(1, 10), 0) for clue in CLUES}
     total = 0
     inner = [(r, c) for r in range(1, 8) for c in range(1, 8)]
@@ -57,7 +68,9 @@ def main(path, binary):
         for name, value in data.get("outside", {}).items():
             cells = line_cells((name[0], int(name[1:]) - 1))
             target = cells[digit[cells[0]] - 1]
-            assert target in digit, "only outside digits read from the border can be given"
+            assert target in digit, (
+                "only outside digits read from the border can be given"
+            )
             keep_border = keep_border and digit[target] == value
         if not keep_border:
             total -= fills
@@ -79,7 +92,9 @@ def main(path, binary):
         rows.append((expected, clue, best, {d: v for d, v in by.items() if v}))
     rows.sort(key=lambda row: row[0])
     for expected, clue, (fewest, d), by in rows:
-        print(f"{clue_name(clue)} expected {expected:.0f} best {d} leaves {fewest} options {by}")
+        print(
+            f"{clue_name(clue)} expected {expected:.0f} best {d} leaves {fewest} options {by}"
+        )
     for expected, clue, (fewest, d), _ in rows[:3]:
         name = clue_name(clue)
         check = Board({**data, "outside": {name: d}}, True)

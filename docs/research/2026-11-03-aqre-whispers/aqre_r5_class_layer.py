@@ -22,7 +22,9 @@ def class_status(region, shade):
         m.add_exactly_one(t[cell])
     houses = [[(i, c) for c in range(9)] for i in range(9)]
     houses += [[(r, i) for r in range(9)] for i in range(9)]
-    houses += [[cell for cell in CELLS if region[cell[0]][cell[1]] == k] for k in range(9)]
+    houses += [
+        [cell for cell in CELLS if region[cell[0]][cell[1]] == k] for k in range(9)
+    ]
     for house in houses:
         for kind, size in ((0, 4), (1, 1), (2, 4)):
             m.add(sum(t[cell][kind] for cell in house) == size)

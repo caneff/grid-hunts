@@ -35,9 +35,11 @@ from aqre_r5_oriented import canonical, holds_coloured
 from aqre_r5_region_max import holds, lines_of
 
 WORKERS = 8
-CELLS =[(r, q) for r in range(9) for q in range(9)]
+CELLS = [(r, q) for r in range(9) for q in range(9)]
 STATE = {}
-FORK = multiprocessing.get_context("fork")  # workers inherit STATE and each module's ROW
+FORK = multiprocessing.get_context(
+    "fork"
+)  # workers inherit STATE and each module's ROW
 
 
 def set_row(row):
@@ -59,13 +61,21 @@ def classify(args):
         unshaded_7 = holds_coloured(cells, root, 7, lines, root_high, False)
         counts = ()
         if not (eight or shaded_7 or unshaded_7):
-            counts = tuple(v for v in range(1, 7) if holds_coloured(cells, root, v, lines, root_high))
+            counts = tuple(
+                v
+                for v in range(1, 7)
+                if holds_coloured(cells, root, v, lines, root_high)
+            )
         entry[root_high] = (eight, shaded_7, unshaded_7, counts)
     bad = 0
     if check:
         any_8 = entry[True][0] or entry[False][0]
         any_7 = any(entry[o][1] or entry[o][2] for o in (True, False))
-        bad = any_8 != bool(eight_regions.holds_eight(cells, root)) or any_7 != holds(cells, root, 7, lines) or entry[False][0]
+        bad = (
+            any_8 != bool(eight_regions.holds_eight(cells, root))
+            or any_7 != holds(cells, root, 7, lines)
+            or entry[False][0]
+        )
     return entry, bad
 
 
@@ -80,11 +90,18 @@ def build_table(out, row):
     begun = time.time()
     with FORK.Pool(WORKERS) as pool:
         for c in range(5):
-            regions = [x for x in eight_regions.grow((row, c)) if not eight_regions.straight(x) and sum(r == row for r, _ in x) == 1]
+            regions = [
+                x
+                for x in eight_regions.grow((row, c))
+                if not eight_regions.straight(x) and sum(r == row for r, _ in x) == 1
+            ]
             jobs = [(cells, c, i % 500 == 0) for i, cells in enumerate(regions)]
             results = pool.map(classify, jobs, chunksize=200)
             table[c] = [e for e, _ in results]
-            print(f"r{row + 1}c{c + 1}: {len(regions)} regions, {sum(b for _, b in results)} disagree of {sum(j[2] for j in jobs)} checked, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"r{row + 1}c{c + 1}: {len(regions)} regions, {sum(b for _, b in results)} disagree of {sum(j[2] for j in jobs)} checked, {time.time() - begun:.0f}s",
+                flush=True,
+            )
             if any(b for _, b in results):
                 raise SystemExit("catalogue check FAILED")
     for c in range(5, 9):
@@ -123,7 +140,11 @@ def placements(row):
                         single += 1
                         continue
                     mask = mask_of(cells)
-                    keep = canonical(mask, c8) if row == 4 else (c8 < 4 or mask <= mirror(mask))
+                    keep = (
+                        canonical(mask, c8)
+                        if row == 4
+                        else (c8 < 4 or mask <= mirror(mask))
+                    )
                     if keep:
                         found.append((mask, c8, next(q for q in on_row if q != c8)))
     return sorted(found, key=lambda x: (x[1], x[2], x[0])), single
@@ -223,13 +244,18 @@ def fillings(free, roots, by_up, row, ninth, extra=None):
 
     def live(left, unused, ninth_left):
         if not left:
-            return int(not ninth_left and all(empty[i] for i in range(len(roots)) if unused >> i & 1))
+            return int(
+                not ninth_left
+                and all(empty[i] for i in range(len(roots)) if unused >> i & 1)
+            )
         key = left | unused << shift | ninth_left << (shift + 8)
         known = memo.get(key)
         if known is not None:
             return known
         total = 0
-        if all(empty[i] or left & anchors[i] for i in range(len(roots)) if unused >> i & 1):
+        if all(
+            empty[i] or left & anchors[i] for i in range(len(roots)) if unused >> i & 1
+        ):
             low = left & -left
             for i in range(len(roots)):
                 if unused >> i & 1:
@@ -296,12 +322,16 @@ def enumerate_placement(args):
     pairs = usable(STATE["table"], eight, c8, n, row, loose)
     roots = sorted(pairs)
     by_up = {}
-    free = sum(above_bit(r, q, row) for r in range(row) for q in range(9)) & ~to_above(eight, row)
+    free = sum(above_bit(r, q, row) for r in range(row) for q in range(9)) & ~to_above(
+        eight, row
+    )
     tops = 0
     leaves = [0]
     layouts = []
     above = pieces_above(free, row) if row else set()
-    below = FULL & ~eight & ~sum(1 << (r * 9 + q) for r in range(row + 1) for q in range(9))
+    below = (
+        FULL & ~eight & ~sum(1 << (r * 9 + q) for r in range(row + 1) for q in range(9))
+    )
     cache = {}
 
     def by_low(i, up):
@@ -334,7 +364,11 @@ def enumerate_placement(args):
                     return
                 chosen = [*chosen, table["none"]]
                 sevens += table["none"][1]
-            if sevens == 1 and len(components(ninth_cells_of(eight, chosen))) == 1 and can_match([e[2] for e in chosen if not e[1]]):
+            if (
+                sevens == 1
+                and len(components(ninth_cells_of(eight, chosen))) == 1
+                and can_match([e[2] for e in chosen if not e[1]])
+            ):
                 layouts.append([e[0] for e in chosen])
             return
         cell = sweep_key(left, row)
@@ -345,7 +379,14 @@ def enumerate_placement(args):
             for part, e in table["low"].get(cell, ()):
                 if not part & ~left and sevens + e[1] <= 1:
                     tables[i] = None
-                    go(left ^ part, tables, [*chosen, e], sevens + e[1], spare, ninth_cells)
+                    go(
+                        left ^ part,
+                        tables,
+                        [*chosen, e],
+                        sevens + e[1],
+                        spare,
+                        ninth_cells,
+                    )
                     tables[i] = table
         if spare:
             go(left ^ bit, tables, chosen, sevens, spare - 1, ninth_cells | bit)
@@ -361,12 +402,29 @@ def enumerate_placement(args):
                     by_up[c].setdefault(to_above(entry[0], row), []).append(entry)
         if not all(by_up.values()):
             continue
-        for ninth in ([above, set()] if above else [set()]):
+        for ninth in [above, set()] if above else [set()]:
             total, walk = fillings(free, roots, by_up, row, ninth)
             tops += total
             for filling in walk:
-                go(below, [by_low(i, p) for i, p in enumerate(filling)], [], 0, 0 if ninth else 9, 0)
-    return number, eight, c8, n, tops, leaves[0], layouts, sum(len(v) for v in pairs.values()), time.time() - begun
+                go(
+                    below,
+                    [by_low(i, p) for i, p in enumerate(filling)],
+                    [],
+                    0,
+                    0 if ninth else 9,
+                    0,
+                )
+    return (
+        number,
+        eight,
+        c8,
+        n,
+        tops,
+        leaves[0],
+        layouts,
+        sum(len(v) for v in pairs.values()),
+        time.time() - begun,
+    )
 
 
 def region_of(masks, eight, c8, n, row):
@@ -391,11 +449,32 @@ def solve_layout(args):
 def save_grid(digits, shade, region, row, n, out):
     broken, regions, counts = read_back(digits, shade, region, row, n)
     print(f"FOUND. reader violations {broken or 'none'}", flush=True)
-    print("\n".join("".join(str(region[r, q]) for q in range(9)) for r in range(9)), flush=True)
-    print("\n".join(" ".join(("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)) for i in range(9)), flush=True)
+    print(
+        "\n".join("".join(str(region[r, q]) for q in range(9)) for r in range(9)),
+        flush=True,
+    )
+    print(
+        "\n".join(
+            " ".join(
+                ("#" if shade[i][j] else ".") + str(digits[i][j]) for j in range(9)
+            )
+            for i in range(9)
+        ),
+        flush=True,
+    )
     print(f"counts by column {counts}", flush=True)
-    (out / f"grid-9-r{row + 1}.json").write_text(json.dumps({"digits": digits, "shaded": shade, "regions": regions, "counts": counts}))
-    draw(digits, shade, region, [(row, q) for q in range(9) if q != n], out / f"grid-9-r{row + 1}.png")
+    (out / f"grid-9-r{row + 1}.json").write_text(
+        json.dumps(
+            {"digits": digits, "shaded": shade, "regions": regions, "counts": counts}
+        )
+    )
+    draw(
+        digits,
+        shade,
+        region,
+        [(row, q) for q in range(9) if q != n],
+        out / f"grid-9-r{row + 1}.png",
+    )
 
 
 def main():
@@ -405,7 +484,10 @@ def main():
     set_row(row)
     STATE["table"] = build_table(out, row)
     found, single = placements(row)
-    print(f"r{row + 1}: {len(found)} placements after symmetry, {single} placements with one row cell skipped; loose {loose}", flush=True)
+    print(
+        f"r{row + 1}: {len(found)} placements after symmetry, {single} placements with one row cell skipped; loose {loose}",
+        flush=True,
+    )
     records = []
     with FORK.Pool(WORKERS) as pool:
         jobs = [(i, *p, row, loose) for i, p in enumerate(found, 1)]
@@ -417,23 +499,60 @@ def main():
         for j in jobs:
             swapped.setdefault(j[1], []).append(j)
         jobs = [same[0] for same in swapped.values()]
-        print(f"{len(jobs)} placements to enumerate after joining 8 and 9 swaps", flush=True)
-        for number, eight, c8, n, tops, leaves, layouts, size, spent in pool.imap_unordered(enumerate_placement, jobs):
-            print(f"placement {number}, 8 in r{row + 1}c{c8 + 1}, 9 in r{row + 1}c{n + 1}: {size:,} regions, {tops:,} fillings above, {leaves:,} whole boards, {len(layouts):,} layouts, {spent:.0f}s", flush=True)
+        print(
+            f"{len(jobs)} placements to enumerate after joining 8 and 9 swaps",
+            flush=True,
+        )
+        for (
+            number,
+            eight,
+            c8,
+            n,
+            tops,
+            leaves,
+            layouts,
+            size,
+            spent,
+        ) in pool.imap_unordered(enumerate_placement, jobs):
+            print(
+                f"placement {number}, 8 in r{row + 1}c{c8 + 1}, 9 in r{row + 1}c{n + 1}: {size:,} regions, {tops:,} fillings above, {leaves:,} whole boards, {len(layouts):,} layouts, {spent:.0f}s",
+                flush=True,
+            )
             for _, _, c8_twin, n_twin, _, _ in swapped[eight]:
                 records.extend((m, eight, c8_twin, n_twin) for m in layouts)
-        print(f"ENUMERATION COMPLETE: {len(records):,} layouts across {len(found)} placements", flush=True)
+        print(
+            f"ENUMERATION COMPLETE: {len(records):,} layouts across {len(found)} placements",
+            flush=True,
+        )
         suffix = "-loose" if loose else ""
         with (out / f"row-layouts-r{row + 1}{suffix}.tmp").open("w") as f:
             for masks, eight, c8, n in records:
                 region = region_of(masks, eight, c8, n, row)
-                f.write(json.dumps({"c8": c8, "n": n, "region": [[region[r, q] for q in range(9)] for r in range(9)]}) + "\n")
-        (out / f"row-layouts-r{row + 1}{suffix}.tmp").replace(out / f"row-layouts-r{row + 1}{suffix}.jsonl")
+                f.write(
+                    json.dumps(
+                        {
+                            "c8": c8,
+                            "n": n,
+                            "region": [
+                                [region[r, q] for q in range(9)] for r in range(9)
+                            ],
+                        }
+                    )
+                    + "\n"
+                )
+        (out / f"row-layouts-r{row + 1}{suffix}.tmp").replace(
+            out / f"row-layouts-r{row + 1}{suffix}.jsonl"
+        )
         if "--no-solve" in sys.argv:
             return
         outcomes = {}
-        jobs = [(region_of(masks, eight, c8, n, row), row, n) for masks, eight, c8, n in records]
-        for i, (outcome, digits, shade, region, n) in enumerate(pool.imap_unordered(solve_layout, jobs), 1):
+        jobs = [
+            (region_of(masks, eight, c8, n, row), row, n)
+            for masks, eight, c8, n in records
+        ]
+        for i, (outcome, digits, shade, region, n) in enumerate(
+            pool.imap_unordered(solve_layout, jobs), 1
+        ):
             outcomes[outcome] = outcomes.get(outcome, 0) + 1
             if i % 50 == 0 or digits:
                 print(f"solved {i} of {len(jobs)}: tally {outcomes}", flush=True)

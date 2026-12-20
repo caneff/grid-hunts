@@ -42,7 +42,7 @@ def solve(banned):
     if status not in SOLVED:
         return None
     grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
-    assert is_sudoku(grid) and BOARD <= marks(grid)
+    assert is_sudoku(grid) and marks(grid) >= BOARD
     return grid
 
 
@@ -57,7 +57,9 @@ def main():
     print("minimal unmarked windows:", [nm(k) for k in core], flush=True)
     for k in core:
         grid = solve([w for w in core if w != k])
-        print(" without", nm(k), "extra marks", sorted(nm(w) for w in marks(grid) - BOARD))
+        print(
+            " without", nm(k), "extra marks", sorted(nm(w) for w in marks(grid) - BOARD)
+        )
         print("  ", " ".join("".join(map(str, row)) for row in grid), flush=True)
 
 

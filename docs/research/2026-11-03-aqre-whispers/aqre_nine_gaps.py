@@ -38,21 +38,48 @@ def main():
     shapes = defaultdict(set)
     example = {}
     with FORK.Pool(8) as pool:
-        for row, t, found in pool.imap_unordered(one_root, [(r, q) for r in range(5) for q in range(5)]):
+        for row, t, found in pool.imap_unordered(
+            one_root, [(r, q) for r in range(5) for q in range(5)]
+        ):
             tried.update(t)
             for gap, cells, got in found:
                 placements[gap][row] += 1
                 if not has_hole(cells):
                     shapes[gap].add(shape_key(cells))
                 example.setdefault(gap, (row, cells, got))
-    print("regions with two row cells tried, by distance:", sorted(tried.items()), flush=True)
+    print(
+        "regions with two row cells tried, by distance:",
+        sorted(tried.items()),
+        flush=True,
+    )
     for gap in sorted(placements):
-        print(f"distance {gap}: placements on r1-r5 {[placements[gap][r] for r in range(5)]}, {len(shapes[gap])} free shapes not holed", flush=True)
+        print(
+            f"distance {gap}: placements on r1-r5 {[placements[gap][r] for r in range(5)]}, {len(shapes[gap])} free shapes not holed",
+            flush=True,
+        )
         row, cells, (hole, place) = example[gap]
         rows, cols = sorted({r for r, _ in cells}), sorted({c for _, c in cells})
         for r in range(rows[0], rows[-1] + 1):
-            print("   ", "".join((str(place[r, c]) if (r, c) in place else "5" if (r, c) == tuple(hole) else ".") for c in range(cols[0], cols[-1] + 1)), "<- row" if r == row else "", flush=True)
-    print("distances with none:", [g for g in sorted(tried) if g not in placements], flush=True)
+            print(
+                "   ",
+                "".join(
+                    (
+                        str(place[r, c])
+                        if (r, c) in place
+                        else "5"
+                        if (r, c) == tuple(hole)
+                        else "."
+                    )
+                    for c in range(cols[0], cols[-1] + 1)
+                ),
+                "<- row" if r == row else "",
+                flush=True,
+            )
+    print(
+        "distances with none:",
+        [g for g in sorted(tried) if g not in placements],
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

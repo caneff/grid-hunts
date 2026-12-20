@@ -29,7 +29,10 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.borders = b, []
 
     def on_solution_callback(self):
-        row = [next(d for d in range(1, 10) if self.Value(self.b[cell, d])) for cell in BORDER]
+        row = [
+            next(d for d in range(1, 10) if self.Value(self.b[cell, d]))
+            for cell in BORDER
+        ]
         self.borders.append(row)
         if len(self.borders) >= CAP:
             self.StopSearch()
@@ -63,12 +66,21 @@ def main(seconds, seed):
             if all(row[BORDER.index(cell)] == v for row in keep.borders)
         }
         tally[len(forced)] += 1
-        best.append((len(forced), -len(keep.borders), len(board), sorted(board), forced, grid))
+        best.append(
+            (len(forced), -len(keep.borders), len(board), sorted(board), forced, grid)
+        )
     print("grids", total, "capped", capped)
     print("forced digit counts", sorted(tally.items()))
     best.sort(key=lambda item: (item[0], item[1]), reverse=True)
     for n, borders, size, board, forced, grid in best[:8]:
-        print(n, "forced | borders", -borders, "| marks", size, " ".join(f"r{r + 1}c{c + 1}" for r, c in board))
+        print(
+            n,
+            "forced | borders",
+            -borders,
+            "| marks",
+            size,
+            " ".join(f"r{r + 1}c{c + 1}" for r, c in board),
+        )
         print("  ", forced)
         print("  ", " ".join("".join(map(str, row)) for row in grid))
     sizes = collections.defaultdict(list)
@@ -76,7 +88,16 @@ def main(seconds, seed):
         sizes[size].append(n)
     for size in sorted(sizes):
         v = sizes[size]
-        print("marks", size, "grids", len(v), "mean forced", round(sum(v) / len(v), 2), "max", max(v))
+        print(
+            "marks",
+            size,
+            "grids",
+            len(v),
+            "mean forced",
+            round(sum(v) / len(v), 2),
+            "max",
+            max(v),
+        )
 
 
 if __name__ == "__main__":

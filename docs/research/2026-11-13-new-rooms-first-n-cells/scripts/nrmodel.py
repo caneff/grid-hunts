@@ -1,26 +1,39 @@
 """SCRATCH: new-rule model (cells 1..N in first cell's region, N+1 out; clue = cell N)."""
+
 from ortools.sat.python import cp_model
+
 N, K, S = 6, 4, 9
 cells = [(r, c) for r in range(N) for c in range(N)]
-lines = {f"r{i+1}": [(i, c) for c in range(N)] for i in range(N)}
-lines |= {f"c{i+1}": [(r, i) for r in range(N)] for i in range(N)}
-allpos = [f"r{i}{s}" for i in range(1, 7) for s in "LR"] + [f"c{i}{s}" for i in range(1, 7) for s in "TB"]
+lines = {f"r{i + 1}": [(i, c) for c in range(N)] for i in range(N)}
+lines |= {f"c{i + 1}": [(r, i) for r in range(N)] for i in range(N)}
+allpos = [f"r{i}{s}" for i in range(1, 7) for s in "LR"] + [
+    f"c{i}{s}" for i in range(1, 7) for s in "TB"
+]
+
+
 def seq(t):
     ln = lines[t[:-1]]
     return ln[::-1] if t[-1] in "RB" else ln
+
+
 def nrval(D, G, t):
-    ln = seq(t); f = D[ln[0]]
-    if f > N: return None
+    ln = seq(t)
+    f = D[ln[0]]
+    if f > N:
+        return None
     rg = [G[q] for q in ln]
-    if all(z == rg[0] for z in rg[:f]) and (f == N or rg[f] != rg[0]): return D[ln[f - 1]]
+    if all(z == rg[0] for z in rg[:f]) and (f == N or rg[f] != rg[0]):
+        return D[ln[f - 1]]
     return None
+
+
 def build():
     m = cp_model.CpModel()
+
     def nbrs(r, c):
         for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             if 0 <= r + dr < N and 0 <= c + dc < N:
                 yield r + dr, c + dc
-
 
     m = cp_model.CpModel()
     x = {(p, k): m.NewBoolVar("") for p in cells for k in range(K)}
@@ -57,8 +70,8 @@ def build():
         m.AddExactlyOne(y[p, n] for n in range(1, 10))
         iv[p] = m.NewIntVar(1, 9, "")
         m.Add(iv[p] == sum(n * y[p, n] for n in range(1, 10)))
-    lines = {f"r{i+1}": [(i, c) for c in range(N)] for i in range(N)}
-    lines |= {f"c{i+1}": [(r, i) for r in range(N)] for i in range(N)}
+    lines = {f"r{i + 1}": [(i, c) for c in range(N)] for i in range(N)}
+    lines |= {f"c{i + 1}": [(r, i) for r in range(N)] for i in range(N)}
     for ln in lines.values():
         for n in range(1, 10):
             m.AddAtMostOne(y[p, n] for p in ln)
@@ -76,13 +89,13 @@ def build():
     for p in cells:
         m.Add(reg[p] == sum(k * x[p, k] for k in range(K)))
 
-
     def seq(t):
         ln = lines[t[:-1]]
         return ln[::-1] if t[-1] in "RB" else ln
 
-
-    allpos = [f"r{i}{s}" for i in range(1, 7) for s in "LR"] + [f"c{i}{s}" for i in range(1, 7) for s in "TB"]
+    allpos = [f"r{i}{s}" for i in range(1, 7) for s in "LR"] + [
+        f"c{i}{s}" for i in range(1, 7) for s in "TB"
+    ]
     ok, val = {}, {}
     for t in allpos:
         ln = seq(t)

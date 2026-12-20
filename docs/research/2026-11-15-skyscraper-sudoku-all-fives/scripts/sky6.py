@@ -5,7 +5,10 @@ looks for a second grid; the second grid becomes a cut.
 
 sky5.py <min_out> [cap_seconds]
 """
-import sys, time
+
+import sys
+import time
+
 from ortools.sat.python import cp_model
 from sudoku_kit import cpsat
 
@@ -15,8 +18,8 @@ LINES = {}
 for i in range(N):
     row = [(i, c) for c in range(N)]
     col = [(r, i) for r in range(N)]
-    LINES[f"r{i+1}L"], LINES[f"r{i+1}R"] = row, row[::-1]
-    LINES[f"c{i+1}T"], LINES[f"c{i+1}B"] = col, col[::-1]
+    LINES[f"r{i + 1}L"], LINES[f"r{i + 1}R"] = row, row[::-1]
+    LINES[f"c{i + 1}T"], LINES[f"c{i + 1}B"] = col, col[::-1]
 NAMES = list(LINES)
 
 
@@ -76,7 +79,10 @@ while time.time() - t0 < CAP:
     s = solver(600)
     st = s.Solve(m)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        print(f"master {s.StatusName(st)} at >= {MIN} outside, {time.time()-t0:.0f}s", flush=True)
+        print(
+            f"master {s.StatusName(st)} at >= {MIN} outside, {time.time() - t0:.0f}s",
+            flush=True,
+        )
         break
     G = {p: s.Value(x[p]) for p in cells}
     L = [t for t in NAMES if s.Value(oc[t])]
@@ -94,10 +100,16 @@ while time.time() - t0 < CAP:
     m2.AddBoolOr(bs)
     s2 = solver(600)
     st2 = s2.Solve(m2)
-    print(f"it {it} outside {len(L)} ({s.StatusName(st)}) second {s2.StatusName(st2)} {time.time()-t0:.0f}s", flush=True)
+    print(
+        f"it {it} outside {len(L)} ({s.StatusName(st)}) second {s2.StatusName(st2)} {time.time() - t0:.0f}s",
+        flush=True,
+    )
     if st2 == cp_model.INFEASIBLE:
         print("FOUND", len(L) + 9, "clues:", len(L), "outside + 9 inside")
-        print("  grid   ", " ".join("".join(str(G[(r, c)]) for c in range(N)) for r in range(N)))
+        print(
+            "  grid   ",
+            " ".join("".join(str(G[(r, c)]) for c in range(N)) for r in range(N)),
+        )
         print("  outside", " ".join(L), flush=True)
         break
     if st2 not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -112,9 +124,12 @@ while time.time() - t0 < CAP:
         rivals.append(G2)
         bs2 = []
         for p in cells:
-            b = m2.NewBoolVar(""); m2.Add(x2[p] != G2[p]).OnlyEnforceIf(b); bs2.append(b)
+            b = m2.NewBoolVar("")
+            m2.Add(x2[p] != G2[p]).OnlyEnforceIf(b)
+            bs2.append(b)
         m2.AddBoolOr(bs2)
-        s2 = solver(60); st2 = s2.Solve(m2)
+        s2 = solver(60)
+        st2 = s2.Solve(m2)
         if st2 not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
     for G2 in rivals:

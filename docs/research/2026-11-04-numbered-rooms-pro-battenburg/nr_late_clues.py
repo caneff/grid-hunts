@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from nr import CLUES, clue_name, line_cells, outside
+from nr import CLUES, clue_name, line_cells
 from nr_full_targets_edges import BORDER, model
 from nr_outside_finish import all_grids
 from ortools.sat.python import cp_model
@@ -33,7 +33,12 @@ class Keep(cp_model.CpSolverSolutionCallback):
         self.b, self.rows = b, []
 
     def on_solution_callback(self):
-        self.rows.append("".join(str(next(d for d in range(1, 10) if self.Value(self.b[k, d]))) for k in BORDER))
+        self.rows.append(
+            "".join(
+                str(next(d for d in range(1, 10) if self.Value(self.b[k, d])))
+                for k in BORDER
+            )
+        )
 
 
 def cell(name):
@@ -43,7 +48,10 @@ def cell(name):
 def main(board_path, position_path, max_k, avoid=""):
     max_k = int(max_k)
     data = json.loads(Path(board_path).read_text())
-    known = {cell(k): v for k, v in json.loads(Path(position_path).read_text())["digits"].items()}
+    known = {
+        cell(k): v
+        for k, v in json.loads(Path(position_path).read_text())["digits"].items()
+    }
     board = frozenset(cell(n) for n in data["marks"])
     m, b = model(board, True)
     s = solver(120.0)
@@ -51,7 +59,9 @@ def main(board_path, position_path, max_k, avoid=""):
     s.parameters.num_workers = 1
     keep = Keep(b)
     assert s.StatusName(s.Solve(m, keep)) == "OPTIMAL"
-    grids = np.concatenate([np.array(all_grids(t, []), dtype=np.uint8) for t in keep.rows])
+    grids = np.concatenate(
+        [np.array(all_grids(t, []), dtype=np.uint8) for t in keep.rows]
+    )
     cols = {}
     hit = {}
     for clue in CLUES:
@@ -69,9 +79,21 @@ def main(board_path, position_path, max_k, avoid=""):
     agree = np.ones(len(grids), bool)
     for (r, c), v in known.items():
         agree &= grids[:, r, c] == v
-    print("grids of the given clues", len(grids), "agreeing with the position", int(agree.sum()), flush=True)
+    print(
+        "grids of the given clues",
+        len(grids),
+        "agreeing with the position",
+        int(agree.sum()),
+        flush=True,
+    )
     given = {(k[0], int(k[1:]) - 1) for k in data.get("outside", {})}
-    late = [c for c in CLUES if c not in given and line_cells(c)[0] not in known and len(np.unique(cols[c])) > 1]
+    late = [
+        c
+        for c in CLUES
+        if c not in given
+        and line_cells(c)[0] not in known
+        and len(np.unique(cols[c])) > 1
+    ]
     ahead = []
     for c in CLUES:
         if c in given or c in late or len(np.unique(cols[c])) < 2:
@@ -86,7 +108,9 @@ def main(board_path, position_path, max_k, avoid=""):
         key = np.zeros(len(grids), dtype=np.int64)
         for c in combo:
             key = key * 10 + cols[c].astype(np.int64)
-        values, inverse, counts = np.unique(key, return_inverse=True, return_counts=True)
+        values, inverse, counts = np.unique(
+            key, return_inverse=True, return_counts=True
+        )
         alone = counts[inverse] == 1
         return [int(i) for i in np.flatnonzero(alone & agree)]
 
@@ -96,26 +120,45 @@ def main(board_path, position_path, max_k, avoid=""):
         print(f"option 1, {k} late clues:", len(hits), "sets", flush=True)
         for combo, found in hits:
             for i in found:
-                print("  ", [f"{clue_name(c)}={cols[c][i]}" for c in combo], " ".join("".join(map(str, r)) for r in grids[i]))
+                print(
+                    "  ",
+                    [f"{clue_name(c)}={cols[c][i]}" for c in combo],
+                    " ".join("".join(map(str, r)) for r in grids[i]),
+                )
     if avoid:
         rows_out = {int(r) - 1 for r in avoid.split(",")}
         agreeing = np.flatnonzero(agree)
 
         def clear(c):
             on_line = c[0] in "LR" and c[1] in rows_out
-            return not on_line and all(int(hit[c][i][0]) not in rows_out for i in agreeing)
+            return not on_line and all(
+                int(hit[c][i][0]) not in rows_out for i in agreeing
+            )
 
-        free = [c for c in CLUES if c not in given and len(np.unique(cols[c])) > 1 and clear(c)]
+        free = [
+            c
+            for c in CLUES
+            if c not in given and len(np.unique(cols[c])) > 1 and clear(c)
+        ]
         print("clues clear of rows", avoid, [clue_name(c) for c in free], flush=True)
-        for label, pool in (("any such clue", free), ("also reading unsolved cells", [c for c in free if c in ahead])):
+        for label, pool in (
+            ("any such clue", free),
+            ("also reading unsolved cells", [c for c in free if c in ahead]),
+        ):
             for k in range(1, max_k + 1):
-                found_sets = [(combo, finish(combo)) for combo in itertools.combinations(pool, k)]
+                found_sets = [
+                    (combo, finish(combo)) for combo in itertools.combinations(pool, k)
+                ]
                 found_sets = [(combo, f) for combo, f in found_sets if f]
                 if found_sets:
                     print(f"{label}: fewest {k}, {len(found_sets)} sets", flush=True)
                     for combo, found in found_sets[:20]:
                         for i in found:
-                            print("  ", [f"{clue_name(c)}={cols[c][i]}" for c in combo], " ".join("".join(map(str, r)) for r in grids[i]))
+                            print(
+                                "  ",
+                                [f"{clue_name(c)}={cols[c][i]}" for c in combo],
+                                " ".join("".join(map(str, r)) for r in grids[i]),
+                            )
                     break
                 print(f"{label}: none with {k}", flush=True)
         return
@@ -128,10 +171,19 @@ def main(board_path, position_path, max_k, avoid=""):
                 best.append((sum(c in late for c in combo), combo, found))
         if best:
             most = max(n for n, _, _ in best)
-            print(f"option 2 with 1, {k} clues: {len(best)} sets, most late clues in one set {most}", flush=True)
+            print(
+                f"option 2 with 1, {k} clues: {len(best)} sets, most late clues in one set {most}",
+                flush=True,
+            )
             for n, combo, found in sorted(best, key=lambda x: -x[0])[:15]:
                 for i in found:
-                    print("  ", n, "late", [f"{clue_name(c)}={cols[c][i]}" for c in combo], " ".join("".join(map(str, r)) for r in grids[i]))
+                    print(
+                        "  ",
+                        n,
+                        "late",
+                        [f"{clue_name(c)}={cols[c][i]}" for c in combo],
+                        " ".join("".join(map(str, r)) for r in grids[i]),
+                    )
             return
         print(f"option 2 with 1, {k} clues: none", flush=True)
 

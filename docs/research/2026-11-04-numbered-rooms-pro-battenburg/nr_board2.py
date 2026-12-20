@@ -18,8 +18,15 @@ RING = {("T", 0): 6, ("L", 5): 9, ("L", 8): 4, ("R", 8): 9}
 MARKS = {
     (r - 1, c - 1)
     for r, c in [
-        (3, 1), (4, 1), (6, 1), (7, 1), (8, 1),
-        (1, 8), (6, 8), (8, 8), (8, 7),
+        (3, 1),
+        (4, 1),
+        (6, 1),
+        (7, 1),
+        (8, 1),
+        (1, 8),
+        (6, 8),
+        (8, 8),
+        (8, 7),
     ]
 }
 PINK = "r1c9 r2c8 r3c2 r4c1 r5c2 r6c2 r6c6 r6c8 r7c1 r7c9 r8c2 r8c6 r8c7 r8c9 r9c1 r9c6 r9c8"
@@ -74,7 +81,6 @@ def main():
     grid2 = check("+ pencil marks", colours=colours, digits=DIGITS, pencils=True)
     print("each colour alone, all marked, with the blue digits; refused ones:")
     for name, want in colours:
-        m_ok = check.__wrapped__ if False else None
         result = quiet(name, want)
         if not result:
             print("  refused", name, "pink" if want else "green", flush=True)

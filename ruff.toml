@@ -19,3 +19,31 @@ select = ["F", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "PTH", "RUF"]
 [lint.per-file-ignores]
 "finders/qqrr/hunt/*.py" = ["SIM115", "PTH", "PERF401", "RUF001", "RUF005"]
 "tests/pants_prelude.py" = ["F821"]
+
+# docs/research holds one-off hunt and setting scripts, kept as they ran beside
+# their notes. The gate lints them for errors; the rules below would rewrite how
+# they are written, so they are waived there.
+"docs/research/**" = [
+    # File, path and collection idioms, and branch and comprehension shapes:
+    # style only, and a one-off script's rewrite cannot be re-checked against
+    # the hunt it ran.
+    "PTH", "SIM102", "SIM103", "SIM108", "SIM109", "SIM115", "PERF401", "RUF005",
+    "C401", "C408", "C416", "UP031",
+    # A glyph printed on purpose.
+    "RUF001",
+    # `strict=` would add a raise the run never had.
+    "B905",
+    # Unused loop and unpacked names document the shape of what is unpacked.
+    "B007", "RUF059",
+]
+# Each closure here is called only inside the loop iteration that defines it, so
+# late binding cannot reach it.
+"docs/research/2026-11-04-numbered-rooms-pro-battenburg/nr_board13.py" = ["B023"]
+"docs/research/2026-11-13-new-rooms-first-n-cells/scripts/cegar_new.py" = ["B023"]
+"docs/research/2026-11-15-skyscraper-sudoku-all-fives/scripts/nogiv_x.py" = ["B023"]
+"docs/research/2026-11-15-skyscraper-sudoku-all-fives/scripts/sky7J*.py" = ["B023"]
+# The default is the module-level board list read once, as the script intends.
+"docs/research/2026-11-15-skyscraper-sudoku-all-fives/scripts/nogiv.py" = ["B008"]
+# These import after a `sys.path` change and from a neighbour (`build_size`) that
+# was not committed; sorting would move `board` ahead of whatever it sets up.
+"docs/research/2026-11-15-skyscraper-sudoku-all-fives/scripts/sky*_all.py" = ["I001"]

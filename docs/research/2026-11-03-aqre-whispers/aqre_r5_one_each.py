@@ -18,8 +18,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from aqre_r5_cover import FULL, ROW_MASK, allowed, components, mask_of
-from aqre_r5_cover import flip, mirror
+from aqre_r5_cover import FULL, allowed, components, flip, mask_of, mirror
 from aqre_r5_fixed_regions import can_match
 from ortools.sat.python import cp_model
 
@@ -59,7 +58,9 @@ def check(out):
         for c in range(9):
             if c == row["n"]:
                 continue
-            mask = mask_of([cell for cell in CELLS if row["region"][cell[0]][cell[1]] == c])
+            mask = mask_of(
+                [cell for cell in CELLS if row["region"][cell[0]][cell[1]] == c]
+            )
             looked += 1
             hit = [k for k, s in sets[c].items() if mask in s]
             if len(hit) != 1:
@@ -67,8 +68,14 @@ def check(out):
             elif hit[0] == "low":
                 lows += 1
         tops[lows] += 1
-    print(f"catalogue check: {looked} regions from {len(rows)} layouts, {missing} not in exactly one list", flush=True)
-    print(f"regions topping out at 6, per sampled layout: {sorted(tops.items())}", flush=True)
+    print(
+        f"catalogue check: {looked} regions from {len(rows)} layouts, {missing} not in exactly one list",
+        flush=True,
+    )
+    print(
+        f"regions topping out at 6, per sampled layout: {sorted(tops.items())}",
+        flush=True,
+    )
     return missing == 0
 
 
@@ -132,10 +139,15 @@ def run(out):
     print("8 regions kept:", [len(kept[c]) for c in range(5)], flush=True)
     for n in (4, 3, 5, 2, 6, 1, 7, 0, 8):
         name, chosen, size, cuts, spent = solve(table, kept, n)
-        print(f"9 in r5c{n + 1}: {name} in {spent:.1f}s, {size} candidates, cuts {cuts}", flush=True)
+        print(
+            f"9 in r5c{n + 1}: {name} in {spent:.1f}s, {size} candidates, cuts {cuts}",
+            flush=True,
+        )
         if chosen:
             with (out / "one-each-layouts.jsonl").open("a") as f:
-                f.write(json.dumps({"n": n, "masks": [str(x) for _, x, _ in chosen]}) + "\n")
+                f.write(
+                    json.dumps({"n": n, "masks": [str(x) for _, x, _ in chosen]}) + "\n"
+                )
 
 
 if __name__ == "__main__":

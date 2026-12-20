@@ -17,20 +17,99 @@ from nr import CLUES, WINDOWS, clue_name, line_cells, marks
 from nr_full_targets_edges import BORDER
 
 BOARD = marks(GRID)
-PINK = "r1c7 r2c6 r3c8 r4c7 r4c9 r5c1 r5c6 r5c7 r5c8 r6c2 r6c3 r6c5 r6c9 r7c2 r7c4 r7c6 r7c8 r8c3 r8c5 r8c7 r8c9 r9c4 r9c6 r9c8".split()
-GREEN = (
-    "r1c6 r1c8 r2c7 r2c8 r2c9 r3c6 r3c7 r3c9 r4c5 r4c6 r4c8 r5c2 r5c3 r5c4 r5c5 r5c9 r6c1 r6c4 r6c6 r6c7 r6c8 "
-    "r7c1 r7c3 r7c5 r7c7 r7c9 r8c1 r8c2 r8c4 r8c6 r8c8 r9c2 r9c3 r9c5 r9c7 r9c9"
-).split()
+PINK = [
+    "r1c7",
+    "r2c6",
+    "r3c8",
+    "r4c7",
+    "r4c9",
+    "r5c1",
+    "r5c6",
+    "r5c7",
+    "r5c8",
+    "r6c2",
+    "r6c3",
+    "r6c5",
+    "r6c9",
+    "r7c2",
+    "r7c4",
+    "r7c6",
+    "r7c8",
+    "r8c3",
+    "r8c5",
+    "r8c7",
+    "r8c9",
+    "r9c4",
+    "r9c6",
+    "r9c8",
+]
+GREEN = [
+    "r1c6",
+    "r1c8",
+    "r2c7",
+    "r2c8",
+    "r2c9",
+    "r3c6",
+    "r3c7",
+    "r3c9",
+    "r4c5",
+    "r4c6",
+    "r4c8",
+    "r5c2",
+    "r5c3",
+    "r5c4",
+    "r5c5",
+    "r5c9",
+    "r6c1",
+    "r6c4",
+    "r6c6",
+    "r6c7",
+    "r6c8",
+    "r7c1",
+    "r7c3",
+    "r7c5",
+    "r7c7",
+    "r7c9",
+    "r8c1",
+    "r8c2",
+    "r8c4",
+    "r8c6",
+    "r8c8",
+    "r9c2",
+    "r9c3",
+    "r9c5",
+    "r9c7",
+    "r9c9",
+]
 PENCIL = {
-    "r1c9": "168", "r5c1": "1678", "r6c1": "2359", "r7c1": "2468", "r8c1": "3579", "r5c9": "2349",
-    "r6c9": "1578", "r7c9": "2468", "r8c9": "1357", "r9c6": "1358", "r9c8": "1357", "r9c9": "2469",
+    "r1c9": "168",
+    "r5c1": "1678",
+    "r6c1": "2359",
+    "r7c1": "2468",
+    "r8c1": "3579",
+    "r5c9": "2349",
+    "r6c9": "1578",
+    "r7c9": "2468",
+    "r8c9": "1357",
+    "r9c6": "1358",
+    "r9c8": "1357",
+    "r9c9": "2469",
 }
 CELLS = [(r, c) for r in range(9) for c in range(9)]
 LINES = {k: line_cells(k) for k in CLUES}
-UNITS = [[(0, c) for c in range(9)], [(8, c) for c in range(9)], [(r, 0) for r in range(9)], [(r, 8) for r in range(9)]]
+UNITS = [
+    [(0, c) for c in range(9)],
+    [(8, c) for c in range(9)],
+    [(r, 0) for r in range(9)],
+    [(r, 8) for r in range(9)],
+]
 BOXES = [
-    [(br * 3 + r, bc * 3 + c) for r in range(3) for c in range(3) if (br * 3 + r, bc * 3 + c) in set(BORDER)]
+    [
+        (br * 3 + r, bc * 3 + c)
+        for r in range(3)
+        for c in range(3)
+        if (br * 3 + r, bc * 3 + c) in set(BORDER)
+    ]
     for br in range(3)
     for bc in range(3)
 ]
@@ -90,7 +169,11 @@ def propagate(cand, status, log):
             p = cells[0]
             for d in sorted(cand[p]):
                 if status[cells[d - 1]] == 0:
-                    changed |= remove(p, d, f"{clue_name(key)} would hit non-target {nm(cells[d - 1])}")
+                    changed |= remove(
+                        p,
+                        d,
+                        f"{clue_name(key)} would hit non-target {nm(cells[d - 1])}",
+                    )
         for k in CELLS:
             routes = [(p, d) for p, d, _ in ROUTES[k] if d in cand[p]]
             if not routes:
@@ -104,7 +187,9 @@ def propagate(cand, status, log):
                     for other in sorted(cand[p] - {d}):
                         changed |= remove(p, other, f"only route to target {nm(k)}")
             # A pointer with one digit makes its target.
-        for line in [[(r, c) for c in range(9)] for r in range(9)] + [[(r, c) for r in range(9)] for c in range(9)]:
+        for line in [[(r, c) for c in range(9)] for r in range(9)] + [
+            [(r, c) for r in range(9)] for c in range(9)
+        ]:
             known = sum(status[x] == 1 for x in line)
             if known > 4:
                 raise Fail("line with 5 targets")
@@ -126,11 +211,17 @@ def propagate(cand, status, log):
             if sure:
                 for p, d, _ in ROUTES[k]:
                     if (p, d) != sure[0] and d in cand[p] and cand[p] != {d}:
-                        changed |= remove(p, d, f"{nm(k)} already hit by {nm(sure[0][0])} = {sure[0][1]}, and its line has 4 targets")
+                        changed |= remove(
+                            p,
+                            d,
+                            f"{nm(k)} already hit by {nm(sure[0][0])} = {sure[0][1]}, and its line has 4 targets",
+                        )
         for key, cells in LINES.items():
             if len(cand[cells[0]]) == 1:
                 d = next(iter(cand[cells[0]]))
-                changed |= set_status(cells[d - 1], 1, f"{clue_name(key)} {nm(cells[0])} = {d}")
+                changed |= set_status(
+                    cells[d - 1], 1, f"{clue_name(key)} {nm(cells[0])} = {d}"
+                )
         for r, c in WINDOWS:
             w = [(r, c), (r, c + 1), (r + 1, c), (r + 1, c + 1)]
             a, f, d, e = (status[x] for x in w)
@@ -180,7 +271,10 @@ def copy(cand, status):
 def main():
     cand, status = start()
     propagate(cand, status, [])
-    print("border after simple rules:", {nm(k): "".join(map(str, sorted(v))) for k, v in cand.items() if len(v) <= 4})
+    print(
+        "border after simple rules:",
+        {nm(k): "".join(map(str, sorted(v))) for k, v in cand.items() if len(v) <= 4},
+    )
     for round_no in range(1, 40):
         fails = []
         for k in CELLS:
@@ -192,7 +286,15 @@ def main():
                     try:
                         propagate(a, b, steps)
                     except Fail as e:
-                        fails.append((len(steps), f"{nm(k)} {'target' if v else 'not a target'}", str(e), steps, ("s", k, 1 - v)))
+                        fails.append(
+                            (
+                                len(steps),
+                                f"{nm(k)} {'target' if v else 'not a target'}",
+                                str(e),
+                                steps,
+                                ("s", k, 1 - v),
+                            )
+                        )
         for k in BORDER:
             if len(cand[k]) > 1:
                 for d in sorted(cand[k]):
@@ -202,7 +304,9 @@ def main():
                     try:
                         propagate(a, b, steps)
                     except Fail as e:
-                        fails.append((len(steps), f"{nm(k)} = {d}", str(e), steps, ("d", k, d)))
+                        fails.append(
+                            (len(steps), f"{nm(k)} = {d}", str(e), steps, ("d", k, d))
+                        )
         if not fails:
             print("no more one-step tries fail")
             break
@@ -219,7 +323,10 @@ def main():
             cand[k].discard(v)
         propagate(cand, status, [])
         print("  applied: not", label)
-    print("border:", {nm(k): "".join(map(str, sorted(v))) for k, v in cand.items() if len(v) < 9})
+    print(
+        "border:",
+        {nm(k): "".join(map(str, sorted(v))) for k, v in cand.items() if len(v) < 9},
+    )
     print("open status:", [nm(k) for k in CELLS if status[k] is None])
 
 

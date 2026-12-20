@@ -8,7 +8,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nr import build, is_sudoku, show, targets
-from ortools.sat.python import cp_model
 from sudoku_kit.cpsat import solver
 
 LIMIT = 90.0
@@ -22,7 +21,14 @@ def extreme(sense):
     status = s.StatusName(s.Solve(m))
     grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
     assert is_sudoku(grid) and len(targets(grid)) == round(s.ObjectiveValue())
-    print(sense, status, "value", round(s.ObjectiveValue()), "bound", s.BestObjectiveBound())
+    print(
+        sense,
+        status,
+        "value",
+        round(s.ObjectiveValue()),
+        "bound",
+        s.BestObjectiveBound(),
+    )
     print(show(grid), flush=True)
 
 

@@ -72,7 +72,10 @@ def main(out):
     table = load(out)
     for n in (4, 3, 2, 1, 0, 5, 6, 7, 8):
         name, best, bound, parts = solve(table, n)
-        print(f"9 in r5c{n + 1}: {name}, lows {best} of 6, bound {bound}, leftover pieces {parts}", flush=True)
+        print(
+            f"9 in r5c{n + 1}: {name}, lows {best} of 6, bound {bound}, leftover pieces {parts}",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

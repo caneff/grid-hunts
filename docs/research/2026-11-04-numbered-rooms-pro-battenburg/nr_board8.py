@@ -13,7 +13,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nr_board7 as B
-from nr import CLUES, build, clue_name, is_sudoku, line_cells, marks, outside, show, targets
+from nr import (
+    CLUES,
+    build,
+    clue_name,
+    is_sudoku,
+    line_cells,
+    marks,
+    outside,
+    show,
+    targets,
+)
 from nr_board7 import COLOURS, DIGITS, ENTERED, RING, can, cell, model, run
 from sudoku_kit.cpsat import SOLVED
 
@@ -27,6 +37,7 @@ def outside_options(clue):
     pr, pc = cells[0]
     options = []
     for v in range(1, 10):
+
         def post(m, x, t, v=v):
             _ = t
             for i, (r, c) in enumerate(cells):
@@ -34,6 +45,7 @@ def outside_options(clue):
                 m.Add(x[pr, pc] == i + 1).OnlyEnforceIf(lit)
                 m.Add(x[pr, pc] != i + 1).OnlyEnforceIf(lit.Not())
                 m.Add(x[r, c] == v).OnlyEnforceIf(lit)
+
         if can(EVERYTHING, True, post):
             options.append(v)
     return options
@@ -67,7 +79,9 @@ def main(out):
             allowed = [
                 d
                 for d in range(1, 10)
-                if can(EVERYTHING, True, lambda m, x, t, r=r, c=c, d=d: m.Add(x[r, c] == d))
+                if can(
+                    EVERYTHING, True, lambda m, x, t, r=r, c=c, d=d: m.Add(x[r, c] == d)
+                )
             ]
             options[f"r{r + 1}c{c + 1}"] = allowed
             row.append("".join(map(str, allowed)) if len(allowed) < 9 else ".")
@@ -82,7 +96,9 @@ def main(out):
             yes = can(EVERYTHING, True, lambda m, x, t, r=r, c=c: m.Add(t[r, c] == 1))
             no = can(EVERYTHING, True, lambda m, x, t, r=r, c=c: m.Add(t[r, c] == 0))
             name = f"r{r + 1}c{c + 1}"
-            (pink if yes and not no else green if no and not yes else open_cells).append(name)
+            (
+                pink if yes and not no else green if no and not yes else open_cells
+            ).append(name)
     print("uncoloured forced pink:", pink)
     print("uncoloured forced green:", green)
     print("uncoloured open:", open_cells)
@@ -92,7 +108,9 @@ def main(out):
         if clue in RING:
             continue
         ring_options[clue_name(clue)] = outside_options(clue)
-    print("outside:", {k: v for k, v in ring_options.items() if len(v) <= 4}, flush=True)
+    print(
+        "outside:", {k: v for k, v in ring_options.items() if len(v) <= 4}, flush=True
+    )
 
     Path(out).write_text(
         json.dumps(

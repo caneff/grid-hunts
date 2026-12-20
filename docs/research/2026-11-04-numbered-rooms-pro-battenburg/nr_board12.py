@@ -15,14 +15,61 @@ from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
 BOARD = frozenset(
     (r - 1, c - 1)
-    for r, c in [(2, 1), (2, 3), (2, 5), (2, 7), (3, 8), (4, 2), (4, 6), (6, 2), (6, 6), (8, 2), (8, 6)]
+    for r, c in [
+        (2, 1),
+        (2, 3),
+        (2, 5),
+        (2, 7),
+        (3, 8),
+        (4, 2),
+        (4, 6),
+        (6, 2),
+        (6, 6),
+        (8, 2),
+        (8, 6),
+    ]
 )
-PINK = "r1c9 r2c2 r2c3 r2c6 r2c7 r3c1 r3c4 r3c5 r3c8 r4c9 r9c1".split()
-GREEN = (
-    "r1c1 r1c2 r1c3 r1c4 r1c5 r1c6 r1c7 r1c8 r2c1 r2c4 r2c5 r2c8 r2c9 r3c2 r3c3 r3c6 r3c7 r3c9 r4c8"
-).split()
+PINK = [
+    "r1c9",
+    "r2c2",
+    "r2c3",
+    "r2c6",
+    "r2c7",
+    "r3c1",
+    "r3c4",
+    "r3c5",
+    "r3c8",
+    "r4c9",
+    "r9c1",
+]
+GREEN = [
+    "r1c1",
+    "r1c2",
+    "r1c3",
+    "r1c4",
+    "r1c5",
+    "r1c6",
+    "r1c7",
+    "r1c8",
+    "r2c1",
+    "r2c4",
+    "r2c5",
+    "r2c8",
+    "r2c9",
+    "r3c2",
+    "r3c3",
+    "r3c6",
+    "r3c7",
+    "r3c9",
+    "r4c8",
+]
 DIGITS = {(0, 0): 9, (0, 8): 1}
-OPTIONS = {(1, 0): (2, 3, 6, 7), (2, 0): (1, 4, 5, 8), (1, 8): (3, 4, 7, 8), (2, 8): (2, 5, 6, 9)}
+OPTIONS = {
+    (1, 0): (2, 3, 6, 7),
+    (2, 0): (1, 4, 5, 8),
+    (1, 8): (3, 4, 7, 8),
+    (2, 8): (2, 5, 6, 9),
+}
 CAP = 200
 
 
@@ -72,8 +119,18 @@ def main():
     for negative in (False, True):
         tag = "negative on " if negative else "negative off"
         print(tag, "marks:", holds([], negative), flush=True)
-        print(tag, "marks + digits:", holds([i for i in ITEMS if i[0] == "d"], negative), flush=True)
-        print(tag, "+ colours:", holds([i for i in ITEMS if i[0] != "o"], negative), flush=True)
+        print(
+            tag,
+            "marks + digits:",
+            holds([i for i in ITEMS if i[0] == "d"], negative),
+            flush=True,
+        )
+        print(
+            tag,
+            "+ colours:",
+            holds([i for i in ITEMS if i[0] != "o"], negative),
+            flush=True,
+        )
         ok = holds(ITEMS, negative)
         print(tag, "+ pencils:", ok, flush=True)
         if not ok:
@@ -88,14 +145,16 @@ def main():
         while len(found) < CAP:
             m, x, b, _ = model(ITEMS, negative)
             for g in found:
-                m.AddBoolOr([b[r, c, g[r][c]].Not() for r in range(9) for c in range(9)])
+                m.AddBoolOr(
+                    [b[r, c, g[r][c]].Not() for r in range(9) for c in range(9)]
+                )
             s, good = solve(m)
             if not good:
                 break
             grid = [[s.Value(x[r, c]) for c in range(9)] for r in range(9)]
             assert is_sudoku(grid)
             have = marks(grid)
-            assert have == BOARD if negative else BOARD <= have
+            assert have == BOARD if negative else have >= BOARD
             hit = targets(grid)
             assert all((k in hit) == bool(v) for kind, k, v in ITEMS if kind == "c")
             found.append(grid)

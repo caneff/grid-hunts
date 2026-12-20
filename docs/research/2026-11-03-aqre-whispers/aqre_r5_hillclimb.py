@@ -73,15 +73,26 @@ def check(out, k):
         begun = time.time()
         got = score(region, ROW, old["n"], limit=60.0)
         spent = time.time() - begun
-        print(f"layout {i + 1}, earlier {old['outcome']}: "
-              f"{(str(got[0]) + ' of 8, ' + got[4]) if got else 'no scored grid'} in {spent:.1f}s", flush=True)
+        print(
+            f"layout {i + 1}, earlier {old['outcome']}: "
+            f"{(str(got[0]) + ' of 8, ' + got[4]) if got else 'no scored grid'} in {spent:.1f}s",
+            flush=True,
+        )
         scores.append(got[0] if got else None)
-    print("scores", sorted(x for x in scores if x is not None), "unscored", scores.count(None), flush=True)
+    print(
+        "scores",
+        sorted(x for x in scores if x is not None),
+        "unscored",
+        scores.count(None),
+        flush=True,
+    )
 
 
 def control(out):
     known = json.loads((out / "grid-8-r1.json").read_text())
-    region = {tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells}
+    region = {
+        tuple(cell): k for k, cells in enumerate(known["regions"]) for cell in cells
+    }
     got = score(region, 0, 4, limit=60.0, hint=(known["digits"], known["shaded"]))
     print(f"score on grid-8-r1, warm-started: {got[0] if got else None}", flush=True)
     broken = read_back(got[1], got[2], region, 0, 4)[0] if got else ["no grid"]
@@ -126,7 +137,11 @@ def legal_swap(region, a, b):
 def relabel_for(region):
     from aqre_r5_fixed_regions import relabel
 
-    pair = [c for c in range(9) if sum(region[ROW, x] == region[ROW, c] for x in range(9)) == 2]
+    pair = [
+        c
+        for c in range(9)
+        if sum(region[ROW, x] == region[ROW, c] for x in range(9)) == 2
+    ]
     return relabel(region, ROW, pair[0]), pair[0]
 
 
@@ -166,22 +181,34 @@ def climb(out):
             if trial and trial[0] >= got[0]:
                 if trial[0] > got[0]:
                     stall = 0
-                    print(f"  score {trial[0]} after {evals} evals, {time.time() - start:.0f}s", flush=True)
+                    print(
+                        f"  score {trial[0]} after {evals} evals, {time.time() - start:.0f}s",
+                        flush=True,
+                    )
                 else:
                     stall += 1
                 region, got = new, trial
                 if got[0] > best_seen:
                     best_seen = got[0]
-                    (out / "climb-best.json").write_text(json.dumps({
-                        "score": got[0],
-                        "n": n,
-                        "digits": got[1],
-                        "shaded": got[2],
-                        "region": [[region[r, c] for c in range(9)] for r in range(9)],
-                    }))
+                    (out / "climb-best.json").write_text(
+                        json.dumps(
+                            {
+                                "score": got[0],
+                                "n": n,
+                                "digits": got[1],
+                                "shaded": got[2],
+                                "region": [
+                                    [region[r, c] for c in range(9)] for r in range(9)
+                                ],
+                            }
+                        )
+                    )
             else:
                 stall += 1
-    print(f"budget spent, no grid: best {best_seen} of 8, {evals} evals, {restart} restarts", flush=True)
+    print(
+        f"budget spent, no grid: best {best_seen} of 8, {evals} evals, {restart} restarts",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

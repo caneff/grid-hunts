@@ -23,7 +23,9 @@ def main(path, *args):
         key = (name[0], int(name[1:]) - 1)
         allowed = []
         for d in range(1, 10):
-            board = Board({**data, "outside": {**data.get("outside", {}), name: d}}, negative)
+            board = Board(
+                {**data, "outside": {**data.get("outside", {}), name: d}}, negative
+            )
             grid = board.solve(board.items)
             if grid:
                 assert outside(grid)[key] == d

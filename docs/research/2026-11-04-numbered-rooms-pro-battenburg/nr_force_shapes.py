@@ -32,9 +32,15 @@ def shapes():
     yield "run of 7, r2-3 c1-8", {(1, c) for c in range(7)}
     for gap in (1, 3, 5):
         for pairs in (1, 2, 3, 4):
-            yield f"gap row r{gap}, {pairs} column pairs", {(r, c * 2) for r in starts(gap) for c in range(pairs)}
+            yield (
+                f"gap row r{gap}, {pairs} column pairs",
+                {(r, c * 2) for r in starts(gap) for c in range(pairs)},
+            )
     for gap_r, gap_c in ((1, 1), (1, 3), (1, 5), (3, 3), (3, 5), (5, 5)):
-        yield f"gap cross r{gap_r} c{gap_c}", {(r, c) for r in starts(gap_r) for c in starts(gap_c)}
+        yield (
+            f"gap cross r{gap_r} c{gap_c}",
+            {(r, c) for r in starts(gap_r) for c in starts(gap_c)},
+        )
 
 
 def full(board, negative):
@@ -110,14 +116,28 @@ def main():
             tag = "neg on " if negative else "neg off"
             grid = full(board, negative)
             if grid == "TIMEOUT" or grid is None:
-                print(f"{label} | {len(board)} marks | {tag} | {'TIMEOUT' if grid else 'INFEASIBLE'}", flush=True)
+                print(
+                    f"{label} | {len(board)} marks | {tag} | {'TIMEOUT' if grid else 'INFEASIBLE'}",
+                    flush=True,
+                )
                 continue
             allowed = options(board, negative)
-            forced = {f"r{r + 1}c{c + 1}": v[0] for (r, c), v in allowed.items() if len(v) == 1}
+            forced = {
+                f"r{r + 1}c{c + 1}": v[0]
+                for (r, c), v in allowed.items()
+                if len(v) == 1
+            }
             n = count(board, negative)
             word = f"{n}+" if n >= CAP else str(n)
-            print(f"{label} | {len(board)} marks | {tag} | feasible | borders {word} | forced {forced}", flush=True)
-            print("   witness", " ".join("".join(map(str, row)) for row in grid), flush=True)
+            print(
+                f"{label} | {len(board)} marks | {tag} | feasible | borders {word} | forced {forced}",
+                flush=True,
+            )
+            print(
+                "   witness",
+                " ".join("".join(map(str, row)) for row in grid),
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

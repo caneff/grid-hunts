@@ -28,7 +28,9 @@ def model(board=BOARD, negative=True):
     b = {(cell, d): m.NewBoolVar("b") for cell in BORDER for d in range(1, 10)}
     for cell in BORDER:
         m.AddExactlyOne(b[cell, d] for d in range(1, 10))
-    units = [[(i, c) for c in range(9)] for i in (0, 8)] + [[(r, i) for r in range(9)] for i in (0, 8)]
+    units = [[(i, c) for c in range(9)] for i in (0, 8)] + [
+        [(r, i) for r in range(9)] for i in (0, 8)
+    ]
     for br in range(3):
         for bc in range(3):
             units.append([(br * 3 + r, bc * 3 + c) for r in range(3) for c in range(3)])
@@ -87,7 +89,15 @@ def main(out_path, limit):
     with open(out_path, "w") as out:
         writer = Writer(b, out)
         status = s.Solve(m, writer)
-    print(s.StatusName(status), "borders", writer.count, "known seen", writer.seen_known, "seconds", s.WallTime())
+    print(
+        s.StatusName(status),
+        "borders",
+        writer.count,
+        "known seen",
+        writer.seen_known,
+        "seconds",
+        s.WallTime(),
+    )
 
 
 if __name__ == "__main__":

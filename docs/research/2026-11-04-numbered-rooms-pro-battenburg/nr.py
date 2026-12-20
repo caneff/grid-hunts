@@ -173,9 +173,7 @@ def solve(mark_set=None, ring=None, pin=None, exclude=(), limit=60.0):
     """
     m, x, b, _ = build(mark_set, ring, pin)
     for grid in exclude:
-        m.AddBoolOr(
-            [b[r, c, grid[r][c]].Not() for r in range(9) for c in range(9)]
-        )
+        m.AddBoolOr([b[r, c, grid[r][c]].Not() for r in range(9) for c in range(9)])
     s = solver(limit)
     status = s.Solve(m)
     if status == UNKNOWN:

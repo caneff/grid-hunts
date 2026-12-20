@@ -10,7 +10,15 @@ import sys
 
 from sudoku_kit.link_codec import encode_link
 
-CIRCLES = [tuple(map(int, x.split("x"))) for x in sys.argv[2:]] or [(2, 2), (2, 8), (5, 2), (5, 8), (8, 2), (8, 8), (4, 5)]
+CIRCLES = [tuple(map(int, x.split("x"))) for x in sys.argv[2:]] or [
+    (2, 2),
+    (2, 8),
+    (5, 2),
+    (5, 8),
+    (8, 2),
+    (8, 8),
+    (4, 5),
+]
 
 regions = [(r // 3) * 3 + c // 3 for r in range(9) for c in range(9)]
 doc = {
@@ -30,7 +38,17 @@ doc = {
             {
                 "name": "Circles",
                 "type": 2002,
-                "params": [{"type": "ellipse", "rx": 0.42, "ry": 0.42, "angle": 0, "fill": "#ffffff00", "stroke": "#000000", "strokeWidth": 0.04}],
+                "params": [
+                    {
+                        "type": "ellipse",
+                        "rx": 0.42,
+                        "ry": 0.42,
+                        "angle": 0,
+                        "fill": "#ffffff00",
+                        "stroke": "#000000",
+                        "strokeWidth": 0.04,
+                    }
+                ],
                 "symbols": [[c - 0.5, r - 0.5] for r, c in CIRCLES],
             },
         ],

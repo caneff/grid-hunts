@@ -36,24 +36,48 @@ Four of the hit grids are presets at the top of
 
 ```python
 import sys, re
+
 sys.path.insert(0, "finders/qqrr")
 import oracle
+
+
 def grids(path):
     g, out = [], []
     for line in open(path):
         if re.fullmatch(r"([1-9] ){8}[1-9]\n", line):
             g.append([int(x) for x in line.split()])
-            if len(g) == 9: out.append(g); g = []
-        else: g = []
+            if len(g) == 9:
+                out.append(g)
+                g = []
+        else:
+            g = []
     return out
+
+
 def sees(a, b):
-    return a != b and (a[0]==b[0] or a[1]==b[1] or (a[0]//3==b[0]//3 and a[1]//3==b[1]//3))
+    return a != b and (
+        a[0] == b[0]
+        or a[1] == b[1]
+        or (a[0] // 3 == b[0] // 3 and a[1] // 3 == b[1] // 3)
+    )
+
+
 for g in grids(sys.argv[1]):
     ranks, nums, cr = oracle.rank_grid(g)
-    lists = {(r,c): [ranks[wr][wc] for wr,wc in oracle.windows_of(9,r,c)] for r in range(9) for c in range(9)}
+    lists = {
+        (r, c): [ranks[wr][wc] for wr, wc in oracle.windows_of(9, r, c)]
+        for r in range(9)
+        for c in range(9)
+    }
     cells = list(lists)
     for i, a in enumerate(cells):
-        for b in cells[i+1:]:
+        for b in cells[i + 1 :]:
             if nums[a[0]][a[1]] == nums[b[0]][b[1]] and sees(a, b):
-                print(a, b, nums[a[0]][a[1]], cr[a[0]][a[1]], "coincidence" if lists[a] != lists[b] else "tied-windows")
+                print(
+                    a,
+                    b,
+                    nums[a[0]][a[1]],
+                    cr[a[0]][a[1]],
+                    "coincidence" if lists[a] != lists[b] else "tied-windows",
+                )
 ```

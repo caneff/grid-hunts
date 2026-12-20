@@ -76,16 +76,24 @@ def score(region, row, n, limit, hint=None):
 def main(out, mode, k):
     if mode == "control":
         known = json.loads((out / "grid-8-r1.json").read_text())
-        region = {tuple(cell): i for i, cells in enumerate(known["regions"]) for cell in cells}
+        region = {
+            tuple(cell): i for i, cells in enumerate(known["regions"]) for cell in cells
+        }
         print("grid-8-r1:", score(region, 0, 4, 60.0, hint=known), flush=True)
         return
-    rows = [json.loads(line) for line in (out / "fixed-r5.jsonl").read_text().splitlines()]
+    rows = [
+        json.loads(line) for line in (out / "fixed-r5.jsonl").read_text().splitlines()
+    ]
     picks = random.Random(1).sample(rows, k)
     for i, old in enumerate(picks):
         region = {cell: old["region"][cell[0]][cell[1]] for cell in CELLS}
         begun = time.time()
-        print(f"layout {i + 1}, earlier {old['outcome']}:", score(region, ROW, old["n"], 30.0),
-              f"{time.time() - begun:.1f}s", flush=True)
+        print(
+            f"layout {i + 1}, earlier {old['outcome']}:",
+            score(region, ROW, old["n"], 30.0),
+            f"{time.time() - begun:.1f}s",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

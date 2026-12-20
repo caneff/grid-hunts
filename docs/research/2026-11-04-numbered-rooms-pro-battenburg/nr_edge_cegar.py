@@ -117,9 +117,7 @@ def rectangle_patterns():
 def minimal_pattern(alt_solver, grid, edge, flag):
     """A minimal set of interior cells whose digits can be rearranged."""
     interior = [(r, c) for r in range(1, 8) for c in range(1, 8)]
-    alt_solver.add_clause(
-        [-flag] + [-var(r, c, grid[r][c]) for r, c in interior]
-    )
+    alt_solver.add_clause([-flag] + [-var(r, c, grid[r][c]) for r, c in interior])
     base = [*edge, flag]
     if not alt_solver.solve(assumptions=base):
         return None
@@ -134,11 +132,7 @@ def minimal_pattern(alt_solver, grid, edge, flag):
             other = read(alt_solver.get_model())
     assert is_sudoku(other)
     assert all(other[r][c] == grid[r][c] for r, c in [(0, i) for i in range(9)])
-    return {
-        (r, c): grid[r][c]
-        for r, c in interior
-        if other[r][c] != grid[r][c]
-    }
+    return {(r, c): grid[r][c] for r, c in interior if other[r][c] != grid[r][c]}
 
 
 def main(progress, seconds):

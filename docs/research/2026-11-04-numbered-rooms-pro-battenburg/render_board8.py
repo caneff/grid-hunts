@@ -15,8 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from finders.hunt.render import GridCanvas
 from nr_board7 import BOARD, DIGITS, GREEN, PINK, RING, cell
+
+from finders.hunt.render import GridCanvas
 
 PINK_FILL = "#ee6a8c"
 GREEN_FILL = "#d3f492"
@@ -61,7 +62,9 @@ def main(source, out):
         x, y = left + (i + 1) * CELL, top + (i + 1) * CELL
         width = 5 if i % 3 == 0 else 1
         canvas.draw.line((x, top + CELL, x, top + 10 * CELL), fill="black", width=width)
-        canvas.draw.line((left + CELL, y, left + 10 * CELL, y), fill="black", width=width)
+        canvas.draw.line(
+            (left + CELL, y, left + 10 * CELL, y), fill="black", width=width
+        )
 
     for name in data["pink"] + data["green"]:
         r, c = cell(name)
@@ -75,7 +78,9 @@ def main(source, out):
         elif len(allowed) == 1:
             canvas.digit(r + 1, c + 1, allowed[0], color=RED)
         elif len(allowed) <= 4:
-            canvas.digit(r + 1, c + 1, "".join(map(str, allowed)), color=RED, font_size=19)
+            canvas.digit(
+                r + 1, c + 1, "".join(map(str, allowed)), color=RED, font_size=19
+            )
 
     for clue, v in RING.items():
         side, i = clue
@@ -84,7 +89,9 @@ def main(source, out):
         if len(allowed) == 1:
             canvas.digit(*place(name), allowed[0], color=RED)
         elif len(allowed) <= 4:
-            canvas.digit(*place(name), "".join(map(str, allowed)), color=RED, font_size=19)
+            canvas.digit(
+                *place(name), "".join(map(str, allowed)), color=RED, font_size=19
+            )
 
     for r, c in BOARD:
         mark(canvas, r, c)

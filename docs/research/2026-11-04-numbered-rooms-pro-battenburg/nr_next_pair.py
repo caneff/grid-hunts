@@ -16,9 +16,64 @@ import nr_t36_next as N
 from nr import build, is_sudoku, marks
 from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
-M = "r1c2 r1c4 r1c5 r2c1 r2c3 r2c6 r2c8 r3c2 r3c4 r3c5 r3c7 r4c2 r4c7 r4c9 r5c1 r5c8 r6c1 r6c8 r7c2 r7c9 r8c4 r8c6 r8c9 r9c5 r9c7 r9c8".split()
-P = "r1c1 r1c3 r1c6 r1c7 r2c2 r2c4 r2c5 r2c7 r3c1 r3c3 r3c6 r3c8 r4c1 r4c8 r5c2 r5c7 r5c9 r6c2 r6c9 r7c1 r7c8 r8c5 r8c7 r8c8 r9c4 r9c6 r9c9".split()
-G = "r1c8 r1c9 r2c9 r3c9".split()
+M = [
+    "r1c2",
+    "r1c4",
+    "r1c5",
+    "r2c1",
+    "r2c3",
+    "r2c6",
+    "r2c8",
+    "r3c2",
+    "r3c4",
+    "r3c5",
+    "r3c7",
+    "r4c2",
+    "r4c7",
+    "r4c9",
+    "r5c1",
+    "r5c8",
+    "r6c1",
+    "r6c8",
+    "r7c2",
+    "r7c9",
+    "r8c4",
+    "r8c6",
+    "r8c9",
+    "r9c5",
+    "r9c7",
+    "r9c8",
+]
+P = [
+    "r1c1",
+    "r1c3",
+    "r1c6",
+    "r1c7",
+    "r2c2",
+    "r2c4",
+    "r2c5",
+    "r2c7",
+    "r3c1",
+    "r3c3",
+    "r3c6",
+    "r3c8",
+    "r4c1",
+    "r4c8",
+    "r5c2",
+    "r5c7",
+    "r5c9",
+    "r6c2",
+    "r6c9",
+    "r7c1",
+    "r7c8",
+    "r8c5",
+    "r8c7",
+    "r8c8",
+    "r9c4",
+    "r9c6",
+    "r9c9",
+]
+G = ["r1c8", "r1c9", "r2c9", "r3c9"]
 DATA = json.loads((Path(__file__).resolve().parent / "board18m.json").read_text())
 BOARD = frozenset(N.cell(n) for n in DATA["marks"])
 N.BOARD = BOARD
@@ -60,19 +115,41 @@ def solve(extra):
 def main():
     a = branch(M, P)
     b = branch(P, M)
-    for label, (cand, status, log, fail) in (("magenta targets", a), ("purple targets", b)):
+    for label, (cand, status, log, fail) in (
+        ("magenta targets", a),
+        ("purple targets", b),
+    ):
         print(label, "fails:" if fail else "survives,", fail or f"{len(log)} steps")
         if cand:
             print("  r1c9", sorted(cand[(0, 8)]))
-            print("  border", {N.nm(k): "".join(map(str, sorted(v))) for k, v in cand.items() if len(v) <= 3})
+            print(
+                "  border",
+                {
+                    N.nm(k): "".join(map(str, sorted(v)))
+                    for k, v in cand.items()
+                    if len(v) <= 3
+                },
+            )
             print("  status")
             for r in range(9):
-                print("   ", "".join("X" if status[r, c] == 1 else "." if status[r, c] == 0 else "?" for c in range(9)))
+                print(
+                    "   ",
+                    "".join(
+                        "X" if status[r, c] == 1 else "." if status[r, c] == 0 else "?"
+                        for c in range(9)
+                    ),
+                )
     if a[0] and b[0]:
         print("both branches:")
         for k in N.CELLS:
             if a[1][k] is not None and a[1][k] == b[1][k] and N.nm(k) not in M + P + G:
-                print("  status", N.nm(k), a[1][k], "solver alternative:", bool(solve(lambda m, x, t, k=k: m.Add(t[k] == 1 - a[1][k]))))
+                print(
+                    "  status",
+                    N.nm(k),
+                    a[1][k],
+                    "solver alternative:",
+                    bool(solve(lambda m, x, t, k=k: m.Add(t[k] == 1 - a[1][k]))),
+                )
         for k in N.BORDER:
             both = a[0][k] | b[0][k]
             if len(both) < 9:
@@ -89,7 +166,14 @@ def main():
                         try:
                             N.propagate(c2, s2, steps)
                         except N.Fail as err:
-                            fails.append((len(steps), f"{N.nm(k)} {'target' if v else 'not'}", str(err), steps))
+                            fails.append(
+                                (
+                                    len(steps),
+                                    f"{N.nm(k)} {'target' if v else 'not'}",
+                                    str(err),
+                                    steps,
+                                )
+                            )
             for k in N.BORDER:
                 if len(cand[k]) > 1:
                     for d in sorted(cand[k]):
@@ -99,7 +183,9 @@ def main():
                         try:
                             N.propagate(c2, s2, steps)
                         except N.Fail as err:
-                            fails.append((len(steps), f"{N.nm(k)} = {d}", str(err), steps))
+                            fails.append(
+                                (len(steps), f"{N.nm(k)} = {d}", str(err), steps)
+                            )
             fails.sort(key=lambda f: f[0])
             print(" ", name, len(fails), "fail; shortest:")
             for n, label, why, steps in fails[:6]:

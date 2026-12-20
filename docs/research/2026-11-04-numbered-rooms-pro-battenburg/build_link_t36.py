@@ -27,12 +27,18 @@ B.GIVENS = {}
 def main(out, rows=ROWS, givens=""):
     grid = [[int(d) for d in row] for row in rows.split()]
     B.GRID = grid
-    B.GIVENS = {(g[0], int(g[1:].split("=")[0]) - 1): int(g.split("=")[1]) for g in givens.split(",") if g}
+    B.GIVENS = {
+        (g[0], int(g[1:].split("=")[0]) - 1): int(g.split("=")[1])
+        for g in givens.split(",")
+        if g
+    }
     assert is_sudoku(grid)
     hit = len(targets(grid))
     board = marks(grid)
     doc = B.build(json.loads((HERE / "link_template.json").read_text()))
-    doc["puzzle"]["name"] = f"Numbered Rooms with Battenburg targets, {len(board)} marks, {hit} targets"
+    doc["puzzle"]["name"] = (
+        f"Numbered Rooms with Battenburg targets, {len(board)} marks, {hit} targets"
+    )
     link = encode_link(doc)
     back = decode_puzzle(link)["puzzle"]
     given = {i: c["value"] for i, c in enumerate(back["cells"]) if c}

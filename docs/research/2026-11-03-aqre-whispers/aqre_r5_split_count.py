@@ -82,6 +82,7 @@ def usable_pairs(table, eight, c8, n):
 
 def connected_pieces(free, size):
     """Every connected set of `size` free half cells, as masks."""
+
     def around(cell):
         q, row = cell // 4, cell % 4
         for x, y in ((q - 1, row), (q + 1, row), (q, row - 1), (q, row + 1)):
@@ -164,7 +165,9 @@ class Filler:
             known = memo.get(key)
             if known is not None:
                 return known
-            if len(memo) % 100_000 == 0 and (time.time() > deadline or len(memo) > MAX_ENTRIES):
+            if len(memo) % 100_000 == 0 and (
+                time.time() > deadline or len(memo) > MAX_ENTRIES
+            ):
                 raise Capped(len(memo))
             total = 0
             if self._viable(free, unused):
@@ -192,7 +195,9 @@ class Filler:
             known = memo.get(key)
             if known is not None:
                 return known
-            if len(memo) % 10_000 == 0 and (time.time() > deadline or held[0] > MAX_ENTRIES):
+            if len(memo) % 10_000 == 0 and (
+                time.time() > deadline or held[0] > MAX_ENTRIES
+            ):
                 raise Capped(held[0])
             out = {}
             if self._viable(free, unused):
@@ -289,7 +294,10 @@ def self_check(free, roots, parts, ninth, name):
     counted, _ = test.count(time.time() + 60.0)
     sized = sum(test.by_sizes(time.time() + 60.0).values())
     good = brute == counted == sized and (brute > 0 or not planted)
-    print(f"  check {name}: planted {'yes' if planted else 'none in 60s'}, brute {brute}, memo {counted}, by sizes {sized}: {'ok' if good else 'FAILED'}", flush=True)
+    print(
+        f"  check {name}: planted {'yes' if planted else 'none in 60s'}, brute {brute}, memo {counted}, by sizes {sized}: {'ok' if good else 'FAILED'}",
+        flush=True,
+    )
     return good
 
 
@@ -324,17 +332,26 @@ def main(out):
         pairs = usable_pairs(table, eight, c8, n)
         total = sum(len(v) for v in pairs.values())
         seen += 1
-        print(f"placement {seen}: 8 in r5c{c8 + 1}, 9 in r5c{n + 1}, usable regions {total}, smallest column {min(len(v) for v in pairs.values())}", flush=True)
+        print(
+            f"placement {seen}: 8 in r5c{c8 + 1}, 9 in r5c{n + 1}, usable regions {total}, smallest column {min(len(v) for v in pairs.values())}",
+            flush=True,
+        )
         if best is None or total > best[0]:
             best = (total, eight, c8, n, pairs)
     total, eight, c8, n, pairs = best
-    print(f"counting 8 in r5c{c8 + 1}, 9 in r5c{n + 1}, {total} usable regions", flush=True)
+    print(
+        f"counting 8 in r5c{c8 + 1}, 9 in r5c{n + 1}, {total} usable regions",
+        flush=True,
+    )
     draw(eight, c8, n)
     roots = sorted(pairs)
     up = {c: {a for a, _ in pairs[c]} for c in roots}
     down = {c: {b for _, b in pairs[c]} for c in roots}
     for c in roots:
-        print(f"  r5c{c + 1}: {len(pairs[c])} regions, {len(up[c])} up parts, {len(down[c])} down parts", flush=True)
+        print(
+            f"  r5c{c + 1}: {len(pairs[c])} regions, {len(up[c])} up parts, {len(down[c])} down parts",
+            flush=True,
+        )
     top_taken, bottom_taken = split(eight)
     free = {"top": ALL_HALF & ~top_taken, "bottom": ALL_HALF & ~bottom_taken}
     parts = {"top": up, "bottom": down}
@@ -342,21 +359,36 @@ def main(out):
     for side in free:
         begun = time.time()
         ninth[side] = connected_pieces(free[side], 9)
-        print(f"{side}: {bin(free[side]).count('1')} free cells, {len(ninth[side])} ninth-region pieces, {time.time() - begun:.0f}s", flush=True)
+        print(
+            f"{side}: {bin(free[side]).count('1')} free cells, {len(ninth[side])} ninth-region pieces, {time.time() - begun:.0f}s",
+            flush=True,
+        )
     for side in free:
         for name, nine in (("with ninth", ninth[side]), ("no ninth", set())):
             if not self_check(free[side], roots, parts[side], nine, f"{side} {name}"):
                 print("self-check FAILED; nothing counted", flush=True)
                 return
-    fillers = {(side, has): Filler(free[side], roots, parts[side], ninth[side] if has else set()) for side in free for has in (True, False)}
+    fillers = {
+        (side, has): Filler(
+            free[side], roots, parts[side], ninth[side] if has else set()
+        )
+        for side in free
+        for has in (True, False)
+    }
     counts = {}
     for (side, has), filler in fillers.items():
         begun = time.time()
         try:
             counts[side, has], states = filler.count(begun + STAGE_SECONDS)
-            print(f"{side}, ninth {'here' if has else 'elsewhere'}: {counts[side, has]:,} fillings, {states:,} states, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"{side}, ninth {'here' if has else 'elsewhere'}: {counts[side, has]:,} fillings, {states:,} states, {time.time() - begun:.0f}s",
+                flush=True,
+            )
         except Capped as e:
-            print(f"{side}, ninth {'here' if has else 'elsewhere'}: CAPPED at {e.args[0]:,} states, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"{side}, ninth {'here' if has else 'elsewhere'}: CAPPED at {e.args[0]:,} states, {time.time() - begun:.0f}s",
+                flush=True,
+            )
     sized = {}
     for (side, has), filler in fillers.items():
         if (side, has) not in counts:
@@ -364,19 +396,31 @@ def main(out):
         begun = time.time()
         try:
             sized[side, has] = filler.by_sizes(begun + STAGE_SECONDS)
-            print(f"{side}, ninth {'here' if has else 'elsewhere'}: {len(sized[side, has]):,} size patterns, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"{side}, ninth {'here' if has else 'elsewhere'}: {len(sized[side, has]):,} size patterns, {time.time() - begun:.0f}s",
+                flush=True,
+            )
         except Capped as e:
-            print(f"{side}, ninth {'here' if has else 'elsewhere'}: size table CAPPED at {e.args[0]:,} entries, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"{side}, ninth {'here' if has else 'elsewhere'}: size table CAPPED at {e.args[0]:,} entries, {time.time() - begun:.0f}s",
+                flush=True,
+            )
     full = sum(8 << (4 * i) for i in range(len(roots)))
     for top_has in (True, False):
         a, b = sized.get(("top", top_has)), sized.get(("bottom", not top_has))
         place = "top" if top_has else "bottom"
         if a is None or b is None:
-            print(f"ninth in {place}: size matches not counted, a table was capped", flush=True)
+            print(
+                f"ninth in {place}: size matches not counted, a table was capped",
+                flush=True,
+            )
             continue
         matches = sum(n_a * b.get(full - v, 0) for v, n_a in a.items())
         patterns = sum(1 for v in a if full - v in b)
-        print(f"ninth in {place}: {matches:,} matching pairs across {patterns:,} size patterns", flush=True)
+        print(
+            f"ninth in {place}: {matches:,} matching pairs across {patterns:,} size patterns",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

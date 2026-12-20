@@ -12,7 +12,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nr import WINDOWS, build, is_sudoku, marks, targets
-from nr_board9 import BLUE, BOARD, GREEN, ORANGE, R5_NOT, R5_YES, RING, YELLOW, name, pair
+from nr_board9 import (
+    BLUE,
+    BOARD,
+    GREEN,
+    ORANGE,
+    R5_NOT,
+    R5_YES,
+    RING,
+    YELLOW,
+    name,
+    pair,
+)
 from ortools.sat.python.cp_model import OPTIMAL
 from sudoku_kit.cpsat import SOLVED, solver
 
@@ -58,7 +69,12 @@ def minimum(fixed):
         return s.StatusName(status), None, None, None
     extra = frozenset(k for k in FREE if s.Value(cb[k]))
     grid = read(s, x, fixed, extra)
-    return s.StatusName(status), len(extra), s.BestObjectiveBound(), (extra, grid, status == OPTIMAL)
+    return (
+        s.StatusName(status),
+        len(extra),
+        s.BestObjectiveBound(),
+        (extra, grid, status == OPTIMAL),
+    )
 
 
 def smallest_sets(fixed, size):
@@ -96,7 +112,11 @@ def main():
         print(word, "colours held:", status, "extra", size, "bound", bound, flush=True)
         if detail:
             print("  set", " ".join(name(k) for k in sorted(detail[0])))
-            print("  grid", " ".join("".join(map(str, row)) for row in detail[1]), flush=True)
+            print(
+                "  grid",
+                " ".join("".join(map(str, row)) for row in detail[1]),
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

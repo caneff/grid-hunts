@@ -24,7 +24,16 @@ from ortools.sat.python import cp_model
 
 FORK = multiprocessing.get_context("fork")
 WORKERS = 8
-FLIP = {1: 3, 3: 1, 2: 6, 6: 2, 5: 7, 7: 5, 4: 4, 8: 8}  # box index under the main diagonal; box 1 is index 0
+FLIP = {
+    1: 3,
+    3: 1,
+    2: 6,
+    6: 2,
+    5: 7,
+    7: 5,
+    4: 4,
+    8: 8,
+}  # box index under the main diagonal; box 1 is index 0
 LIMIT = {}
 
 
@@ -53,7 +62,12 @@ def solve(job):
     s.parameters.num_workers = 1
     s.parameters.max_time_in_seconds = LIMIT["seconds"]
     status = s.status_name(s.solve(m))
-    out = {"seven": seven, "empty": empty, "status": status, "seconds": time.time() - begun}
+    out = {
+        "seven": seven,
+        "empty": empty,
+        "status": status,
+        "seconds": time.time() - begun,
+    }
     if status in ("OPTIMAL", "FEASIBLE"):
         digits = [[s.value(x[r, c]) for c in range(9)] for r in range(9)]
         shade = [[int(s.value(g[r, c])) for c in range(9)] for r in range(9)]
@@ -75,7 +89,10 @@ def main(out, limit, name, cells):
             done.add((tuple(x["seven"]), tuple(x["empty"])))
             tally[f"r{x['seven'][0] + 1}c{x['seven'][1] + 1} {x['status']}"] += 1
     todo = [j for j in jobs if j not in done]
-    print(f"{len(jobs)} boards, {len(done)} on file, {len(todo)} to run, cap {limit:.0f}s each, {WORKERS} processes", flush=True)
+    print(
+        f"{len(jobs)} boards, {len(done)} on file, {len(todo)} to run, cap {limit:.0f}s each, {WORKERS} processes",
+        flush=True,
+    )
     begun = time.time()
     with FORK.Pool(WORKERS) as pool:
         for i, x in enumerate(pool.imap_unordered(solve, todo), 1):
@@ -83,11 +100,23 @@ def main(out, limit, name, cells):
                 f.write(json.dumps(x) + "\n")
             where = f"r{x['seven'][0] + 1}c{x['seven'][1] + 1}"
             tally[f"{where} {x['status']}"] += 1
-            print(f"{i} of {len(todo)}: 7 at {where}, no circle in boxes {x['empty'][0] + 1} and {x['empty'][1] + 1}: {x['status']}, {x['seconds']:.0f}s, plain check {x.get('check', 'n/a') or 'passes'}; totals {dict(sorted(tally.items()))}, {time.time() - begun:.0f}s", flush=True)
+            print(
+                f"{i} of {len(todo)}: 7 at {where}, no circle in boxes {x['empty'][0] + 1} and {x['empty'][1] + 1}: {x['status']}, {x['seconds']:.0f}s, plain check {x.get('check', 'n/a') or 'passes'}; totals {dict(sorted(tally.items()))}, {time.time() - begun:.0f}s",
+                flush=True,
+            )
             if "digits" in x:
                 for r in range(9):
-                    print(" ".join(f"{x['digits'][r][c]}{'#' if x['shade'][r][c] else '.'}" for c in range(9)), flush=True)
-    print(f"BOARDS DONE: {dict(sorted(tally.items()))}, {time.time() - begun:.0f}s", flush=True)
+                    print(
+                        " ".join(
+                            f"{x['digits'][r][c]}{'#' if x['shade'][r][c] else '.'}"
+                            for c in range(9)
+                        ),
+                        flush=True,
+                    )
+    print(
+        f"BOARDS DONE: {dict(sorted(tally.items()))}, {time.time() - begun:.0f}s",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

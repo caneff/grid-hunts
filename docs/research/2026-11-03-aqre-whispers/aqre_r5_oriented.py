@@ -23,7 +23,6 @@ import time
 from itertools import combinations
 from pathlib import Path
 
-from aqre_jigsaw_feasible import connected
 from aqre_jigsaw_r5_staged import finish
 from aqre_r5_cover import FULL, allowed, components, flip, mask_of, mirror
 from aqre_r5_eight_regions import grow, holds_eight, straight
@@ -78,17 +77,26 @@ def build_catalogue(out):
                 unshaded_7 = holds_coloured(cells, root, 7, lines, root_high, False)
                 counts = ()
                 if not (eight or shaded_7 or unshaded_7):
-                    counts = tuple(v for v in range(1, 7) if holds_coloured(cells, root, v, lines, root_high))
+                    counts = tuple(
+                        v
+                        for v in range(1, 7)
+                        if holds_coloured(cells, root, v, lines, root_high)
+                    )
                 entry[root_high] = (eight, shaded_7, unshaded_7, counts)
             if i % 500 == 0:
                 checked += 1
                 any_8 = entry[True][0] or entry[False][0]
                 any_7 = any(entry[o][1] or entry[o][2] for o in (True, False))
-                disagree += any_8 != bool(holds_eight(cells, root)) or any_7 != holds(cells, root, 7, lines)
+                disagree += any_8 != bool(holds_eight(cells, root)) or any_7 != holds(
+                    cells, root, 7, lines
+                )
                 if entry[False][0]:
                     disagree += 1
             table[c].append(entry)
-        print(f"r5c{c + 1}: {len(table[c])} regions, {time.time() - begun:.0f}s, check {checked}, disagree {disagree}", flush=True)
+        print(
+            f"r5c{c + 1}: {len(table[c])} regions, {time.time() - begun:.0f}s, check {checked}, disagree {disagree}",
+            flush=True,
+        )
     for c in range(5, 9):
         table[c] = [{**e, "mask": mirror(e["mask"])} for e in table[8 - c]]
     with (out / "oriented.tmp").open("wb") as f:
@@ -140,7 +148,12 @@ def solve_case(table, n, parity, forced, out, tally, eight_only=None):
                 continue
             eight, shaded_7, unshaded_7, counts = e[same]
             if eight:
-                if same and c <= 4 and canonical(mask, c) and (eight_only is None or mask in eight_only):
+                if (
+                    same
+                    and c <= 4
+                    and canonical(mask, c)
+                    and (eight_only is None or mask in eight_only)
+                ):
                     eights.append(add(c, mask, "eight", ()))
                 continue
             if shaded_7 or unshaded_7:
@@ -182,7 +195,19 @@ def solve_case(table, n, parity, forced, out, tally, eight_only=None):
             for r, q in CELLS:
                 region.setdefault((r, q), n)
             with (out / "oriented-layouts.jsonl").open("a") as f:
-                f.write(json.dumps({"n": n, "parity": parity, "forced": forced, "region": [[region[r, q] for q in range(9)] for r in range(9)]}) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "n": n,
+                            "parity": parity,
+                            "forced": forced,
+                            "region": [
+                                [region[r, q] for q in range(9)] for r in range(9)
+                            ],
+                        }
+                    )
+                    + "\n"
+                )
             outcome, digits, shade = attempt(region, ROW, n)
             tally[outcome] = tally.get(outcome, 0) + 1
             print(f"  layout {layouts}: {outcome}; tally {tally}", flush=True)
@@ -200,8 +225,13 @@ def run(out):
     for forced in (True, False):
         for parity in (0, 1):
             for n in range(9):
-                name, layouts, size, spent, done = solve_case(table, n, parity, forced, out, tally)
-                print(f"forced 7 {forced}, 8 on column parity {parity}, 9 in r5c{n + 1}: {name}, {layouts} layouts, {size} candidates, {spent:.1f}s", flush=True)
+                name, layouts, size, spent, done = solve_case(
+                    table, n, parity, forced, out, tally
+                )
+                print(
+                    f"forced 7 {forced}, 8 on column parity {parity}, 9 in r5c{n + 1}: {name}, {layouts} layouts, {size} candidates, {spent:.1f}s",
+                    flush=True,
+                )
                 if done:
                     return
 

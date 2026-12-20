@@ -19,7 +19,12 @@ def main(path, givens):
         clues = ast.literal_eval(head.split(" ", 1)[1])
         rows = grid.split(" ", 1)[1].split()
         done = subprocess.run(
-            [sys.executable, str(HERE / "nr_verify_sat.py"), "/".join(rows), ",".join([givens, *clues])],
+            [
+                sys.executable,
+                str(HERE / "nr_verify_sat.py"),
+                "/".join(rows),
+                ",".join([givens, *clues]),
+            ],
             capture_output=True,
             text=True,
         )
