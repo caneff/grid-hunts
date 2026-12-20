@@ -677,6 +677,20 @@ RETIRED = (
     "galaxy-copycat",
     "copycat-scan",
     "lmd-hybrid-scan",
+    "doppelganger_rank",
+)
+# The slow list is written by hand, so it can name a folder that has moved.
+slow = subprocess.run(
+    ["bash", str(ALL), "--list", "--group", "slow"],
+    capture_output=True,
+    text=True,
+    cwd=REPO,
+)
+check(
+    "the slow group lists no suite of a retired finder",
+    slow.returncode == 0
+    and slow.stdout
+    and not any(f"finders/{name}/" in slow.stdout for name in RETIRED),
 )
 for name in RETIRED:
     listed = subprocess.run(

@@ -1,6 +1,6 @@
 """The target-grid loop (#130), the one search the halver hunts
-(`finders/halver/halver_hunt.py`) and the Doppelganger rank hunt
-(`finders/doppelganger_rank/hunt.py`) run, each through its own hooks.
+(`finders/halver/halver_hunt.py`) and the archived Doppelganger rank hunt
+(`archive/finders/doppelganger_rank/hunt.py`) run, each through its own hooks.
 
 One seed: sample a target solution. While the check says `not_unique`, add
 one step (a line, a clue) that holds in the target and fails in the second

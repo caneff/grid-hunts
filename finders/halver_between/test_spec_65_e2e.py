@@ -3,9 +3,9 @@ all six board questions.
 
 WHAT A GREEN RUN DOES NOT COVER (`AGENTS.md` § End-to-end seam, Blind to):
 the slow tests (`just test-slow`: the halver/between and halver/lockout
-hunts, the lockout 23-line board, the five slowest U-Bahn suites and the
-Doppelganger rank 9x9 hunt), a hunt's own output, and how a found grid reads
-once it is built into a puzzle link.
+hunts, the lockout 23-line board and the five slowest U-Bahn suites), a
+hunt's own output, and how a found grid reads once it is built into a puzzle
+link.
 
 Runs `finders/query/query.py halver_between board.json feasible unique
 forced enumerate max drop-one` as one subprocess, minting offline

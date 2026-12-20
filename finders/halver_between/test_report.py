@@ -96,8 +96,7 @@ refused('[{"kind": "digit", "cell": "r0c1", "digit": 5}]', "r0c1")
 refused('[{"kind": "digit", "cell": 5, "digit": 5}]', "no cell 5")
 refused('[{"kind": "digit", "cell": null, "digit": 5}]', "no cell None")
 
-# The verdict lines come from halver_report.report_marks, which the
-# Doppelganger rank check prints through too: a mark with no verdict in the
+# The verdict lines come from halver_report.report_marks: a mark with no verdict in the
 # time limit reads TIMEOUT, never held, and the exit is 1.
 sys.path.insert(0, str(HERE.parent / "halver"))
 

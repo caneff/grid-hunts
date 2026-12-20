@@ -206,7 +206,7 @@ do not apply here; in this section, and only here, these mean the following.
   may sit on both sides of the diamonds' range, and its cells take the
   board's extreme values (the halved 1, the plain 9) as freely as any other.
 
-### Doppelganger + Full Rank terms (`finders/doppelganger_rank/`)
+### Doppelganger + Full Rank terms (`archive/finders/doppelganger_rank/`)
 
 A 9x9 Doppelganger sudoku with Full Rank clues. Rules and sources:
 `docs/research/2026-10-22-doppelganger-full-rank-rules.md`. **Clue** and
