@@ -8,7 +8,7 @@ the cut rule `twin` also drops the counterexample, which has the candidate's
 key and so is no answer. `--bad` adds `greedy`, an unsound rule that drops
 every number above the candidate too.
 
-    uv run finders/hunt/toy_cegar_hunt.py --out DIR [--size 7] [--bad] [--delay S]
+    uv run finders/hunt/toy_cegar_hunt.py --out DIR [--size 7] --rounds-estimate N [--bad] [--delay S]
 """
 
 import argparse
@@ -46,13 +46,15 @@ class Toy:
         )
 
     def cut(self, number, other):
+        before = len(self.left)
         self.left.remove(number)
         if other is None:
-            return
+            return 1
         if "twin" not in self.off and other in self.left:
             self.left.remove(other)
         if self.bad and "greedy" not in self.off:
             self.left = [x for x in self.left if x < number]
+        return before - len(self.left)
 
     def klass(self, number):
         return number
@@ -84,19 +86,29 @@ def main(argv):
     ap.add_argument("--bad", action="store_true")
     ap.add_argument("--delay", type=float, default=0.0)
     cegar.add_audit_args(ap)
+    cegar.add_round_args(ap)
     a = ap.parse_args(argv)
     h = hunt(a.bad)
 
-    def search(log):
+    def search(log, budget):
         engine = h.build(a.size, frozenset())
         engine.delay = a.delay
         status, _ = cegar.drive(
-            engine, on_found=lambda x: log.append({"verdict": "found", "number": x})
+            engine,
+            on_found=lambda x: log.append({"verdict": "found", "number": x}),
+            budget=budget,
         )
         log.append({"verdict": status})
 
     config = {"size": a.size, "bad": a.bad}
-    return cegar.run(h, a.out, config, search, audit_seconds=a.audit_seconds)
+    return cegar.run(
+        h,
+        a.out,
+        config,
+        search,
+        rounds_estimate=a.rounds_estimate,
+        audit_seconds=a.audit_seconds,
+    )
 
 
 if __name__ == "__main__":
