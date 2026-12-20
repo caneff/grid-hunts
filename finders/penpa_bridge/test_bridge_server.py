@@ -349,7 +349,8 @@ def restart_on_new_code(root):
             finders / "ubahn" / "thermo.lp",
             script,
         ):
-            source.write_text(source.read_text() + "\n# merged\n")
+            mark = "%" if source.suffix == ".lp" else "#"
+            source.write_text(source.read_text() + f"\n{mark} merged\n")
             assert restarted(lines, url), f"a changed {source.name} restarts it"
 
         answers = []
