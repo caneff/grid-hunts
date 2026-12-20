@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 SLOW_FINDER = HERE / "toy_slow_finder.py"
 SEEDS = "0:300"  # 300 sleeps of 0.01 s: at least 3 s, past the 1 s limit
 SHORT = {"HUNT_PREFLIGHT_SECONDS": "1"}
+STOPPED = "the run passed"  # the stop's words; the launch line says "stopped" too
 
 
 def hunt(out, seeds=SEEDS):
@@ -51,7 +52,7 @@ with tempfile.TemporaryDirectory() as d:
     # A run killed before the limit leaves no marker: its resume is timed too.
     (out / "preflight.md").unlink()
     (out / "preflight.needed").unlink()
-    check_refusal("a resumed run with no preflight is stopped", hunt(out), "stopped")
+    check_refusal("a resumed run with no preflight is stopped", hunt(out), STOPPED)
 
     (out / "preflight.md").write_text("1. Bounds: none apply to a 4x4 toy.\n")
     r = hunt(out)
@@ -130,8 +131,25 @@ CREW = (
 with tempfile.TemporaryDirectory() as d:
     began = time.monotonic()
     r = run_cli("-c", CREW, HERE, d, env=SHORT)
-    check_refusal("a search with workers is stopped", r, "stopped")
+    check_refusal("a search with workers is stopped", r, STOPPED)
     took = time.monotonic() - began
     check(f"its workers are stopped too ({took:.1f} s)", took < 15)
+
+# The stop outlives the block: the main thread leaves the gate while the timer
+# thread is still saying why. A slowed message holds that window open, in place
+# of a worker's termination ending the block's join.
+LATE = (
+    "import sys; sys.path.insert(0, sys.argv[1]); import threading, time, driver\n"
+    "saying = threading.Event()\n"
+    "say = driver._preflight_message\n"
+    "def slow(out, why):\n"
+    "    saying.set(); time.sleep(0.5); return say(out, why)\n"
+    "driver._preflight_message = slow\n"
+    "with driver.preflight_gate(sys.argv[2]):\n"
+    "    saying.wait(30)\n"
+)
+with tempfile.TemporaryDirectory() as d:
+    r = run_cli("-c", LATE, HERE, d, env=SHORT)
+    check_refusal("a block ending during the stop still stops", r, STOPPED)
 
 finish()

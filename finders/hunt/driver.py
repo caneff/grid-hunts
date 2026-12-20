@@ -183,8 +183,9 @@ def preflight_gate(directory):
     when a run here already stopped; else stop the process if the block
     outlasts the limit, its multiprocessing children first. A timer thread, so
     a solve that never returns is caught too (one holding the GIL delays it
-    until it returns). A search of several hunts wraps itself in one gate, so
-    they share its clock."""
+    until it returns). A stop already under way outlives the block: leaving
+    waits for it, so the interpreter never shuts down around it. A search of
+    several hunts wraps itself in one gate, so they share its clock."""
     directory = Path(directory).resolve()
     if _has_preflight(directory) or directory in _gated:
         yield
@@ -220,6 +221,7 @@ def preflight_gate(directory):
         yield
     finally:
         timer.cancel()
+        timer.join()  # a stop under way ends the process here (#280)
         _gated.discard(directory)
 
 
