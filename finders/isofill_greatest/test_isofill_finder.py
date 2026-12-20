@@ -6,6 +6,7 @@ and `links DIR` report them. A link carries the board and no digits.
     uv run finders/isofill_greatest/test_isofill_finder.py
 """
 
+import contextlib
 import itertools
 import json
 import sys
@@ -17,10 +18,12 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 
 # isort: split
+import domains
 import short_link
 from board import parse_cell
 from cli_checks import read_jsonl, run_cli
 from isofill_finder import IsofillFinder, _parser
+from joint import pool_and_domains
 from model import IsofillModel
 
 FINDER = HERE / "isofill_finder.py"
@@ -160,6 +163,67 @@ def check_links(out, records, fake):
     assert sorted(boards) == sorted(wanted), (boards, wanted)
 
 
+@contextlib.contextmanager
+def domain_runs(answer):
+    """`cell_domains` replaced by `answer(n, lines)`, yielding the boards it
+    was asked about."""
+    real, asked = domains.cell_domains, []
+
+    def fake(n, lines, *args, **kwargs):
+        asked.append((n, [list(line) for line in lines]))
+        return answer(n, lines), []
+
+    domains.cell_domains = fake
+    try:
+        yield asked
+    finally:
+        domains.cell_domains = real
+
+
+def check_map_by_default(tmp):
+    """Without `--domains` the map is computed from the board; with it, the
+    file is read and nothing is computed."""
+    opener = cells(OPENER)
+    only_zero = {(0, 0): {0}}
+    with domain_runs(lambda n, lines: only_zero) as asked:
+        _, _, got = pool_and_domains(_parser().parse_args([]), N, opener)
+        assert (got, asked) == (only_zero, [(N, opener)]), (got, asked)
+        path = Path(tmp) / "map.json"
+        path.write_text(json.dumps({"domains": {"r1c1": [1]}}))
+        args = _parser().parse_args(["--domains", str(path)])
+        _, _, got = pool_and_domains(args, N, opener)
+        assert (got, len(asked)) == ({(0, 0): {1}}, 1), (got, asked)
+
+
+def check_hunt_reuses_its_map(board, record):
+    """A hunt computes its map once: `verify` of its own opener takes it."""
+    args = _parser().parse_args([])
+    with domain_runs(lambda n, lines: {}) as asked:
+        finder = IsofillFinder(board, args)
+        verdict = finder.verify(finder.candidate_from_record(record))
+    assert verdict.ok and len(asked) == 1, (verdict, asked)
+
+
+def check_verify_takes_the_map(record, tmp):
+    """`verify`'s SAT proof holds the map of the record's opener (not of its
+    added lines, and not a `--domains` file). A map that pins every cell to the
+    grid makes SAT call a bare opener unique, so CP-SAT, which takes no map,
+    is what rejects it."""
+    grid = record["grid"]
+    pinned = {(r, c): {int(v)} for r, row in enumerate(grid) for c, v in enumerate(row)}
+    bare = {**record, "lines": []}
+    stray = Path(tmp) / "stray.json"
+    stray.write_text(json.dumps({"domains": {"r1c1": []}}))
+    for flags in ([], ["--domains", str(stray)]):
+        finder = IsofillFinder(args=_parser().parse_args(flags))
+        with domain_runs(lambda n, lines: pinned) as asked:
+            verdicts = [
+                finder.verify(finder.candidate_from_record(r)) for r in (record, bare)
+            ]
+        assert asked == [(N, cells(OPENER))], asked
+        assert [v.reason for v in verdicts] == ["", "model.py: not_unique"], verdicts
+
+
 def main():
     check_branch_is_drawn()
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
@@ -170,6 +234,12 @@ def main():
         succeed("--board", board, "--out", out, "--seeds", "0:4")
         records = read_jsonl(out / "examples.jsonl")
         check_records(records)
+        # A computed map is not part of the config a resume must match.
+        config = json.loads((out / "run.json").read_text())["config"]
+        assert config["domains"] is None, config
+        check_map_by_default(tmp)
+        check_verify_takes_the_map(records[0], tmp)
+        check_hunt_reuses_its_map(board, records[0])
         check_verify(out, records)
         check_timeouts(out, records)
         check_summary(out, records)

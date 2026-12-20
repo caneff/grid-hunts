@@ -9,6 +9,10 @@ OUT.json holds `{"board": ..., "domains": {"r1c1": [digits], ...},
 and listed under `unknown`. `SatIsofill(..., domains=...)` takes the result
 as unit clauses (every digit outside a cell's domain is false), which every
 grid of the board keeps.
+
+The hunt's entry points (`joint.py`, `pack.py`, `isofill_finder.py`) run this
+on their board before their first solve (`board_domains`); their
+`--domains OUT.json` reads a saved map instead.
 """
 
 import argparse
@@ -65,6 +69,28 @@ def read_domains(path):
     return {parse_cell(k): set(v) for k, v in data["domains"].items()}
 
 
+def _summary(n, domains, unknown, seconds):
+    ruled_out = sum(n - len(v) for v in domains.values())
+    return (
+        f"ruled out {ruled_out} of {n * n * n} (cell, digit) pairs;"
+        f" {len(unknown)} unknown; {seconds:.0f} s"
+    )
+
+
+def board_domains(n, lines, path=None):
+    """The domain map of the board: read from `path`, or computed, with a
+    line per query and a summary on stderr."""
+    if path:
+        return read_domains(path)
+    t0 = time.monotonic()
+    domains, unknown = cell_domains(
+        n, lines, log=lambda s: print(f"domains: {s}", file=sys.stderr, flush=True)
+    )
+    summary = _summary(n, domains, unknown, time.monotonic() - t0)
+    print(f"domains: {summary}", file=sys.stderr, flush=True)
+    return domains
+
+
 def main(argv):
     p = argparse.ArgumentParser()
     p.add_argument("board", type=Path)
@@ -89,12 +115,7 @@ def main(argv):
         )
         + "\n"
     )
-    ruled_out = sum(n - len(v) for v in domains.values())
-    print(
-        f"ruled out {ruled_out} of {n * n * n} (cell, digit) pairs;"
-        f" {len(unknown)} unknown; {time.monotonic() - t0:.0f} s",
-        flush=True,
-    )
+    print(_summary(n, domains, unknown, time.monotonic() - t0), flush=True)
 
 
 if __name__ == "__main__":

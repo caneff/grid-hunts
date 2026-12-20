@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 import hunt_files
 from board import cell_name, drawn, read_board
-from joint import Joint, add_pool_args, pool_from, search, steer
+from joint import Joint, add_pool_args, pool_and_domains, search, steer
 from line_pool import holds
 from rules import violations
 from sat_model import SatIsofill
@@ -135,7 +135,7 @@ def main(argv):
     p.add_argument("--time-limit", type=float, default=600.0)
     a = p.parse_args(argv)
     n, lines = read_board(a.board)
-    pool, diag, domains = pool_from(a, n, lines)
+    pool, diag, domains = pool_and_domains(a, n, lines)
     grid = read_target(a.target)
 
     with hunt_files.open_log(a.out) as append:

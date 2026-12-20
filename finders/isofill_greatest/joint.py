@@ -12,7 +12,8 @@ finds, and each relabeling of G the base lines allow, adds one clause: some
 switched-on line fails on G. Since a switched-on line holds on T, that clause
 also rules out T = G, so G is never drawn as a target; with G unbreakable by
 every candidate line, the target is forced to G instead (any other target
-would have G as a second grid). The clauses do not depend on T, so nothing
+would have G as a second grid). The draw and the check both hold the board's
+domain map (`domains.py`) as unit clauses. The clauses do not depend on T, so nothing
 is thrown away between targets.
 
 Each round draws (T, lines), then asks the check solver (one for the whole
@@ -58,7 +59,7 @@ sys.path.insert(0, str(HERE))
 
 # isort: split
 from board import cell_name, drawn, ends, read_board
-from domains import read_domains
+from domains import board_domains
 from line_pool import (
     class_killers,
     connected_sets,
@@ -231,7 +232,7 @@ def build_pool(n, lines, sizes, diag_sizes, shared):
 
 
 def add_pool_args(parser):
-    """The flags `pool_from` reads."""
+    """The flags `pool_and_domains` reads."""
     parser.add_argument("--sizes", default="3")
     parser.add_argument("--diagonal", default="3")
     parser.add_argument("--share-ends", action="store_true")
@@ -239,15 +240,16 @@ def add_pool_args(parser):
     parser.add_argument("--domains", type=Path)
 
 
-def pool_from(args, n, lines):
-    """`(pool, diag, domains)` for the board with `lines`."""
+def pool_and_domains(args, n, lines):
+    """`(pool, diag, domains)` for the board with `lines`; `domains` is read
+    from `--domains`, or computed."""
     sizes = {int(v) for v in args.sizes.split(",")} if args.sizes else set()
     diag_sizes = {int(v) for v in args.diagonal.split(",")} if args.diagonal else set()
     shared = (
         sorted({e for line in lines for e in ends(line)}) if args.share_ends else ()
     )
     pool, diag = build_pool(n, lines, sizes, diag_sizes, shared)
-    return pool, diag, read_domains(args.domains) if args.domains else None
+    return pool, diag, board_domains(n, lines, args.domains)
 
 
 def steer(joint, min_lines=None, max_short=None, triangle=None):
@@ -408,7 +410,7 @@ def main(argv):
         n, lines = a.size, []
     else:
         n, lines = read_board(a.board)
-    pool, diag, domains = pool_from(a, n, lines)
+    pool, diag, domains = pool_and_domains(a, n, lines)
     out = a.out.open("a")
 
     def log(rec):
