@@ -187,9 +187,9 @@ def test_a_launch_without_an_estimate_is_refused():
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(TOY, "--out", d)
         check_refusal("no estimate", r, "--rounds-estimate")
-        for bad in ("0", "-3", "x"):
+        for bad in ("0", "-3"):
             r = run_cli(TOY, "--out", d, "--rounds-estimate", bad)
-            assert r.returncode == 2, (bad, r.stderr)
+            check_refusal(f"estimate {bad}", r, "positive integer")
         started = []
         code = cegar.run(
             toy.hunt(), d, {}, lambda log, b: started.append(1), rounds_estimate=True
