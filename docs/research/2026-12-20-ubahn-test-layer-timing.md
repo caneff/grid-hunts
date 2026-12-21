@@ -20,7 +20,9 @@ one sample on a noisy box, good to roughly ±25%.
 | (c) warm after one line added to `hybrid_render.py` | 183 s | 11.4 | 12 of 20 |
 | (c) warm after one line added to `brute.py` | 241 s | 19.9 | 12 of 20 |
 
-(c) rows are from the second pass, with `finders/ubahn/BUILD` letting Pants
+Pants builds 25 targets for `finders/ubahn::`; the five slow-only ones run no
+test (pytest exit 5, under a second each) and never cache, so "of 20" counts
+the 20 suites that run tests. The (c) rows are from the second pass, with `finders/ubahn/BUILD` letting Pants
 infer imports. The first pass had every test depend on every ubahn module by
 hand and reran all 20 on either change (253 s, 301 s); that wiring is a
 mistake of this measurement, not a Pants cost.
@@ -30,18 +32,20 @@ mistake of this measurement, not a Pants cost.
 - **A single pytest process does not pay.** (a) ran 249 s against 231 s today,
   inside the noise. `brute.hybrid_grids` already sits behind `@cache`, so a
   session fixture adds nothing: building `hybrid_grids(4, 4)` takes 3.6 s
-  (3.9 s with the blank strip), so 12 files rebuilding it cost at most ~45 s of
-  the serial 231 s, and most of the suite's time is the finder subprocesses
-  and solver calls. The best case for one process is that ~45 s, below the
-  load noise here.
+  (3.9 s with the blank strip). Of the 11 test files that call it, 5 are
+  slow-marked and outside this set, leaving 6 suites and 7 builds today
+  against 2 in one process, so the saving is at most ~5 × 3.6 s ≈ 20 s of the
+  serial 231 s; most of the time is the finder subprocesses and solver calls.
+  That ceiling is below the load noise here.
 - **Cold Pants is not faster than today**: 254 s on a quiet box, 362 s on a
   loaded one. With one worker it runs the same suites one by one, plus the
   resolve and the sandbox copy per suite.
 - **Warm Pants is the one real win**, and only on an unchanged or narrow diff:
   12 s with nothing changed. A one-line change to a mid-graph module
-  (`hybrid_render.py`, `brute.py`) reran 12 of the 20 suites: 183 s and 241 s,
-  a saving of 0 to 25% over the cold run. The result cache only helps a change
-  that few suites reach, and the gate already narrows that way by file
+  (`hybrid_render.py`, `brute.py`) reran 12 of the 20 suites: 183 s and 241 s.
+  Against the quiet cold run (254 s) that saves 28% and 5%; against the loaded
+  cold run (362 s) 49% and 33%; the two baselines differ because the box did.
+  The result cache only helps a change that few suites reach, and the gate already narrows that way by file
   (`tests/all.sh --changed`, Pants's dependents).
 - Pants ran the slow-marked files too until `-m "not slow"` was passed, so its
   default `pants test finders/ubahn::` is not the gate's set.
@@ -62,7 +66,13 @@ mistake of this measurement, not a Pants cost.
 - `pytest>=8.3,<9` in place of the project's `pytest>=9.1.1`: Pants 2.33.1's
   pytest runner fails on pytest 9.2 with
   `module '_pytest.config' has no attribute '_console_main'`. Running the
-  tests under Pants therefore means a different pytest than `uv run`.
+  tests under Pants therefore means a different pytest (8.4.2) than `uv run`
+  (9.2.0), and the resolve is rebuilt from `pyproject.toml` rather than
+  exported from `uv.lock`. Whether pytest 8 against 9 moves the suite time is
+  not measured; the suites' own work is solver time, so it should not.
+- The setup was not kept: the diff is on no pushed branch. To redo it, apply
+  the items above to a branch off `main` as of 2026-12-20 (34 added / 5
+  removed lines, then `pants generate-lockfiles`).
 
 ## For #243
 
