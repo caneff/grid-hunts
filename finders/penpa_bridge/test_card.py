@@ -1,7 +1,8 @@
 """The card in real Penpa+ under Playwright (#255): serves the `docs/` of the
 two pinned penpa-edit commits from `node_modules` (with the desk's `addCard`
-and, `-floating`, without), starts the receiver and runs `card.browser.mjs`. It downloads nothing; a missing or stale install fails,
-naming the one-time command.
+and, `-floating`, without), starts the receiver and runs `card.browser.mjs`. A
+worktree with no `node_modules` uses the primary checkout's. It downloads
+nothing; a missing or stale install fails, naming the one-time command.
 
     uv run pytest finders/penpa_bridge/test_card.py
 """
@@ -22,11 +23,24 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 # isort: split
 from test_bridge_server import start
 
-MODULES = HERE / "node_modules"
-INSTALL = (
-    "npm ci --prefix finders/penpa_bridge && "
-    "finders/penpa_bridge/node_modules/.bin/playwright install chromium"
-)
+
+def install_folder():
+    """The folder whose install the test uses: this checkout's, else the primary's."""
+    if (HERE / "node_modules").exists():
+        return HERE
+    git_dir = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=HERE,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    return Path(git_dir).parent / "finders/penpa_bridge"
+
+
+FOLDER = install_folder()
+MODULES = FOLDER / "node_modules"
+INSTALL = f"npm ci --prefix {FOLDER} && {MODULES}/.bin/playwright install chromium"
 
 
 PINS = ("penpa-edit", "penpa-edit-floating")
@@ -73,11 +87,13 @@ def free_port():
 def test_the_card_test_s_tools_are_installed():
     if not installed():
         raise AssertionError(
-            f"the card test's tools are installed; run once: {INSTALL}"
+            f"the card test's tools are not installed in {FOLDER}; run once: "
+            f"{INSTALL} (a branch that changes package-lock.json installs its own)"
         )
 
 
 def test_the_card_works_in_the_pinned_fork_s_pages():
+    test_the_card_test_s_tools_are_installed()
     pages, floating = map(serve, PINS)
     with tempfile.TemporaryDirectory() as tmp:
         receiver, url = start(Path(tmp) / "log")
@@ -90,6 +106,7 @@ def test_the_card_works_in_the_pinned_fork_s_pages():
                     "FLOATING_URL": url_of(floating),
                     "BRIDGE_URL": url,
                     "INSTALL": INSTALL,
+                    "MODULES": str(MODULES),
                     "DOWN_PORT": str(free_port()),
                     "PYTHON": sys.executable,
                     "SERVER_LOG": str(Path(tmp) / "down-log"),
