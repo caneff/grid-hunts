@@ -40,6 +40,7 @@ because the checker reads them and nothing under `docs/research/` does
 | Hunt files: lock, JSONL logs safe against a torn last line, atomic writes | `finders/hunt/hunt_files.py` |
 | Cut loop (master, checker, cut rules) that refuses to start until each cut rule matches brute force on a small board; first port: `finders/ubahn/zero_all.py` | `finders/hunt/cegar.py` (worked example `toy_cegar_hunt.py`); a hunt states `--rounds-estimate` and stops past twice it with no find |
 | Target-grid loop: add a step that holds on the target and fails on a second solution, until unique | `finders/hunt/target_loop.py` |
+| A drawn Numbered Rooms board read from its SudokuMaker link (full or short): board JSON for `nr_check.py`, refusing what it cannot place | `finders/nr_link/nr_link.py` |
 | Board questions: feasible, unique, forced, enumerate, max, drop-one (CP-SAT) | `finders/query/` |
 | Separating-line walk over legal line shapes | `finders/halver/halver_shapes.py` (`separating_paths`) |
 | Connectivity as a flow or spanning-tree encoding, or BFS depth from the lowest cell (CP-SAT; BFS beat flow in one run per size, `docs/research/2026-12-09-gemini-review-verdicts.md` § 5b) | `finders/counting_shaded/shapes.py`, `connected.py`, `gridenum.py` (`add_connectivity`) |
