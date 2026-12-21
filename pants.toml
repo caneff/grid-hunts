@@ -9,9 +9,10 @@ build_file_prelude_globs = ["tests/pants_prelude.py"]
 pantsd = false
 process_execution_local_parallelism = 1
 local_cache = false
-# No trailing slash on `/.venv`: a worktree may borrow another checkout's
-# .venv through a symlink, and Pants stops on an absolute symlink it reads.
-pants_ignore = ["/.claude/", "/.scratch/", "/.venv", "/archive/", "/_binary_shims_*", "node_modules/"]
+# No trailing slash on `/.venv` or `node_modules`: a worktree may borrow another
+# checkout's through a symlink, which a directory-only pattern does not cover,
+# and Pants stops on an absolute symlink it reads.
+pants_ignore = ["/.claude/", "/.scratch/", "/.venv", "/archive/", "/_binary_shims_*", "node_modules"]
 
 # Every directory a script puts on sys.path. Inference does not read
 # sys.path.insert; these roots are what make `import verified_io` resolve.
