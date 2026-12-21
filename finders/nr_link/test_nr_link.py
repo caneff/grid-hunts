@@ -6,7 +6,7 @@ prints the board of the file and answers as the file does.
     uv run pytest finders/nr_link/test_nr_link.py
 """
 
-import copy
+import importlib.util
 import io
 import json
 import subprocess
@@ -71,11 +71,6 @@ def run_check(source):
         [sys.executable, str(NR_CHECK), source],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )  # fmt: skip
-
-
-def answer(output):
-    """The output after the board line the link run prints."""
-    return output.split("\n", 1)[1] if output.startswith("board read") else output
 
 
 BOARD34 = json.loads((RESEARCH / "board34.json").read_text())
@@ -150,7 +145,7 @@ def test_a_colour_index_other_than_pink_or_green_is_refused_naming_it():
     ],
 )  # fmt: skip
 def test_what_the_reader_cannot_place_is_refused_naming_it(change, message):
-    doc = copy.deepcopy(document({"marks": ["r1c1"]}))
+    doc = document({"marks": ["r1c1"]})
     change(doc["puzzle"])
     with pytest.raises(ValueError, match=message):
         board_from_document(doc)
@@ -172,3 +167,74 @@ def test_command_line_refuses_an_unknown_constraint_naming_it():
     )  # fmt: skip
     assert done.returncode != 0
     assert "type 301" in done.stderr
+
+
+def _set(index, cell):
+    return lambda p: p["cells"].__setitem__(index, cell)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (_set(0, {"value": 1}), "frame corner"),
+        (_set(cell_index("r3c3"), {"colors": 0b110}), "more than one colour"),
+        (_set(cell_index("r3c3"), {"value": 12}), "not a digit"),
+        (_set(ring_index("T3"), {"value": 0}), "not a digit"),
+        (_set(cell_index("r3c3"), {"value": 4, "candidates": 0b101000}), "r3c3.*4.*pencil"),
+        (_set(cell_index("r3c3"), {"candidates": 1 << 10}), "outside 1-9"),
+        (lambda p: p["constraints"][-1]["symbols"].append([10, 3, 0]), "not on a corner"),
+        (lambda p: p["constraints"][-1]["symbols"].append([3, 10, 0]), "not on a corner"),
+    ],
+)  # fmt: skip
+def test_more_refusals(change, message):
+    doc = document({"marks": ["r1c1"]})
+    change(doc["puzzle"])
+    with pytest.raises(ValueError, match=message):
+        board_from_document(doc)
+
+
+def test_marks_on_the_last_corner_are_read():
+    doc = document({"marks": ["r8c8"]})
+    assert board_from_document(doc) == {"marks": ["r8c8"]}
+
+
+def test_colour_index_zero_is_no_colour_and_pink_may_not_be_green():
+    doc = document({})
+    doc["puzzle"]["cells"][cell_index("r1c1")] = {"colors": 1}
+    assert board_from_document(doc) == {}
+    with pytest.raises(ValueError, match="both palette index"):
+        board_from_document(doc, pink=2, green=2)
+
+
+def nr_check_module():
+    spec = importlib.util.spec_from_file_location("nr_check_under_test", NR_CHECK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_load_reads_a_file_holding_a_link_and_says_which_colours_it_read(
+    tmp_path, capsys
+):
+    doc = document({"digits": {"r2c2": 5}})
+    doc["puzzle"]["cells"][cell_index("r3c3")] = {"colors": 1 << 3}
+    path = tmp_path / "link.txt"
+    path.write_text(encode_link(doc) + "\n")
+    load = nr_check_module().load
+    data = load(str(path), ("pink=3", "green=4"))
+    assert data == {"pink": ["r3c3"], "digits": {"r2c2": 5}}
+    out = capsys.readouterr().out
+    assert "board read from the link" in out
+    assert "index 3 read as pink, 4 as green" in out
+    with pytest.raises(ValueError, match="neither pink"):
+        load(str(path), ())
+    with pytest.raises(ValueError, match="wants a palette index"):
+        load(str(path), ("pink=x",))
+
+
+def test_load_reads_a_json_file_and_a_long_link_that_is_no_file():
+    load = nr_check_module().load
+    assert load(str(RESEARCH / "board34.json"), ()) == BOARD34
+    long_link = encode_link(document(BOARD34))
+    assert len(long_link) > 4096
+    assert load(long_link, ()) == BOARD34

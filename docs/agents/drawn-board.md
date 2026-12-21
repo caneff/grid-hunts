@@ -49,4 +49,6 @@ source for them), and `board34.json` in the same folder is an example:
 uv run docs/research/2026-11-04-numbered-rooms-pro-battenburg/nr_check.py BOARD_JSON [negative]
 ```
 
-A link carries no `corners` set: a board with a corner set is the JSON fallback.
+A link holds corner pencil marks per cell, not the `corners` sets (a digit in
+one of several cells): `nr_check.py` refuses a link with corner pencil marks,
+naming the cell, and a board with a corner set is the JSON fallback.

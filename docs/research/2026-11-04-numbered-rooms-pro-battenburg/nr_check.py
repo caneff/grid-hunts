@@ -170,13 +170,20 @@ def bad_marks(board, items):
 
 def load(source, flags):
     """The board data of a JSON file, or of a SudokuMaker link (printed, as read)."""
-    path = Path(source)
-    if path.is_file() and path.read_text().lstrip().startswith("{"):
-        return json.loads(path.read_text())
-    index = {
-        key: int(next((f[len(key) + 1 :] for f in flags if f.startswith(key + "=")), d))
-        for key, d in (("pink", DEFAULT_PINK), ("green", DEFAULT_GREEN))
-    }
+    try:
+        # A link is longer than a file name may be: before Python 3.14 asking
+        # about one raises instead of answering "no file".
+        text = Path(source).read_text() if Path(source).is_file() else ""
+    except OSError:
+        text = ""
+    if text.lstrip().startswith("{"):
+        return json.loads(text)
+    index = {}
+    for key, default in (("pink", DEFAULT_PINK), ("green", DEFAULT_GREEN)):
+        given = next((f[len(key) + 1 :] for f in flags if f.startswith(key + "=")), "")
+        if given and not given.isdigit():
+            raise ValueError(f"{key}= wants a palette index, not {given!r}")
+        index[key] = int(given or default)
     data = read_board(source, index["pink"], index["green"])
     print("board read from the link:", json.dumps(data), flush=True)
     if data.get("pink") or data.get("green"):

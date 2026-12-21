@@ -37,6 +37,8 @@ DEFAULT_GREEN = 5
 # Constraint types that change nothing a board holds: standard sudoku, the
 # regions map, cosmetic lines.
 PLAIN_TYPES = {0, 1, 2000}
+CUSTOM_TYPE = 1000
+SYMBOLS_TYPE = 2002
 # The three custom constraints of the Numbered Rooms links, by definition name.
 RULE_NAMES = {"Custom Numbered Rooms", "Frame Rows and Columns", "Frame Corners"}
 CELL_KEYS = {"value", "given", "candidates", "cornerPencilMarks", "colors"}
@@ -51,9 +53,9 @@ def _check_constraints(constraints):
     rooms = False
     for constraint in constraints:
         kind = constraint.get("type")
-        if kind in PLAIN_TYPES or kind == 2002:
+        if kind in PLAIN_TYPES or kind == SYMBOLS_TYPE:
             continue
-        if kind == 1000:
+        if kind == CUSTOM_TYPE:
             name = (constraint.get("definition") or {}).get("name")
             if name in RULE_NAMES:
                 rooms = rooms or name == "Custom Numbered Rooms"
@@ -71,7 +73,7 @@ def _check_constraints(constraints):
 def _marks(constraints):
     found = set()
     for constraint in constraints:
-        if constraint.get("type") != 2002:
+        if constraint.get("type") != SYMBOLS_TYPE:
             continue
         params = constraint.get("params") or []
         for point in constraint.get("symbols") or []:
@@ -102,6 +104,8 @@ def board_from_document(doc, pink=DEFAULT_PINK, green=DEFAULT_GREEN):
     Raises ValueError naming anything it cannot place. Keys with nothing to
     hold are left out, as a hand-written board leaves them out.
     """
+    if pink == green:
+        raise ValueError(f"pink and green are both palette index {pink}")
     puzzle = doc.get("puzzle")
     if not isinstance(puzzle, dict):
         raise ValueError("the document holds no puzzle")
@@ -149,15 +153,14 @@ def _place_ring(board, index, row, col, cell, value):
         raise ValueError(f"the {where} holds {sorted(extra)}")
     if value is None:
         return
-    side, i = (
-        ("T", col)
-        if row == 0
-        else ("B", col)
-        if row == SIDE - 1
-        else ("L", row)
-        if col == 0
-        else ("R", row)
-    )
+    if row == 0:
+        side, i = "T", col
+    elif row == SIDE - 1:
+        side, i = "B", col
+    elif col == 0:
+        side, i = "L", row
+    else:
+        side, i = "R", row
     if not isinstance(value, int) or not 1 <= value <= 9:
         raise ValueError(f"the {where} holds {value!r}, not a digit")
     board["outside"][f"{side}{i}"] = value
@@ -170,6 +173,8 @@ def _place_inner(board, row, col, cell, value, pink, green):
             f"{name} holds corner pencil marks {_digits_of(cell['cornerPencilMarks'])}, "
             "which are not read"
         )
+    # Bit 0 is no colour: the app clears a cell whose colours are just bit 0
+    # (`removeColor`) and exports `colors & 65534`.
     colors = cell.get("colors", 0) & ~1
     if colors:
         if colors & (colors - 1):
@@ -184,14 +189,20 @@ def _place_inner(board, row, col, cell, value, pink, green):
                 f"{name} holds colour palette index {index}, "
                 f"which is neither pink ({pink}) nor green ({green})"
             )
+    candidates = cell.get("candidates", 0)
+    if candidates & ~0b1111111110:
+        raise ValueError(f"{name} holds centre pencil marks outside 1-9 ({candidates})")
     if value is not None:
         if not isinstance(value, int) or not 1 <= value <= 9:
             raise ValueError(f"{name} holds {value!r}, not a digit")
+        if candidates:
+            raise ValueError(
+                f"{name} holds the digit {value} and centre pencil marks "
+                f"{_digits_of(candidates)}"
+            )
         board["digits"][name] = value
-    elif cell.get("candidates"):
-        marks = _digits_of(cell["candidates"])
-        if marks:
-            board["pencils"][name] = "".join(map(str, marks))
+    elif candidates:
+        board["pencils"][name] = "".join(map(str, _digits_of(candidates)))
 
 
 def read_board(source, pink=DEFAULT_PINK, green=DEFAULT_GREEN):
