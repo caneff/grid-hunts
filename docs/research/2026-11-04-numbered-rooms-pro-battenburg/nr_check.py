@@ -4,11 +4,15 @@ No negative rule unless "negative" is passed. Holds every mark, colour, digit an
 {"marks": ["r2c1", ...], "pink": [...], "green": [...], "digits": {"r1c1": 9},
  "pencils": {"r2c1": "2367"}, "outside": {"T7": 5},
  "corners": [{"digit": 9, "cells": ["r4c1", "r7c1"]}]}, a corner set meaning the digit is in
- one of those cells. Prints feasibility, a minimal
+ one of those cells. Or reads a SudokuMaker link (full or short, or a file holding
+ one) in place of the JSON file: `finders/nr_link` builds the same board from it,
+ prints that board, and refuses what it cannot place. Prints feasibility, a minimal
 conflict if it fails, otherwise each cell's target status and digits, and a count of
 grids to CAP. Every grid is re-read by the reader. One worker; a timeout raises.
 
-Usage: nr_check.py BOARD_JSON [negative]
+Usage: nr_check.py BOARD_JSON_OR_LINK [negative] [pink=N] [green=N]
+(N: the link's colour palette index read as pink or green, default 1 and 5; a link
+holds palette indices, not colours.)
 """
 
 import json
@@ -16,6 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "finders" / "nr_link"))
 from nr import (
     CLUES,
     WINDOWS,
@@ -27,6 +32,7 @@ from nr import (
     show,
     targets,
 )
+from nr_link import DEFAULT_GREEN, DEFAULT_PINK, read_board
 from sudoku_kit.cpsat import SOLVED, UNKNOWN, solver
 
 CAP = 200
@@ -162,8 +168,36 @@ def bad_marks(board, items):
             )
 
 
+def load(source, flags):
+    """The board data of a JSON file, or of a SudokuMaker link (printed, as read)."""
+    try:
+        # A link is longer than a file name may be: before Python 3.14 asking
+        # about one raises instead of answering "no file".
+        text = Path(source).read_text() if Path(source).is_file() else ""
+    except OSError:
+        text = ""
+    if text.lstrip().startswith("{"):
+        return json.loads(text)
+    index = {}
+    for key, default in (("pink", DEFAULT_PINK), ("green", DEFAULT_GREEN)):
+        given = next((f[len(key) + 1 :] for f in flags if f.startswith(key + "=")), "")
+        if given and not given.isdigit():
+            raise ValueError(f"{key}= wants a palette index, not {given!r}")
+        index[key] = int(given or default)
+    data = read_board(source, index["pink"], index["green"])
+    print("board read from the link:", json.dumps(data), flush=True)
+    if data.get("pink") or data.get("green"):
+        print(
+            f"colours: a link holds palette indices; index {index['pink']} read as"
+            f" pink, {index['green']} as green",
+            flush=True,
+        )
+    return data
+
+
 def main(path, *flags):
-    board = Board(json.loads(Path(path).read_text()), "negative" in flags)
+    data = load(path, flags)
+    board = Board(data, "negative" in flags)
     items = board.items
     alone = bool(board.solve([]))
     print("marks alone feasible:", alone, flush=True)
@@ -238,7 +272,6 @@ def main(path, *flags):
         print(f"r{r + 1}", " ".join(f"{v:>5}" for v in row), flush=True)
     out = next((f[5:] for f in flags if f.startswith("json=")), None)
     if out:
-        data = json.loads(Path(path).read_text())
         status = {
             nm((r, c)): [
                 any((r, c) in targets(g) for g in pool),
