@@ -8,10 +8,12 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
-import { chromium } from 'playwright'
 
-const { PAGE_URL, FLOATING_URL, BRIDGE_URL, INSTALL, DOWN_PORT, PYTHON, SERVER_LOG } = process.env
+const { PAGE_URL, FLOATING_URL, BRIDGE_URL, INSTALL, MODULES, DOWN_PORT, PYTHON, SERVER_LOG } = process.env
+// Not an `import`: MODULES may be the primary checkout's node_modules.
+const { chromium } = createRequire(`${MODULES}/`)('playwright')
 const here = (name) => fs.readFileSync(new URL(name, import.meta.url), 'utf8')
 
 // The empty 8x8 setting board, on the served copy of the fork.

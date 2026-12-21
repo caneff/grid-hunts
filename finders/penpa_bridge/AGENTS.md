@@ -32,5 +32,7 @@ opens. Chrome asks before it opens the link. By hand instead:
 
 `card.browser.mjs` runs the card in two pinned penpa-edit commits
 (`package.json`): one whose desk has `addCard`, where it is a desk card, and
-the last one without, where it floats. `test_card.py` needs a one-time `npm ci --prefix finders/penpa_bridge`; it
-names the command when the install is missing.
+the last one without, where it floats. `test_card.py` needs `npm ci --prefix finders/penpa_bridge`
+run once in the primary checkout, whose install every worktree uses; it names
+the command when the install is missing. Only a branch that changes
+`package-lock.json` installs its own.
