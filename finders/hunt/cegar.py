@@ -25,6 +25,16 @@ not checked again and any change checks it again. The oracle has a time limit
 (`--audit-seconds`, `SECONDS` by default); one that does not finish in it is
 refused with that reason, never compared on a partial list. A checker that
 times out inside the check is refused the same way.
+
+A hunt also states how many rounds it expects (`--rounds-estimate`, a required
+positive integer: `run` refuses a launch without it, exit 2) and `search`
+passes the `RoundBudget` it is handed to `drive`. The loop prints the estimate
+at launch and each round's seconds, the cuts it added and the running total,
+and logs one `{"round", "seconds", "cuts", "found"}` record per round. Once
+twice the estimate of rounds have run since the run's start or its last find,
+the run stops (exit 2, naming the estimate and the rounds run). A rerun with a
+raised estimate resumes: the round count and the rounds since the last find
+are read back from the log (the hunt resumes its own search state).
 """
 
 import contextlib
@@ -60,12 +70,12 @@ class Engine(Protocol):
     the candidate is an answer; raises TimeoutError when the checker could not
     decide in time. `cut(candidate, counter)`: bar from the master what the
     round shows, on every cut rule that is on (`counter` is None for an
-    answer). `klass(candidate)`: the answer's class, a hashable that the
+    answer), and return how many cuts it added. `klass(candidate)`: the answer's class, a hashable that the
     oracle's list uses too (symmetric answers share one)."""
 
     def propose(self): ...
     def counter(self, candidate): ...
-    def cut(self, candidate, counter) -> None: ...
+    def cut(self, candidate, counter) -> int: ...
     def klass(self, candidate) -> Hashable: ...
 
 
@@ -137,15 +147,82 @@ class Report:
     reason: str | None = None  # set when the check could not finish
 
 
-def drive(engine, *, deadline=None, on_found=None):
+class BudgetExceeded(Exception):
+    """Twice the estimated rounds have run since the start or the last find."""
+
+
+class RoundBudget:
+    """The run's round count against its estimate. `check` raises
+    `BudgetExceeded` once twice the estimate of rounds have run since the
+    start or the last find; `after_round` prints and logs a round. The count
+    is read back from `log.lines`, so a rerun continues it (and one whose
+    budget is spent stops before it runs a round)."""
+
+    def __init__(self, estimate, log):
+        self.estimate = estimate
+        self.stop_after = 2 * estimate
+        self.log = log
+        self.rounds = 0
+        self.since_find = 0
+        self.cuts = 0
+        for line in log.lines:
+            if "round" in line:
+                self._count(line["found"], line["cuts"])
+
+    def _count(self, found, cuts):
+        self.rounds += 1
+        self.since_find = 0 if found else self.since_find + 1
+        self.cuts += cuts
+
+    def announce(self):
+        resumed = f", resuming after round {self.rounds}" if self.rounds else ""
+        print(
+            f"hunt: expects {self.estimate} rounds; stops after {self.stop_after} "
+            f"rounds with no find{resumed}",
+            flush=True,
+        )
+
+    def check(self):
+        if self.since_find >= self.stop_after:
+            raise BudgetExceeded(
+                f"round budget: {self.since_find} rounds with no find "
+                f"({self.rounds} run) reached twice the estimate of "
+                f"{self.estimate}; if the hunt needs more, raise "
+                f"--rounds-estimate and rerun (it resumes from the log)"
+            )
+
+    def after_round(self, seconds, cuts, found):
+        self._count(found, cuts)
+        self.log.append(
+            {
+                "round": self.rounds,
+                "seconds": round(seconds, 3),
+                "cuts": cuts,
+                "found": found,
+            }
+        )
+        print(
+            f"round {self.rounds}: {seconds:.2f} s, +{cuts} cuts "
+            f"({self.cuts} total){' found' if found else ''}",
+            flush=True,
+        )
+        self.check()
+
+
+def drive(engine, *, deadline=None, on_found=None, budget=None):
     """Rounds until the master has no candidate left: "done"; or "timeout"
     past `deadline` (a `time.monotonic` value) or when the checker times out.
     Returns `(status, rounds)`. `on_found(candidate)` is called for each
-    answer, after its cut."""
+    answer, after its cut. With a `RoundBudget`, each round (its master solve
+    included) is timed, printed and logged, and `BudgetExceeded` is raised
+    when it is spent, before a round that would run past it."""
     rounds = 0
     while True:
         if deadline is not None and time.monotonic() >= deadline:
             return "timeout", rounds
+        if budget is not None:
+            budget.check()
+        began = time.monotonic()
         candidate = engine.propose()
         if candidate is None:
             return "done", rounds
@@ -154,9 +231,11 @@ def drive(engine, *, deadline=None, on_found=None):
             counter = engine.counter(candidate)
         except TimeoutError:
             return "timeout", rounds
-        engine.cut(candidate, counter)
+        cuts = engine.cut(candidate, counter)
         if counter is None and on_found is not None:
             on_found(candidate)
+        if budget is not None:
+            budget.after_round(time.monotonic() - began, cuts, counter is None)
 
 
 def _source(item):
@@ -291,17 +370,36 @@ def add_audit_args(parser):
     )
 
 
+def add_round_args(parser):
+    parser.add_argument(
+        "--rounds-estimate",
+        type=int,
+        help="how many rounds the hunt is expected to take (required); the run "
+        "stops after twice that many with no find",
+    )
+
+
 def _say(message):
     print(f"hunt: refusing to run -- {message}", file=sys.stderr, flush=True)
     return 2
 
 
-def run(hunt, out, config, search, *, audit_seconds=SECONDS):
+def run(hunt, out, config, search, *, rounds_estimate=None, audit_seconds=SECONDS):
     """Start a run: the preflight gate on `out`, the lock and resumable log
-    `out/cegar.jsonl` keyed by `config`, then the soundness check; `search(log)`
-    is called only when it passed (and returns the exit code or None). Exit 2
-    on a refusal, naming why."""
+    `out/cegar.jsonl` keyed by `config` (which leaves the estimate out, so a
+    rerun may raise it), then the soundness check; `search(log, budget)` is
+    called only when it passed (and returns the exit code or None). Exit 2
+    on a refusal, naming why, or when the round budget is spent."""
     out = Path(out)
+    if (
+        not isinstance(rounds_estimate, int)
+        or isinstance(rounds_estimate, bool)
+        or rounds_estimate < 1
+    ):
+        return _say(
+            f"the hunt states no expected round count (got {rounds_estimate!r}): "
+            "pass --rounds-estimate N, a positive integer"
+        )
     try:
         with contextlib.ExitStack() as stack:
             stack.enter_context(preflight_gate(out))
@@ -317,19 +415,24 @@ def run(hunt, out, config, search, *, audit_seconds=SECONDS):
                     f'cut rule "{r.rule}" fails the size-{hunt.audit.size} '
                     f"check on board {hunt.show(r.board)}: {r.why}"
                 )
-            return search(log) or 0
-    except (PreflightRefused, hunt_files.HuntFileError) as error:
+            budget = RoundBudget(rounds_estimate, log)
+            budget.announce()
+            return search(log, budget) or 0
+    except (PreflightRefused, hunt_files.HuntFileError, BudgetExceeded) as error:
         return _say(str(error).removeprefix("hunt: refusing to run -- "))
 
 
 __all__ = [
     "Audit",
     "AuditTimeout",
+    "BudgetExceeded",
     "CutHunt",
     "CutRule",
     "Engine",
     "Report",
+    "RoundBudget",
     "add_audit_args",
+    "add_round_args",
     "audit",
     "audit_key",
     "drive",

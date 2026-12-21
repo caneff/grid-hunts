@@ -90,7 +90,9 @@ from its own: without that file the driver stops a long run
   small board, with every cut on and with each rule off in turn: an unsound
   cut withdrew two U-Bahn results (`a6dd931`, `d6b692f`). A new loop hands it
   its master, checker and named cut rules and the oracle; do not build a
-  scratch loop outside it.
+  scratch loop outside it. It also needs `--rounds-estimate N` and stops (exit
+  2) after 2N rounds with no find, printing each round's seconds and cuts:
+  hunts ran 44 to 51 rounds with no find in the week of 2026-11-22.
 
 - **Profile before tuning the metaheuristic.** In counting shaded 99.85 % of moves died
   on the feasibility check, not the solution count, while temperature and caps

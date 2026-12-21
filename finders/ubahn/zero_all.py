@@ -29,9 +29,17 @@ conditions. A run leaves `OUT/cegar.jsonl`: one record per puzzle
 (`verdict` "found"), per K proved empty ("none") and a last "done",
 "timeout" or "max-found"; a rerun with the same flags resumes.
 
+`--rounds-estimate N` is required: the run prints each round's seconds and cuts
+and stops (exit 2) after 2N rounds since its start or last find; rerun with a
+larger N to go on. The rounds are `{"round": ...}` records of the same log. A
+rerun rebuilds the master from the puzzles found so far, so it runs again the
+no-find rounds of the K that was not yet proved, and the budget counts them
+again.
+
     uv run finders/ubahn/zero_all.py --n 6 --out DIR [--from K] [--to K]
         [--all-kinds] [--asymmetric] [--no-lame] [--max-zeros Z]
         [--max-found F] [--minutes M] [--audit-seconds S]
+        --rounds-estimate N
 """
 
 import argparse
@@ -171,9 +179,11 @@ class Clingo:
 
     def bar_pattern(self, pattern):
         """No network has exactly this nonzero set. Nothing to bar when a kind
-        it holds cannot occur on the board."""
+        it holds cannot occur on the board. Returns whether a rule was added."""
         if pattern <= set(self.has):
             self.forbid([lit if p in pattern else -lit for p, lit in self.has.items()])
+            return True
+        return False
 
     def bar_network(self, net):
         self.forbid([lit if e in net else -lit for e, lit in self.on.items()])
@@ -334,19 +344,27 @@ class ZeroAll:
         return self.check.second(net, nonzero(net, self.n))
 
     def cut(self, net, other):
+        """Bar the pattern's images and, with a second network, the local cuts
+        and each extra cut; returns how many rules that added to the master
+        (an extra cut rule counts as one, whatever it adds)."""
         n = self.n
-        for image in pattern_images(nonzero(net, n), n):
+        added = sum(
             self.master.bar_pattern(image)
+            for image in pattern_images(nonzero(net, n), n)
+        )
         if other is None:
-            return
+            return added
         if "local" not in self.off:
             for f in cell_maps(n):
                 got = self.master.local_cut(map_net(f, net), map_net(f, other))
                 if isinstance(got, int):
                     self.local_cuts += got
+                    added += got
         for name, apply in self.extra.items():
             if name not in self.off:
                 apply(self.master, net, other, n)
+                added += 1
+        return added
 
     def klass(self, net):
         return canon(net, self.n)
@@ -410,7 +428,7 @@ class Enough(Exception):
     """`--max-found` puzzles are listed."""
 
 
-def search(log, a, conditions, extra_cuts):
+def search(log, budget, a, conditions, extra_cuts):
     """K from `--from` to `--to` on the real board, resuming from `log`."""
     n = a.n
     t0 = time.monotonic()
@@ -458,7 +476,9 @@ def search(log, a, conditions, extra_cuts):
             if k in proved:
                 continue
             engine.set_bound(k)
-            status, _ = cegar.drive(engine, deadline=deadline, on_found=on_found)
+            status, _ = cegar.drive(
+                engine, deadline=deadline, on_found=on_found, budget=budget
+            )
             if status == "timeout":
                 say(k=k, verdict="timeout")
                 return
@@ -483,6 +503,7 @@ def main(argv, extra_cuts=None):
     ap.add_argument("--minutes", type=float, default=60)
     ap.add_argument("--nearest-seconds", type=float, default=NEAREST_SECONDS)
     cegar.add_audit_args(ap)
+    cegar.add_round_args(ap)
     a = ap.parse_args(argv)
     if a.to is None:
         a.to = 8 * a.n
@@ -491,13 +512,15 @@ def main(argv, extra_cuts=None):
     config = {
         k: v
         for k, v in vars(a).items()
-        if k not in ("out", "minutes", "audit_seconds", "nearest_seconds")
+        if k
+        not in ("out", "minutes", "audit_seconds", "nearest_seconds", "rounds_estimate")
     }
     return cegar.run(
         hunt,
         a.out,
         config,
-        lambda log: search(log, a, conditions, extra_cuts),
+        lambda log, budget: search(log, budget, a, conditions, extra_cuts),
+        rounds_estimate=a.rounds_estimate,
         audit_seconds=a.audit_seconds,
     )
 
