@@ -218,3 +218,18 @@ ranges, and the ranges limit covers all its values together). They are kept
 in the browser's localStorage and sent with each board. Checked on the fork:
 a cap of 7 reads "networks: 7+ (stopped at the cap of 7)"; a second send
 reads "using the light-blue marks: 64 cells, 0 lines".
+
+## Slow-bahn (2026-12-22)
+
+A 7x7 whose only clue is one slow thermometer through 32 outside cells: no
+givens, one network (Chris's puzzle, found by editing a hunted board and
+adding c3 branches and c7 branches to its thermometer).
+
+- Record: `slow-bahn.json` (the thermometer from the bulb, its numbers, the
+  network). `thermo_solve.py` on clingo finds one network and rules out a
+  second; no second engine has checked it.
+- Penpa+: `slow-bahn-penpa.txt` (solve link with the answer check; the full
+  answer passes it and the answer less one line does not) and
+  `slow-bahn-penpa-edit.txt` (edit link). Title "Slow-bahn", author ChinStrap.
+- SudokuPad: sudokupad-art `puzzles/slow_bahn/` (v1, Null-Bahn #0's look).
+  Short link: https://sudokupad.app/xkkdjkgeeg?setting-nogrid=true
