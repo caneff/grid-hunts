@@ -57,7 +57,7 @@
     close.textContent = '\u00d7'
     close.setAttribute('aria-label', 'Close')
     close.style.cssText = 'position:absolute;top:4px;right:6px;border:0;background:none;cursor:pointer;' +
-      'font:18px/1 inherit;color:inherit'
+      'font-size:18px;line-height:1;color:inherit'
     close.onclick = () => {
       closed = true
       offer.remove()
