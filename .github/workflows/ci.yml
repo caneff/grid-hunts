@@ -121,5 +121,5 @@ jobs:
       - name: Probe the remote cache
         if: always()
         run: |
-          PANTS_LOCAL_CACHE=false PANTS_REMOTE_CACHE_WARNINGS=every_time PANTS_REMOTE_CACHE_READ=true PANTS_REMOTE_CACHE_WRITE=true \
+          PANTS_LOCAL_CACHE=false PANTS_REMOTE_CACHE_WARNINGS=always PANTS_REMOTE_CACHE_READ=true PANTS_REMOTE_CACHE_WRITE=true \
             pants -ldebug test finders/ubahn/test_zero_all.py -- -m 'not slow' 2>&1 | grep -i -E "remote|cache|ghac|opendal|✓|✕|error" | cut -c1-300 | head -60
