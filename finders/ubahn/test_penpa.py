@@ -88,33 +88,33 @@ want_dividers = {
 } | {f"{S + (x - 1) + 5 * 12},{S + x + 5 * 12}": 2 for x in range(2, 10)}
 
 
-def test_the_fixture_links_decode_to_a_12_10_and_14_board():
-    small = read("ubahn-6x6-blank.txt")
-    mid = read("ubahn-8x8-null-bahn.txt")
-    big = read("ubahn-10x10-made-up.txt")
-    assert (mid.nx, small.nx, big.nx) == (12, 10, 14), (
-        "the fixture links decode to a 12, 10 and 14 board"
+def test_the_6x6_8x8_and_10x10_fixture_links_decode_to_a_10_12_and_14_wide_table():
+    six = read("ubahn-6x6-blank.txt")
+    eight = read("ubahn-8x8-null-bahn.txt")
+    ten = read("ubahn-10x10-made-up.txt")
+    assert (six.nx, eight.nx, ten.nx) == (10, 12, 14), (
+        "the fixture links decode to a 10, 12 and 14 wide table (board plus four number strips)"
     )
-    assert (mid.center[0], small.center[0], big.center[0]) == (375, 286, 476), (
-        "the fixture headers' centre points are 375, 286 and 476"
+    assert (six.center[0], eight.center[0], ten.center[0]) == (286, 375, 476), (
+        "the fixture headers' centre points are 286, 375 and 476"
     )
     assert all(
         d.canvas == ((d.nx + 1) * d.size, (d.ny + 1) * d.size)
-        for d in (mid, small, big)
+        for d in (six, eight, ten)
     ), "a fixture canvas is (n + 1) cell sizes square"
-    assert len(mid.number) == 19 and len(mid.symbol) == 7, (
+    assert len(eight.number) == 19 and len(eight.symbol) == 7, (
         "the 8x8 link holds 19 outside numbers and 7 cross icons"
     )
-    assert not mid.answer, "the 8x8 puzzle link carries no answer"
-    big_numbers = numbers_of(big, 4, 10, 10)
+    assert not eight.answer, "the 8x8 puzzle link carries no answer"
+    ten_numbers = numbers_of(ten, 4, 10, 10)
     assert (
-        sum(n is not None for part in big_numbers for row in part for n in row) == 80
+        sum(n is not None for part in ten_numbers for row in part for n in row) == 80
     ), "the 10x10 link holds 80 outside numbers"
     assert all(
         got is None or got == want
         for got_rows, want_rows in zip(
-            big_numbers,
-            kind_counts(edges_of(big, 4), 10, 10, RULED),
+            ten_numbers,
+            kind_counts(edges_of(ten, 4), 10, 10, RULED),
             strict=True,
         )
         for got_row, want_row in zip(got_rows, want_rows, strict=True)

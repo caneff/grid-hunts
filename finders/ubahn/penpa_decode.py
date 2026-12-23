@@ -13,7 +13,7 @@ import zlib
 
 # The note's § 1.2 table, plain side then token, in application order. Typed
 # out again here on purpose: the encoder's copy is checked against it by the
-# published links decoding at all.
+# fixture links (`fixtures/ubahn-*.txt`) decoding at all.
 TABLE = [
     ("z", "zZ"),
     ('"qa"', "z9"),
