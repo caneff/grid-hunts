@@ -23,17 +23,14 @@ jobs:
   # only by the nightly run: the newer run diffs against that push, not past it.
   # The Pants launcher runs the test suites (`pants test`), serves the
   # narrowed run's selection and the edge check (pants.toml, docs/pants.md); a
-  # CI run restores results from the Actions cache (#302), and the nightly
-  # run passes `--force` besides.
+  # CI run restores Pants's result store from the Actions cache (#302,
+  # docs/pants.md § CI keeps results between runs), and the nightly run passes
+  # `--force` besides.
   check:
     runs-on: ubuntu-latest
     # The longest run seen was about 6 minutes; a hung suite should not hold the
     # runner for GitHub's 6-hour default.
     timeout-minutes: 30
-    env:
-      # Set before `init-pants` writes the store address into the env, whose
-      # bootstrap validates the address against this provider (#302).
-      PANTS_REMOTE_PROVIDER: experimental-github-actions-cache
     steps:
       # Full history: --changed diffs against a base commit.
       - uses: actions/checkout@v4
@@ -75,18 +72,10 @@ jobs:
         with:
           gha-cache-key: v0
           named-caches-hash: ${{ hashFiles('pants.toml') }}
-          # Points Pants's remote store at the Actions cache (#302;
-          # docs/pants.md § CI keeps results between runs).
-          experimental-remote-cache-via-gha: "true"
-
-      # The cache service v2 settings a `run:` step does not see; the Pants
-      # backend (OpenDAL) reads them from the env.
-      - name: Expose the Actions cache service to Pants
-        uses: actions/github-script@v8
-        with:
-          script: |
-            for (const k of ['ACTIONS_RESULTS_URL', 'ACTIONS_CACHE_SERVICE_V2'])
-              if (process.env[k]) core.exportVariable(k, process.env[k]);
+          # Saves and restores Pants's local store (the suites' results) in
+          # the Actions cache; a miss or a failed restore only means a run
+          # with an empty store.
+          cache-lmdb-store: "true"
 
       - name: Gate (check)
         env:
@@ -96,12 +85,6 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
         run: |
-          # Pants's remote cache is on only when the runner gave a cache
-          # address: an empty `remote_store_address` is an option error, and a
-          # cache must never fail a run.
-          if [ -n "$PANTS_REMOTE_STORE_ADDRESS" ]; then
-            export PANTS_REMOTE_CACHE_READ=true PANTS_REMOTE_CACHE_WRITE=true
-          fi
           full() {
             uvx --from rust-just just check; rc=$?
             echo "widened: $1"; return $rc
@@ -116,10 +99,3 @@ jobs:
               else full "no base commit $BEFORE in the clone"; fi ;;
             *) uvx --from rust-just just check ;;
           esac
-
-      # TEMPORARY probe (#302): show Pants's own cache warnings, which the gate hides.
-      - name: Probe the remote cache
-        if: always()
-        run: |
-          PANTS_LOCAL_CACHE=false PANTS_REMOTE_CACHE_WARNINGS=always PANTS_REMOTE_CACHE_READ=true PANTS_REMOTE_CACHE_WRITE=true \
-            pants -ldebug test finders/ubahn/test_zero_all.py -- -m 'not slow' 2>&1 | grep -i -E "remote|cache|ghac|opendal|✓|✕|error" | cut -c1-300 | head -60
