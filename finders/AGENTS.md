@@ -45,6 +45,7 @@ because the checker reads them and nothing under `docs/research/` does
 | Separating-line walk over legal line shapes | `finders/halver/halver_shapes.py` (`separating_paths`) |
 | Connectivity as a flow or spanning-tree encoding, or BFS depth from the lowest cell (CP-SAT; BFS beat flow in one run per size, `docs/research/2026-12-09-gemini-review-verdicts.md` § 5b) | `finders/counting_shaded/shapes.py`, `connected.py`, `gridenum.py` (`add_connectivity`) |
 | Connectivity as lazy cuts (PySAT CaDiCaL; the IPASIR-UP propagator is archived) | `finders/ubahn/sat_model.py` (`cut_clauses`), `hybrid_sat.py` |
+| One uniqueness proof timed on two engines, CP-SAT flow against PySAT lazy cuts (fillomino, isofill; by hand, outside both gates; #19): `time_uniqueness.py run\|report` refuses a disagreement between two finished engines, and the CP-SAT models load from a `caneff/sudokumaker-custom-constraints` checkout (`--source`); run of record `docs/research/2026-10-13-uniqueness-engine-timing/` | `finders/engine_timing/` |
 | Grid and clues solved together in one model | `finders/counting_shaded/joint.py`, `jointharvest.py` |
 | Bounded solution counter plus local search | `finders/counting_shaded/shapes.py` (`climb`), `harvest.py` |
 | Hot loop in C through `ctypes`, with a parity test | `finders/counting_shaded/fastclimb.py`, `finders/halver/halver_brute_c.py` |

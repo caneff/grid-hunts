@@ -131,6 +131,10 @@ from its own: without that file the driver stops a long run
   component layout and the solver finds another — 2073 cuts in 120s with no
   connected shape, against 77s for single-commodity flow. Size the flow domains
   to the real maximum, not to the cell count.
+  Not a rule for every shape: on fillomino and isofill uniqueness proofs, one
+  worker each, lazy cuts on a SAT engine beat CP-SAT flow by 9x to
+  2800x (median 119x on fillomino; `docs/research/2026-10-13-uniqueness-engine-timing/`, for
+  its fixtures, limits and load). Time both before choosing.
 
 ## Counting what you found
 
