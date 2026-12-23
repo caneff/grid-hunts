@@ -10,7 +10,8 @@ centres in the line type's colour, its two ends ringed, and each marked
 line in `DROP_COLOR`, the second colour every line type shares. `link` mints a short
 link of `doc` with every cell's entries cleared and, given a solution, its
 digits entered; SudokuMaker has no halvers, so the picture is what shows them.
-`mark` reads a `marks.json` entry as a condition on those variables
+`counts` names `halvers`, the halver cells, and `halvers_1` to `halvers_9`,
+the halver cells holding that digit, for `query.py max`. `mark` reads a `marks.json` entry as a condition on those variables
 (`condition`).
 
 For a `HalverModel` already built, hinted or grown line by line (the halver
@@ -92,6 +93,28 @@ class HalverQuery:
             for i in range(N * N)
         ]
         return mint(doc)
+
+    def counts(self, model, variables):
+        """`halvers` and `halvers_<d>` as sums over `variables`'s halver flags;
+        each flag-and-digit cell is a Bool equal to its flag AND its digit."""
+        cells = [(r, c) for r in range(N) for c in range(N)]
+        flag = {cell: variables[f"h_{cell_name(cell)}"] for cell in cells}
+        counts = {"halvers": sum(flag.values())}
+        for d in range(1, N + 1):
+            held = []
+            for cell in cells:
+                digit = variables[cell_name(cell)]
+                is_d = model.NewBoolVar("")
+                model.Add(digit == d).OnlyEnforceIf(is_d)
+                model.Add(digit != d).OnlyEnforceIf(is_d.Not())
+                both = model.NewBoolVar("")
+                model.AddBoolAnd([flag[cell], is_d]).OnlyEnforceIf(both)
+                model.AddBoolOr([flag[cell].Not(), is_d.Not()]).OnlyEnforceIf(
+                    both.Not()
+                )
+                held.append(both)
+            counts[f"halvers_{d}"] = sum(held)
+        return counts
 
     def mark(self, entry):
         """The `marks.json` entry as a condition (`halver_rules.MARK_KINDS`)."""

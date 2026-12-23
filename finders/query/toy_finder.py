@@ -6,14 +6,17 @@ to end on a model small enough to reason about by hand. The board file is
 JSON:
 
     {"width": 3, "clues": [[0, 1]], "hold_after_builds": 1, "mint_fails": true,
-     "hard_without": [0, 1]}
+     "hard_without": [0, 1], "counts": true, "count_clash": true}
 
 A row of `width` cells, each 1..width, all different; each clue `[i, d]`
 pins cell i to digit d. `hold_after_builds` (optional) makes every `build`
 after that many sleep for a minute, so a test can kill a run between two
 questions. `hard_without` (optional) names a clue: a `build` that leaves it
 out also carries a market-split puzzle no short time limit solves, so a test
-can time out one solve while the others finish. A marked clue's cell is shaded. The toy has no `link` hook
+can time out one solve while the others finish. `counts` (optional) gives the
+toy a `counts` hook: `evens`, the cells holding an even digit, and `weighted`,
+the sum of (i + 1) times cell i; `count_clash` also names a count `c0`, a
+variable's name. A marked clue's cell is shaded. The toy has no `link` hook
 unless `mint_fails` is set, when it has one that always raises, standing in
 for a mint that fails.
 """
@@ -49,6 +52,9 @@ class ToyRow:
         self._hard_without = tuple(board.get("hard_without", ()))
         if board.get("mint_fails"):
             self.link = self.failing_link
+        if board.get("counts"):
+            self.counts = self.toy_counts
+        self._clash = board.get("count_clash", False)
 
     def build(self, clues):
         self._builds += 1
@@ -75,6 +81,20 @@ class ToyRow:
         if solution is not None:
             for i in range(self.width):
                 canvas.digit(0, i, solution[f"c{i}"])
+
+    def toy_counts(self, model, variables):
+        odd = []
+        for i in range(self.width):
+            parity = model.NewIntVar(0, 1, f"parity{i}")
+            model.AddModuloEquality(parity, variables[f"c{i}"], 2)
+            odd.append(parity)
+        counts = {
+            "evens": self.width - sum(odd),
+            "weighted": sum((i + 1) * variables[f"c{i}"] for i in range(self.width)),
+        }
+        if self._clash:
+            counts["c0"] = counts["evens"]
+        return counts
 
     def failing_link(self, solution):
         raise OSError("mint refused: the toy's injected failure")

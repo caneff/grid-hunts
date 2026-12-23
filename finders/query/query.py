@@ -4,7 +4,7 @@ solution, what its solutions are, how high a named value can reach, and
 which clues it stays unique without, for any CP-SAT finder.
 
     uv run finders/query/query.py FINDER BOARD QUESTION... --out DIR
-        [--condition FILE]... [--marks FILE] [--limit N] [--max KEY]
+        [--condition FILE]... [--marks FILE] [--limit N] [--max NAME]
         [--time-limit S]
 
 FINDER is a finder's name, read as `finders/<name>/query_finder.py`, or the
@@ -33,6 +33,11 @@ The finder module's `load(board_path)` reads BOARD and returns the finder:
                                 board with `solution`, None for the board alone
     mark(entry)                 optional: a `marks.json` entry as a condition
                                 (`conditions.py`), for `--marks`
+    counts(model, variables)    optional: integer counts over `variables`, as
+                                {name: linear expression on `model`}, for
+                                `--max` to climb. A name that is also a
+                                variable's is refused. A count is never a
+                                solution value: only `max` sees it
 
 A solution is a {name: value} dict. Each answer is written the moment it is
 found: its picture `DIR/<k>-<question>.png` (k counts answers from 1), its links (when the finder has
@@ -65,7 +70,8 @@ never read as feasible, infeasible or unique.
   (capped) when `--limit` solutions (10 unless given) were found, `timeout`
   (capped). Reaching the limit is capped even when no other solution exists:
   the run never asked.
-- max: the largest value of the variable `--max` names, climbed with `Gt`,
+- max: the largest value of the variable or count `--max` names, climbed
+  (`Gt` for a variable, a bound on the count's own variable for a count),
   each step a fresh model asked for a solution above the best so far. Each
   improving solution is a `witness` answer (capped), written as it is
   found, so a killed climb keeps its best; then one closing answer: `max`
@@ -73,7 +79,8 @@ never read as feasible, infeasible or unique.
   (capped) when a step reached its time limit, with the best found so far;
   `infeasible` when the board has no solution. Each line carries `key` and
   `value` (None with no solution); the picture is the witness solution, the
-  value in a caption below the board.
+  key and value in a caption below the board. A count's solutions hold the
+  board's own variables only.
 - drop-one: the whole board is asked `unique` once; then for each clue in
   turn, the board rebuilt through `build` with that clue left out is asked
   for a solution that differs from the board's own: one answer per clue,
@@ -240,26 +247,69 @@ def enumerate_solutions(finder, limit, time_limit):
     yield Answer("limit", fields={"count": len(found)})
 
 
+def count_exprs(finder, model, variables):
+    """The finder's counts on `model`, {name: expression}; a ValueError when a
+    count is named like a variable."""
+    hook = getattr(finder, "counts", None)
+    counts = hook(model, variables) if hook is not None else {}
+    clash = [k for k in counts if k in variables]
+    if clash:
+        raise ValueError(f"count {clash[0]!r} has the name of a variable")
+    return counts
+
+
+def require_max_key(finder, key):
+    """A ValueError when `key` is neither a variable nor a count of `finder`;
+    it lists the finder's counts."""
+    model, variables = finder.build(finder.clues)
+    counts = count_exprs(finder, model, variables)
+    if key in variables or key in counts:
+        return
+    listing = f"; its counts are: {', '.join(counts)}" if counts else ""
+    raise ValueError(f"no variable {key!r} in the finder's model{listing}")
+
+
+def climb_model(finder, key, best_value):
+    """A fresh model asking for `key` above `best_value` (when not None), and
+    the variables to solve over: for a count, `key` is added to them, as the
+    variable equal to the count."""
+    model, variables = finder.build(finder.clues)
+    counts = count_exprs(finder, model, variables)
+    if key in counts:
+        total = model.NewIntVar(-(2**31), 2**31 - 1, key)
+        model.Add(total == counts[key])
+        if best_value is not None:
+            model.Add(total > best_value)
+        return model, {**variables, key: total}, True
+    if best_value is not None:
+        model.AddBoolAnd(
+            [conditions.literal(model, variables, conditions.Gt(key, best_value))]
+        )
+    return model, variables, False
+
+
 def climb(finder, key, time_limit):
-    def answer(status, best):
-        value = best[0][key] if best else None
+    def answer(status, best, value):
         caption = None
         if value is not None:
             capped = status not in VERDICTS
             caption = f"{key} = {value}" + (", capped" if capped else "")
         return Answer(status, best, {"key": key, "value": value}, caption=caption)
 
-    best = []
+    best, value = [], None
     while True:
-        above = [conditions.Gt(key, best[0][key])] if best else []
-        status, solutions = solve("max", *build_with(finder, above), time_limit)
+        model, variables, is_count = climb_model(finder, key, value)
+        status, solutions = solve("max", model, variables, time_limit)
         if status != "found":
             break
+        value = solutions[0][key]
+        if is_count:
+            solutions = [{k: v for k, v in solutions[0].items() if k != key}]
         best = solutions
-        yield answer("witness", best)
+        yield answer("witness", best, value)
     if status == "infeasible":
         status = "max" if best else "infeasible"
-    yield answer(status, best)._replace(summary=True)
+    yield answer(status, best, value)._replace(summary=True)
 
 
 DROP_VERDICT = {"found": "needed", "infeasible": "droppable"}
@@ -409,7 +459,7 @@ def main(argv):
     parser.add_argument("--condition", type=Path, action="append", default=[])
     parser.add_argument("--marks", type=Path)
     parser.add_argument("--limit", type=count)
-    parser.add_argument("--max", dest="max_key", metavar="KEY")
+    parser.add_argument("--max", dest="max_key", metavar="NAME")
     parser.add_argument("--time-limit", type=positive, default=DEFAULT_TIME_LIMIT)
     args = parser.parse_args(argv)
     if (args.out / "answers.jsonl").exists():
@@ -431,10 +481,10 @@ def main(argv):
         finder = load_finder(args.finder, args.board)
         marks = read_marks(finder, args.condition, args.marks) if asks_forced else []
         keys = [k for cond, _ in marks for k in conditions.keys(cond)]
-        if args.max_key is not None:
-            keys.append(args.max_key)
         if keys:
             conditions.require(finder.build(finder.clues)[1], keys)
+        if args.max_key is not None:
+            require_max_key(finder, args.max_key)
     except ValueError as error:
         parser.error(str(error))
     args.out.mkdir(parents=True, exist_ok=True)

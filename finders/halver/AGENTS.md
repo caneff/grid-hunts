@@ -7,7 +7,8 @@ every finder shares stay there.
 suite of its own: `halver_rules.py` the CP-SAT board model (digits, one
 halver per house, doubled values), `Line` and cell naming, asking no
 question itself: `halver_query.py`'s `uniqueness` and `holds` ask the
-board-question driver (#98); `halver_brute.py` the independent
+board-question driver (#98) and names the counts `query.py max` climbs
+(`halvers`, `halvers_1` to `halvers_9`, #109); `halver_brute.py` the independent
 backtracking search, which shares no code with the model, and
 `halver_brute_c.py` the same search in C (`halver_brute.c`, built with
 the system gcc into a git-ignored `target/`), which the lockout check

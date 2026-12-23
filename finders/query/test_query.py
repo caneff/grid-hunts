@@ -12,6 +12,7 @@ max tests climb boards whose largest value is known by hand.
 
 import contextlib
 import io
+import itertools
 import json
 import signal
 import subprocess
@@ -645,3 +646,87 @@ def test_solve_and_read_entries_keep_their_docstring():
     # halver_query reads marks through read_entries; the tests call solve.
     for symbol in (query.solve, query.read_entries):
         assert symbol.__doc__, f"{symbol.__name__} lost its docstring"
+
+
+def brute_max(width, clues, score):
+    """The largest `score` of a permutation of 1..width meeting every clue."""
+    return max(
+        score(p)
+        for p in itertools.permutations(range(1, width + 1))
+        if all(p[i] == d for i, d in clues)
+    )
+
+
+COUNT_SCORES = {
+    "evens": lambda p: sum(1 for x in p if x % 2 == 0),
+    "weighted": lambda p: sum((i + 1) * x for i, x in enumerate(p)),
+}
+
+
+def test_max_over_a_count_equals_brute_force():
+    """A count is climbed like a variable: same statuses, `key` and `value`;
+    the witness holds the board's own variables, not the count, and its
+    caption names the count and its value."""
+    clues = [[0, 1]]
+    with tempfile.TemporaryDirectory() as tmp:
+        b = board(tmp, width=5, clues=clues, counts=True)
+        for name, score in COUNT_SCORES.items():
+            out = Path(tmp) / name
+            r = cli(b, out, "max", extra=["--max", name])
+            assert r.returncode == 0, r.stderr
+            *climbed, answer = answers(out)
+            want = brute_max(5, clues, score)
+            assert (answer["status"], answer["label"]) == ("max", "complete"), answer
+            assert (answer["key"], answer["value"]) == (name, want), answer
+            assert all(a["status"] == "witness" for a in climbed), climbed
+            (witness,) = answer["solutions"]
+            assert set(witness) == {f"c{i}" for i in range(5)}, witness
+            cells = [witness[f"c{i}"] for i in range(5)]
+            assert score(cells) == want, witness
+            assert f"{name} = {want}" in r.stdout, r.stdout
+            image = Image.open(out / answer["picture"]).convert("RGB")
+            assert image.height == CELL + 2 * MARGIN + CAPTION_HEIGHT, image.size
+
+
+def test_max_over_a_count_times_out_capped():
+    with tempfile.TemporaryDirectory() as tmp:
+        b = board(tmp, width=5, clues=[], counts=True)
+        out = Path(tmp) / "out"
+        r = cli(b, out, "max", extra=["--max", "evens", "--time-limit", "1e-9"])
+        assert r.returncode == 0, r.stderr
+        (answer,) = answers(out)
+        assert (answer["status"], answer["label"]) == ("timeout", "capped"), answer
+        assert (answer["key"], answer["value"]) == ("evens", None), answer
+
+
+def test_a_finder_with_counts_answers_the_other_questions_as_before():
+    with tempfile.TemporaryDirectory() as tmp:
+        plain = board(tmp, width=4, clues=[[0, 1], [3, 4]])
+        counted = Path(tmp) / "counted.json"
+        counted.write_text(
+            json.dumps({"width": 4, "clues": [[0, 1], [3, 4]], "counts": True})
+        )
+        questions = ("feasible", "unique", "enumerate", "drop-one")
+        outs = {}
+        for name, path in (("plain", plain), ("counted", counted)):
+            out = Path(tmp) / name
+            r = cli(path, out, *questions)
+            assert r.returncode == 0, r.stderr
+            outs[name] = [
+                {k: v for k, v in a.items() if k != "picture"} for a in answers(out)
+            ]
+        assert outs["plain"] == outs["counted"]
+        assert outs["plain"], "no answers"
+
+
+def test_max_refusals_for_counts():
+    with tempfile.TemporaryDirectory() as tmp:
+        b = board(tmp, width=3, clues=[], counts=True)
+        r = cli(b, Path(tmp) / "a", "max", extra=["--max", "nope"])
+        assert r.returncode == 2, r.stderr
+        assert "no variable 'nope'" in r.stderr, r.stderr
+        assert "evens, weighted" in r.stderr, r.stderr
+        clash = board(tmp, width=3, clues=[], counts=True, count_clash=True)
+        r = cli(clash, Path(tmp) / "b", "max", extra=["--max", "evens"])
+        assert r.returncode == 2 and "count 'c0' has the name of a variable" in r.stderr
+        assert not any((Path(tmp) / x).exists() for x in "ab")
