@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Penpa+ solver bridge
 // @namespace    grid-hunts
-// @version      5
+// @version      6
 // @description  Put the local solver's card on the Penpa+ setting page
 // @match        https://chinstrap45.github.io/penpa-edit/*
 // @match        https://swaroopg92.github.io/penpa-edit/*
@@ -17,6 +17,7 @@
   'use strict'
   const BASE = 'http://localhost:8765/'
   let offer
+  let closed = false
 
   const up = () => fetch(BASE + 'ping').then((response) => response.ok, () => false)
 
@@ -33,7 +34,7 @@
   }
 
   const show = () => {
-    if (offer) return
+    if (offer || closed) return
     offer = document.createElement('div')
     offer.id = 'penpa-bridge-down'
     offer.style.cssText = 'position:fixed;top:160px;right:24px;z-index:900;width:320px;box-sizing:border-box;padding:10px;' +
@@ -51,7 +52,18 @@
     start.textContent = 'Start server'
     start.style.cssText = 'display:inline-block;margin-top:8px;padding:8px 12px;text-decoration:none;' +
       'border-radius:4px;background:var(--ui-accent,#3b6fb6);color:#fff'
-    offer.append(text, start)
+    const close = document.createElement('button')
+    close.type = 'button'
+    close.textContent = '\u00d7'
+    close.setAttribute('aria-label', 'Close')
+    close.style.cssText = 'position:absolute;top:4px;right:6px;border:0;background:none;cursor:pointer;' +
+      'font:18px/1 inherit;color:inherit'
+    close.onclick = () => {
+      closed = true
+      offer.remove()
+      offer = undefined
+    }
+    offer.append(close, text, start)
     document.body.append(offer)
   }
 
