@@ -432,6 +432,23 @@ test('with no receiver the card offers Start server and comes back when one answ
   }
 }, ready))
 
+test('the offer closes with its × for the page visit and the card still loads when a receiver answers', () => withPage(async (page) => {
+  await page.addScriptTag({ content: loaderFor(`http://localhost:${DOWN_PORT}`) })
+  const offer = page.locator('#penpa-bridge-down')
+  await offer.waitFor()
+  await offer.getByRole('button', { name: 'Close' }).click()
+  assert.equal(await offer.count(), 0)
+  await page.waitForTimeout(2500)
+  assert.equal(await offer.count(), 0, 'the next check does not bring it back')
+
+  const receiver = await startReceiver()
+  try {
+    await page.locator('#penpa-bridge-card').getByRole('button', { name: 'Find all + candidates' }).waitFor()
+  } finally {
+    receiver.kill()
+  }
+}, ready))
+
 test('the solve link opens with no marks, takes the network as its answer and leaves the board', () => withPage(async (page) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await setUp(page)
