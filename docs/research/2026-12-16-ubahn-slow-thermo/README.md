@@ -231,5 +231,7 @@ adding c3 branches and c7 branches to its thermometer).
 - Penpa+: `slow-bahn-penpa.txt` (solve link with the answer check; the full
   answer passes it and the answer less one line does not) and
   `slow-bahn-penpa-edit.txt` (edit link). Title "Slow-bahn", author ChinStrap.
+- Penpa+ short link: https://tinyurl.com/2y94bcj3 (made 2026-12-22; its
+  redirect checked equal to the link in `slow-bahn-penpa.txt`).
 - SudokuPad: sudokupad-art `puzzles/slow_bahn/` (v1, Null-Bahn #0's look).
   Short link: https://sudokupad.app/xkkdjkgeeg?setting-nogrid=true
