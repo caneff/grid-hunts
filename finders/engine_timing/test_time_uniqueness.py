@@ -4,6 +4,7 @@ uv run pytest finders/engine_timing/test_time_uniqueness.py
 """
 
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -142,6 +143,16 @@ def test_report_refuses_a_disagreement():
             row("a", "cpsat", "unique", 1.0, ((1,),)),
             row("a", "pysat-lazy", "unique", 1.0, ((2,),)),
         ],
+        # Only the status differs: a not-unique board has no grid to compare.
+        [
+            row("a", "cpsat", "not_unique", 1.0),
+            row("a", "pysat-lazy", "unique", 1.0, ((1,),)),
+        ],
+        # Same fixture name, not the same problem.
+        [
+            row("a", "cpsat", "unique", 1.0, ((1,),), digest="x"),
+            row("a", "pysat-lazy", "unique", 1.0, ((1,),), digest="y"),
+        ],
     ):
         try:
             tu.report(bad)
@@ -272,3 +283,61 @@ def test_readme_tables_are_the_report_of_the_committed_rows():
     )
     rows = tu._read_rows(sorted((note / "timings").glob("*.jsonl")))
     assert tu.report(rows).rstrip("\n") in (note / "README.md").read_text()
+
+
+def test_report_command_exits_1_on_a_disagreement_and_0_otherwise(tmp_path, capsys):
+    def write(name, *rows):
+        path = tmp_path / name
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return str(path)
+
+    good = write(
+        "good.jsonl",
+        row("a", "cpsat", "unique", 2.0, ((1,),)),
+        row("a", "pysat-lazy", "unique", 1.0, ((1,),)),
+    )
+    bad = write(
+        "bad.jsonl",
+        row("a", "cpsat", "unique", 2.0, ((1,),)),
+        row("a", "pysat-lazy", "not_unique", 1.0),
+    )
+    assert tu.main(["report", good]) == 0
+    assert "2.0x" in capsys.readouterr().out
+    assert tu.main(["report", bad]) == 1
+    assert "DISAGREEMENT" in capsys.readouterr().err
+
+
+def test_run_command_resumes_from_its_progress_file(tmp_path, capsys):
+    fixture = fixture_file(tmp_path, "one", {"grid": [[1]], "clues": []})
+    progress = tmp_path / "rows.jsonl"
+    command = [
+        "run", "--puzzle", "fillomino", "--engine", "pysat-lazy",
+        "--limit", "30", "--progress", str(progress), str(fixture),
+    ]  # fmt: skip
+    assert tu.main(command) == 0
+    first = progress.read_text()
+    assert json.loads(first)["status"] == "unique"
+    assert tu.main(command) == 0
+    assert progress.read_text() == first
+
+
+def test_source_commit_marks_an_uncommitted_model_file(tmp_path):
+    def git(*args):
+        subprocess.run(
+            ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t",
+             *args],
+            check=True, capture_output=True,
+        )  # fmt: skip
+
+    git("init", "-q")
+    for name in (*tu.MODEL_FILES, *tu.MODEL_DEPENDENCIES):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x = 1\n")
+    git("add", ".")
+    git("commit", "-qm", "models")
+    clean = tu.source_commit(tmp_path)
+    assert "+dirty" not in clean
+    for name in (*tu.MODEL_FILES, *tu.MODEL_DEPENDENCIES):
+        (tmp_path / name).write_text("x = 2\n")
+        assert tu.source_commit(tmp_path) == f"{clean}+dirty", name
+        git("checkout", "--", name)

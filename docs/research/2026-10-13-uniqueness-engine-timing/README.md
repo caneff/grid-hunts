@@ -12,12 +12,13 @@ in `timings/`, and `run.sh` is the run of record.
   fixtures (9x9, both finished on every one; the range is 29.5x to 2785.9x).
 - **Isofill: PySAT lazy cuts is faster**, 9.0x on `gen.json` (15.3 s against
   1.7 s) and 135.8x on `gen_24g.json` (304.9 s against 2.2 s). Two fixtures
-  are too few for a median: the factor grows with how hard CP-SAT finds the
-  board.
+  are too few for a median (the table's last line prints one anyway): the
+  factor grows with how hard CP-SAT finds the board.
 - Both engines' verdicts agree on every fixture where both finished (`report`
-  refuses otherwise), and each engine's uniqueness call is checked against
+  refuses otherwise). The PySAT engines' uniqueness calls are checked against
   brute force on small boards (fillomino 3x3: 38 grids) by the suites in
-  `finders/engine_timing/`.
+  `finders/engine_timing/`; the CP-SAT models carry their own brute-force
+  self-checks in the other repo (`generate.py`'s `self_check`).
 
 ## How it was run
 
@@ -36,11 +37,26 @@ in `timings/`, and `run.sh` is the run of record.
   were not re-timed.
 - The isofill CP-SAT rows were **re-timed** at `59f43e30`: the model changed
   after the first run (the region's root is pinned to the digit's first cell).
-  The first run on the old model read `unique` at 660.9 s on `gen.json` and a
-  timeout on `gen_24g.json`; the table below is the run on the current model.
-  The adapter was also updated to that repo's `Board.of` signatures.
+  The first run on the old model read `unique` at 660.9 s on `gen.json` (its
+  two solves summed past the 600 s limit) and a timeout on `gen_24g.json`;
+  the table below is the run on the current model.
 - PySAT rows were not re-timed: the PySAT engines do not read the other repo.
   Their `load1` is the 1-minute load of the run.
+
+## Fixtures
+
+- `fillomino-seed03` to `-seed14` (and `-drop1`, the same set with one clue
+  taken out) are **new boards**, made by `make_fillomino_fixtures.py` on the
+  PySAT engine: they are not the twelve boards behind
+  `docs/research/fillomino-cpsat.md` in the other repo (21 to 31 clues here
+  against 29 to 36 there), so their times do not compare with that note's
+  0.29 to 68.85 s.
+- `fillomino-baseline-9x9-cap9-seed*` and `-cap12-seed*` are the 19 fixtures
+  of the other repo's `examples/fillomino/OPTIMIZATION_LOG.md`, by name.
+- `fillomino-shipped-gen` is a copy of a shipped `gen.json`; it differs from
+  the checkout's `examples/fillomino/gen.json` today.
+- `isofill-gen` and `isofill-gen_24g` are the other repo's `gen.json` and
+  `gen_24g.json`.
 
 ## Tables
 

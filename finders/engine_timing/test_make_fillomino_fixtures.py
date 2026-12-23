@@ -7,6 +7,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fillomino_sat
 import make_fillomino_fixtures as mk
@@ -75,9 +77,10 @@ def test_a_strip_that_times_out_is_refused():
         fillomino_sat.uniqueness = real
 
 
-def test_a_grid_search_that_times_out_is_refused():
-    try:
-        mk.make(9, 3, never_dull, 0.001)
-    except TimeoutError:
-        return
-    raise AssertionError("a grid search with no verdict was retried away")
+def test_a_grid_search_that_times_out_is_refused(monkeypatch):
+    def out_of_time(*args, **kwargs):
+        raise TimeoutError("the limit ended the search")
+
+    monkeypatch.setattr(fillomino_sat, "grids", out_of_time)
+    with pytest.raises(TimeoutError):
+        mk.make(4, 3, never_dull, LIMIT)

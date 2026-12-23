@@ -104,8 +104,9 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
   codec and the five-status uniqueness check) tracks its `main` branch (the lock holds the commit;
   `uv lock --upgrade-package sudoku-kit` moves it, and the lock lands with the
   work that needs the newer commit); nothing
-  reads a sibling checkout under `~/src`, but one by-hand timing tool:
-  `finders/engine_timing/time_uniqueness.py` loads the CP-SAT models it times
+  reads a sibling checkout under `~/src`, but the timing tool
+  `finders/engine_timing/time_uniqueness.py` (and the gate's one test of its
+  CP-SAT adapter, which skips where the checkout is absent) loads the CP-SAT models it times
   from a checkout of `caneff/sudokumaker-custom-constraints` (`--source`) and
   records that checkout's commit in every row it writes.
 

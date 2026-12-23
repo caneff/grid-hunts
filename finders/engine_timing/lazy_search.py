@@ -128,10 +128,10 @@ class LazySearch:
         return found
 
 
-def uniqueness(built, time_limit):
-    """Whether exactly one grid exists for `built`, a `(search, grid_of)`
+def uniqueness(problem, time_limit):
+    """Whether exactly one grid exists for `problem`, a `(search, grid_of)`
     pair. A timeout is never unique."""
-    search, grid_of = built
+    search, grid_of = problem
     deadline = time.monotonic() + time_limit
     try:
         first = search.next(deadline)
@@ -146,10 +146,10 @@ def uniqueness(built, time_limit):
         search.close()
 
 
-def grids(built, most, time_limit):
-    """Up to `most` distinct grids of `built`, as tuples of row tuples.
+def grids(problem, most, time_limit):
+    """Up to `most` distinct grids of `problem`, as tuples of row tuples.
     Raises TimeoutError when the limit ends the search first."""
-    search, grid_of = built
+    search, grid_of = problem
     deadline = time.monotonic() + time_limit
     found = []
     try:

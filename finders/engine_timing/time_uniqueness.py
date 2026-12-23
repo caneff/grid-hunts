@@ -48,6 +48,8 @@ from lazy_search import Proof
 DEFAULT_LIMIT = 600.0
 PUZZLES = ("fillomino", "isofill")
 MODEL_FILES = ("examples/fillomino/generate.py", "examples/isofill/verify.py")
+# Not timed themselves, but the isofill model lives in the one `verify.py` imports.
+MODEL_DEPENDENCIES = ("examples/_shared/isofill_model.py",)
 ENGINE_NAMES = ("cpsat", "pysat-lazy")
 
 
@@ -103,7 +105,7 @@ def source_commit(source):
         return done.stdout.strip()
 
     head = git("rev-parse", "--short", "HEAD")
-    dirty = git("status", "--porcelain", "--", *MODEL_FILES)
+    dirty = git("status", "--porcelain", "--", *MODEL_FILES, *MODEL_DEPENDENCIES)
     return f"{head}+dirty" if dirty else head
 
 
@@ -261,6 +263,11 @@ def _check(puzzle, name, pair):
     a, b = (pair.get(e) for e in ENGINE_NAMES)
     if a is None or b is None or "timeout" in (a["status"], b["status"]):
         return
+    if a["digest"] != b["digest"]:
+        raise Disagreement(
+            f"{puzzle} {name}: the engines timed different problems "
+            f"(digests {a['digest']} and {b['digest']}); time one again"
+        )
     if a["status"] != b["status"]:
         raise Disagreement(
             f"{puzzle} {name}: cpsat says {a['status']}, pysat-lazy says {b['status']}"

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The run of record for the note beside it: every fixture on both engines,
 # one process and one worker at a time, a progress file per engine and puzzle
-# (a rerun skips the fixtures a file already holds). From the repo root:
+# (a rerun skips the fixtures a file already holds for the same
+# engine, limit, problem and, for cpsat, source commit: on another checkout
+# commit pass `--source` of the recorded one, or the rows are timed again). From the repo root:
 #   job-run --name uniqueness-engine-timing -- bash docs/research/2026-10-13-uniqueness-engine-timing/run.sh
 # Check `uptime` first: nothing else should be running a solver.
 set -eu
