@@ -706,11 +706,14 @@ def test_a_finder_with_counts_answers_the_other_questions_as_before():
         counted.write_text(
             json.dumps({"width": 4, "clues": [[0, 1], [3, 4]], "counts": True})
         )
-        questions = ("feasible", "unique", "enumerate", "drop-one")
+        questions = ("feasible", "unique", "forced", "enumerate", "drop-one")
+        cond = Path(tmp) / "cond.json"
+        cond.write_text(json.dumps({"eq": ["c1", 2]}))
         outs = {}
         for name, path in (("plain", plain), ("counted", counted)):
             out = Path(tmp) / name
-            r = cli(path, out, *questions)
+            r = cli(path, out, *questions, extra=["--condition", str(cond)])
+            assert r.returncode == 0, r.stderr
             assert r.returncode == 0, r.stderr
             outs[name] = [
                 {k: v for k, v in a.items() if k != "picture"} for a in answers(out)

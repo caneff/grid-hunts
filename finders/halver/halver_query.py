@@ -10,8 +10,9 @@ centres in the line type's colour, its two ends ringed, and each marked
 line in `DROP_COLOR`, the second colour every line type shares. `link` mints a short
 link of `doc` with every cell's entries cleared and, given a solution, its
 digits entered; SudokuMaker has no halvers, so the picture is what shows them.
-`counts` names `halvers`, the halver cells, and `halvers_1` to `halvers_9`,
-the halver cells holding that digit, for `query.py max`. `mark` reads a `marks.json` entry as a condition on those variables
+`counts` names `halvers`, the halver cells, and `halvers_1` to
+`halvers_9`, the halver cells holding that digit, for `query.py max`.
+`mark` reads a `marks.json` entry as a condition on those variables
 (`condition`).
 
 For a `HalverModel` already built, hinted or grown line by line (the halver
@@ -31,6 +32,7 @@ sys.path.insert(0, str(FINDERS / "hunt"))
 sys.path.insert(0, str(FINDERS / "query"))
 
 # isort: split
+import conditions
 import query
 from halver_rules import (
     HalverModel,
@@ -96,24 +98,23 @@ class HalverQuery:
 
     def counts(self, model, variables):
         """`halvers` and `halvers_<d>` as sums over `variables`'s halver flags;
-        each flag-and-digit cell is a Bool equal to its flag AND its digit."""
+        each halver-holding-d term is the condition's literal."""
         cells = [(r, c) for r in range(N) for c in range(N)]
-        flag = {cell: variables[f"h_{cell_name(cell)}"] for cell in cells}
-        counts = {"halvers": sum(flag.values())}
+        counts = {"halvers": sum(variables[f"h_{cell_name(c)}"] for c in cells)}
         for d in range(1, N + 1):
-            held = []
-            for cell in cells:
-                digit = variables[cell_name(cell)]
-                is_d = model.NewBoolVar("")
-                model.Add(digit == d).OnlyEnforceIf(is_d)
-                model.Add(digit != d).OnlyEnforceIf(is_d.Not())
-                both = model.NewBoolVar("")
-                model.AddBoolAnd([flag[cell], is_d]).OnlyEnforceIf(both)
-                model.AddBoolOr([flag[cell].Not(), is_d.Not()]).OnlyEnforceIf(
-                    both.Not()
+            counts[f"halvers_{d}"] = sum(
+                conditions.literal(
+                    model,
+                    variables,
+                    conditions.All(
+                        (
+                            conditions.Eq(f"h_{cell_name(c)}", 1),
+                            conditions.Eq(cell_name(c), d),
+                        )
+                    ),
                 )
-                held.append(both)
-            counts[f"halvers_{d}"] = sum(held)
+                for c in cells
+            )
         return counts
 
     def mark(self, entry):

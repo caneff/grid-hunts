@@ -130,6 +130,9 @@ from render import DEFAULT_FONT, GridCanvas
 QUESTIONS = ("feasible", "unique", "forced", "enumerate", "max", "drop-one")
 DEFAULT_TIME_LIMIT = 10.0
 DEFAULT_LIMIT = 10
+# A count's variable holds any value a finder's count can take; a count past it
+# would read as infeasible, so keep it far above any board's.
+COUNT_BOUND = 2**50
 VERDICTS = {
     *("feasible", "infeasible", "unique", "not_unique", "held", "not_held"),
     *("solution", "exhausted", "max", "droppable", "needed", "done"),
@@ -274,9 +277,9 @@ def climb_model(finder, key, best_value):
     the variables to solve over: for a count, `key` is added to them, as the
     variable equal to the count."""
     model, variables = finder.build(finder.clues)
-    counts = count_exprs(finder, model, variables)
+    counts = {} if key in variables else count_exprs(finder, model, variables)
     if key in counts:
-        total = model.NewIntVar(-(2**31), 2**31 - 1, key)
+        total = model.NewIntVar(-COUNT_BOUND, COUNT_BOUND, key)
         model.Add(total == counts[key])
         if best_value is not None:
             model.Add(total > best_value)
