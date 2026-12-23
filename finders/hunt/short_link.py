@@ -4,6 +4,8 @@ No full link is kept (`AGENTS.md` § Puzzle links): write the short link
 `mint(doc)` returns. A test runs inside `with fake_mint() as fake_dir:`, which
 sets `FAKE_DIR_ENV` (subprocesses inherit it) so `mint` keeps the full link in
 `<dir>/<id>.txt` offline and `fake_doc(dir, short)` rebuilds the document.
+`FAKE_FAIL_AT_ENV=N` makes the process's Nth offline `mint` raise, to test a
+mint that fails partway.
 """
 
 import contextlib

@@ -220,18 +220,21 @@ def test_links_reuses_saved_links_and_keeps_them_on_failure():
         out, hits = _links_hunt(tmp)
         env = {short_link.FAKE_FAIL_AT_ENV: "3"}
 
+        # a file of a non-hit is there before the failing run
+        (out / "links").mkdir()
+        stale = out / "links" / "stale.txt"
+        stale.write_text("old\n")
+
         # the 3rd mint fails: the first two files stay, the message names the seed
         result = run_cli(TOY, "links", out, env=env)
         saved = _link_bytes(out)
+        assert stale.exists(), "a failed run leaves the file of a non-hit"
+        saved.pop("stale.txt")
         assert sorted(saved) == sorted(f"{s}.txt" for s in hits[:2]), (
             f"the links minted before the failure are on disk ({sorted(saved)})"
         )
         check_refusal(f"links failing at seed {hits[2]}", result, f"seed {hits[2]}")
         assert f"2 of {len(hits)} saved" in result.stderr, result.stderr
-
-        # a stale file survives a failed run
-        stale = out / "links" / "stale.txt"
-        stale.write_text("old\n")
 
         # the rerun mints exactly the rest
         result = run_cli(TOY, "links", out)
@@ -254,6 +257,7 @@ def test_links_reuses_saved_links_and_keeps_them_on_failure():
         # an empty file, or one with no short link, is minted again
         (out / "links" / f"{hits[0]}.txt").write_text("")
         (out / "links" / f"{hits[1]}.txt").write_text("not a link\n")
+        (out / "links" / f"{hits[2]}.txt").write_text("https://sudokumaker.app/p/\n")
         result = run_cli(TOY, "links", out)
-        assert result.stdout.strip().startswith(f"minted 2, kept {len(hits) - 2}")
+        assert result.stdout.strip().startswith(f"minted 3, kept {len(hits) - 3}")
         assert _link_bytes(out) == after, "the same hit mints the same link again"

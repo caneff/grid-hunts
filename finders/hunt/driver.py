@@ -872,9 +872,9 @@ def _run_summary(finder, argv):
 
 
 def _link_maker(finder):
-    """`(make, minted)`: `make` turns a candidate into the text of its link
-    file, the finder's `link_text` (`minted` False), else the short link of its
-    `link_document` (`minted` True); `(None, False)` when it has neither."""
+    """`(make, mints)`: `make` turns a candidate into the text of its link
+    file, the finder's `link_text` (`mints` False), else the short link of its
+    `link_document` (`mints` True); `(None, False)` when it has neither."""
     from short_link import mint
 
     text = getattr(finder, "link_text", None)
@@ -886,17 +886,6 @@ def _link_maker(finder):
     return (lambda candidate: mint(document(candidate))), True
 
 
-def _saved_short_link(out, seed):
-    """The short link `links/<seed>.txt` already holds, else None."""
-    from sudoku_kit.link_codec import SHORT_LINK
-
-    path = Path(out) / "links" / f"{seed}.txt"
-    if not path.is_file():
-        return None
-    text = path.read_text().strip()
-    return text if SHORT_LINK.fullmatch(text) else None
-
-
 def _link_hits(finder, out):
     """The `(seed, candidate)` of each verified hit of the hunt in `out`, and
     how many examples were skipped as not verified."""
@@ -906,11 +895,14 @@ def _link_hits(finder, out):
     seeded = hunt_files.read_examples(out, stateful=_is_stateful(finder))
     verdicts = example_verdicts(out, run_json["argv"], [r for _, r in seeded])
     to_candidate = _candidate_builder(finder)
-    hits = [
-        (seed, to_candidate(record))
-        for (seed, record), verdict in zip(seeded, verdicts, strict=True)
-        if verdict == "hit"
-    ]
+    hits = []
+    for (seed, record), verdict in zip(seeded, verdicts, strict=True):
+        if verdict != "hit":
+            continue
+        try:
+            hits.append((seed, to_candidate(record)))
+        except ValueError as e:
+            raise ValueError(f"seed {seed}: {e}") from e
     return hits, len(seeded) - len(hits)
 
 
@@ -920,20 +912,21 @@ def _mint_links(make, out, hits):
     many links are saved."""
     import hunt_dir
 
-    (Path(out) / "links").mkdir(exist_ok=True)
+    hunt_dir.ensure_links(out)
     minted = kept = 0
     for seed, candidate in hits:
-        if _saved_short_link(out, seed) is not None:
+        if hunt_dir.saved_short_link(out, seed) is not None:
             kept += 1
             continue
         try:
             link = make(candidate)
         except Exception as e:
-            raise type(e)(
-                f"seed {seed}: {e}; {minted + kept} of {len(hits)} saved "
-                f"({minted} minted, {kept} kept), rerun to mint the rest"
+            raise RuntimeError(
+                f"seed {seed}: {type(e).__name__}: {e}; {minted + kept} of "
+                f"{len(hits)} saved ({minted} minted, {kept} kept), rerun to "
+                "mint the rest"
             ) from e
-        hunt_dir.write_link(out, seed, link.removesuffix("\n") + "\n")
+        hunt_dir.write_link(out, seed, link + "\n")
         minted += 1
     return minted, kept
 
@@ -953,7 +946,7 @@ def _run_links(finder, argv):
 
     args = _parse_dir_args("hunt links", argv)
     out = Path(args.dir)
-    make, minted = _link_maker(finder)
+    make, mints = _link_maker(finder)
     if make is None:
         print(
             "hunt links: refusing -- the finder has no link_document or link_text",
@@ -965,7 +958,7 @@ def _run_links(finder, argv):
             return 2
         try:
             hits, skipped = _link_hits(finder, out)
-            if minted:
+            if mints:
                 made, kept = _mint_links(make, out, hits)
                 hunt_dir.prune_links(out, [seed for seed, _ in hits])
                 summary = f"minted {made}, kept {kept} links in {out / 'links'}"
@@ -980,9 +973,7 @@ def _run_links(finder, argv):
                 summary = f"wrote {len(built)} links to {out / 'links'}"
         except Exception as e:
             kept_note = (
-                "links saved so far were kept"
-                if minted
-                else "links/ was left as it was"
+                "links saved so far were kept" if mints else "links/ was left as it was"
             )
             print(
                 f"hunt links: refusing -- {type(e).__name__}: {e}; {kept_note}",
