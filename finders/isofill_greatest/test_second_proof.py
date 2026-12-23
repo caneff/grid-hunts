@@ -45,16 +45,59 @@ def test_four_by_four_has_2808_grids():
     assert len(isofill_4()) == 2808
 
 
+def tilings_4():
+    """Every 4x4 isofill grid, built without a solver: tile the board with
+    four connected 4-cell regions, then give the regions the digits 0..3 in
+    each order."""
+    cells = [(r, c) for r in range(4) for c in range(4)]
+
+    def regions(first, free):
+        """Connected 4-cell sets of `free` holding `first`."""
+        found, grow = set(), [frozenset([first])]
+        while grow:
+            part = grow.pop()
+            if len(part) == 4:
+                found.add(part)
+                continue
+            for r, c in part:
+                around = ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1))
+                grow += [part | {q} for q in around if q in free and q not in part]
+        return found
+
+    def tile(free):
+        if not free:
+            yield []
+            return
+        first = min(free)
+        for part in regions(first, free):
+            for rest in tile(free - part):
+                yield [part, *rest]
+
+    out = []
+    for tiling in tile(frozenset(cells)):
+        for digits in itertools.permutations(range(4)):
+            grid = [[0] * 4 for _ in range(4)]
+            for part, d in zip(tiling, digits, strict=True):
+                for r, c in part:
+                    grid[r][c] = d
+            out.append(tuple(map(tuple, grid)))
+    return out
+
+
+def test_the_tiling_generator_agrees_with_the_solver():
+    assert sorted(tilings_4()) == sorted(isofill_4())
+
+
 def read_by_rules(n, lines):
-    """Every grid `rules.py` passes: all n^(n*n) at 3x3, the isofill grids
-    at 4x4."""
+    """Every grid `rules.py` passes: all n^(n*n) at 3x3, the solver-free
+    isofill grids at 4x4."""
     if n == 3:
         pool = (
             tuple(tuple(flat[r * 3 : r * 3 + 3]) for r in range(3))
             for flat in itertools.product(range(3), repeat=9)
         )
     else:
-        pool = isofill_4()
+        pool = tilings_4()
     return [g for g in pool if not violations([list(row) for row in g], lines)]
 
 

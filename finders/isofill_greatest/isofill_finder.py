@@ -208,8 +208,10 @@ class IsofillFinder:
                 True,
                 "second proof timed out: uniqueness rests on the SAT engine alone",
             )
-        if proof.status != "unique" or proof.first != grid:
+        if proof.status != "unique":
             return Verdict(False, f"second proof: {proof.status}")
+        if proof.first != grid:
+            return Verdict(False, "second proof: its grid is not the hit's")
         candidate["independent"] = "unique"
         return Verdict(True)
 

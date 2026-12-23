@@ -7,8 +7,7 @@ on each benchmark board. Clingo first, PySAT lazy cuts if clingo missed.
 
 Boards (10x10, over `fixtures/three_corners_10x10.json`; their added lines and
 grids are not published): `hit-1800`, the hit CP-SAT timed out on at 1800 s;
-`fresh-1` and `fresh-2`, two hits of `isofill_finder.py` (seeds 1 and 2, `--trades
---triangle 3`).
+`fresh-1` and `fresh-2`, two fresh hits of `isofill_finder.py` on that opener.
 
 ## Clingo (`hit-1800` only)
 
@@ -39,7 +38,7 @@ cuts for connectivity, as the engine already had. CaDiCaL via PySAT 1.9.dev15.
 
 All three finish well inside 600 s, on a box at load 16 to 30 (32 cores, other
 agents running), so the PySAT engine is the one shipped; `verify`'s
-`--check-time-limit` defaults to 600 s, six times the slowest board.
+`--check-time-limit` defaults to 600 s, nearly six times the slowest board.
 
 The check shares nothing with `finders/isofill_greatest/sat_model.py`. One
 change outside it: `lazy_search.py` loaded U-Bahn's `sat_model` by the bare

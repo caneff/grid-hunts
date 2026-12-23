@@ -34,9 +34,7 @@ def _greatest_lines(base, lines):
             for a, b in combinations([q for q in line if q != p], 2):
                 for x, y, z in product(digits, repeat=3):
                     if x <= y + z:
-                        clauses.append(
-                            [-great[p], -var[p, x], -var[a, y], -var[b, z]]
-                        )
+                        clauses.append([-great[p], -var[p, x], -var[a, y], -var[b, z]])
     return clauses
 
 
