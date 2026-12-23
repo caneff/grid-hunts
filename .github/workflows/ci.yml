@@ -30,6 +30,10 @@ jobs:
     # The longest run seen was about 6 minutes; a hung suite should not hold the
     # runner for GitHub's 6-hour default.
     timeout-minutes: 30
+    env:
+      # Set before `init-pants` writes the store address into the env, whose
+      # bootstrap validates the address against this provider (#302).
+      PANTS_REMOTE_PROVIDER: experimental-github-actions-cache
     steps:
       # Full history: --changed diffs against a base commit.
       - uses: actions/checkout@v4
@@ -96,7 +100,6 @@ jobs:
           # address: an empty `remote_store_address` is an option error, and a
           # cache must never fail a run.
           if [ -n "$PANTS_REMOTE_STORE_ADDRESS" ]; then
-            export PANTS_REMOTE_PROVIDER=experimental-github-actions-cache
             export PANTS_REMOTE_CACHE_READ=true PANTS_REMOTE_CACHE_WRITE=true
           fi
           full() {

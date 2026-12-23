@@ -21,10 +21,11 @@ gate, naming the launcher, and `tests/test_pants_edges.py` fails too.
 
 A CI run on a pull request or a push to `main` reads and writes Pants's
 results in the GitHub Actions cache: `init-pants` sets the store address
-(`experimental-remote-cache-via-gha`) and the gate step turns on Pants's
-`experimental-github-actions-cache` provider (`PANTS_REMOTE_PROVIDER`,
-`PANTS_REMOTE_CACHE_READ`, `PANTS_REMOTE_CACHE_WRITE` in
-`.github/workflows/ci.yml`), only when the runner gave a store address. A suite that passed on the same inputs is
+(`experimental-remote-cache-via-gha`) and the job env names Pants's
+`experimental-github-actions-cache` provider (`PANTS_REMOTE_PROVIDER`: the
+store address is checked against it when Pants first starts) and the gate step
+turns reading and writing on (`PANTS_REMOTE_CACHE_READ`,
+`PANTS_REMOTE_CACHE_WRITE`, in `.github/workflows/ci.yml`), only when the runner gave a store address. A suite that passed on the same inputs is
 reported `(cached remotely)` and counted in `K cached`. The builder chose this route over
 saving the whole `lmdb_store` (`cache-lmdb-store`): the remote provider is
 keyed per result, so a run fetches only the suites it needs, and a suite whose
