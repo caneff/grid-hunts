@@ -6,8 +6,10 @@ uv run pytest tests/test_all_sh.py
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -63,6 +65,20 @@ def test_kill():
 """
 
 
+# A suite that keeps writing in the tree for as long as it runs, so a killed
+# shell leaves it writing into the folder the test is about to delete.
+WRITER = """\
+from pathlib import Path
+
+
+def test_write():
+    out = Path(__file__).parent / "out"
+    out.mkdir(exist_ok=True)
+    for i in range(20000):
+        (out / f"f{i}").write_text("x")
+"""
+
+
 def uncached(line):
     """The count line without its `, K cached`, which depends on what ran before."""
     return re.sub(r", \d+ cached", "", line)
@@ -94,19 +110,50 @@ def tree(root, suites):
 
 
 def run(script, *args, gate_jobs=None, rendezvous=False):
+    """The runner's result; no process it started outlives this call.
+
+    The runner runs in its own session. A killed shell leaves the suites it
+    started running, still writing in the tree, so what is left of the session
+    is killed and waited for before the caller deletes the tree.
+    """
     env = {k: v for k, v in os.environ.items() if k != "GATE_JOBS"}
     env["PATH"] = f"{script.parents[2] / 'bin'}:{env['PATH']}"
     if rendezvous:
         env["LOGGER_RENDEZVOUS"] = "1"
     if gate_jobs is not None:
         env["GATE_JOBS"] = gate_jobs
-    return subprocess.run(
+    proc = subprocess.Popen(
         ["bash", str(script), "--group", "test", *args],
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=120,
         env=env,
+        start_new_session=True,
     )
+    try:
+        stdout, stderr = proc.communicate(timeout=120)
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+        _wait_for_session_to_end(proc.pid)
+    return subprocess.CompletedProcess(proc.args, proc.returncode, stdout, stderr)
+
+
+def _wait_for_session_to_end(sid):
+    """Return once no live process is left in session `sid`; fail if one will not die."""
+    deadline = time.time() + 10
+    while True:
+        pids = subprocess.run(
+            ["ps", "-s", str(sid), "-o", "pid=,stat="], capture_output=True, text=True
+        ).stdout.split("\n")
+        left = [line for line in pids if line.strip() and "Z" not in line.split()[1]]
+        if not left:
+            return
+        assert time.time() < deadline, f"processes of the test still running: {left}"
+        time.sleep(0.02)
 
 
 def starts_and_ends(root):
@@ -292,7 +339,7 @@ def test_a_suite_whose_shell_is_killed_is_not_a_pass_exit_1():
     with tempfile.TemporaryDirectory() as d:
         script = tree(
             Path(d) / "killed",
-            {"test_a_ok.py": PASSES, "test_b_killed.py": KILLER},
+            {"test_a_writes.py": WRITER, "test_b_killed.py": KILLER},
         )
         r = run(script, "--jobs", "2")
         assert (
