@@ -72,7 +72,7 @@ def test_this_checkouts_install_is_used():
 def test_a_worktree_falls_back_to_the_primary_checkouts_install():
     with tempfile.TemporaryDirectory() as tmp:
         primary = Path(tmp).resolve() / "primary"
-        script, link = checkout(primary)
+        _script, link = checkout(primary)
         fake_playwright(primary / "finders/penpa_bridge")
         git = ["git", "-C", str(primary), "-c", "user.email=t@t", "-c", "user.name=t"]
         subprocess.run([*git, "add", "-A"], check=True)
@@ -86,7 +86,7 @@ def test_a_worktree_falls_back_to_the_primary_checkouts_install():
 def test_a_worktrees_own_install_beats_the_primary_checkouts():
     with tempfile.TemporaryDirectory() as tmp:
         primary = Path(tmp).resolve() / "primary"
-        script, link = checkout(primary)
+        _script, link = checkout(primary)
         git = ["git", "-C", str(primary), "-c", "user.email=t@t", "-c", "user.name=t"]
         subprocess.run([*git, "add", "-A"], check=True)
         subprocess.run([*git, "commit", "-qm", "x"], check=True)
