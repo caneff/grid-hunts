@@ -71,11 +71,22 @@ jobs:
         with:
           gha-cache-key: v0
           named-caches-hash: ${{ hashFiles('pants.toml') }}
+          # Points Pants's remote store at the Actions cache (#302). The
+          # provider and the read/write switches are the env of the gate
+          # step, so a local run and `just check` by hand stay local.
+          experimental-remote-cache-via-gha: "true"
 
       - name: Gate (check)
         env:
           # The Actions VM has 4 vCPUs and every suite is one process.
           GATE_JOBS: 4
+          # Pants keeps each suite's result in the Actions cache, keyed by the
+          # suite's inputs: a suite that passed on the same inputs is reported
+          # `(cached remotely)` and not run. The nightly `--force` ignores it.
+          # A missing or broken cache warns and the suite runs (never fails).
+          PANTS_REMOTE_PROVIDER: experimental-github-actions-cache
+          PANTS_REMOTE_CACHE_READ: "true"
+          PANTS_REMOTE_CACHE_WRITE: "true"
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}

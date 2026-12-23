@@ -10,12 +10,30 @@ checkout is. The last line of a run says how many were cached
 test and the checks of Pants itself run as `uv run`, outside Pants, and so
 does the slow group.
 
-Pants 2.34.0, as `pants.toml` pins it: no daemon, no remote cache. Install
+Pants 2.34.0, as `pants.toml` pins it: no daemon, and no remote cache on a box (CI has one, below). Install
 the launcher once per box
 (https://www.pantsbuild.org/stable/docs/getting-started/installing-pants);
 CI installs it with `pantsbuild/actions/init-pants`. The gate needs it, a
 local `just check` included: with no `pants` on the PATH a test suite fails the
 gate, naming the launcher, and `tests/test_pants_edges.py` fails too.
+
+## CI keeps results between runs (#302)
+
+A CI run on a pull request or a push to `main` reads and writes Pants's
+results in the GitHub Actions cache: `init-pants` sets the store address
+(`experimental-remote-cache-via-gha`) and the gate step's env picks Pants's
+`experimental-github-actions-cache` provider (`PANTS_REMOTE_PROVIDER`,
+`PANTS_REMOTE_CACHE_READ`, `PANTS_REMOTE_CACHE_WRITE` in
+`.github/workflows/ci.yml`). A suite that passed on the same inputs is
+reported `(cached remotely)` and counted in `K cached`. This route over
+saving the whole `lmdb_store` (`cache-lmdb-store`): the remote provider is
+keyed per result, so a run fetches only the suites it needs, and a suite whose
+inputs changed is the only one that runs again. GitHub scopes the cache by
+ref: a pull request reads `main`'s results and its own, a push to `main`
+reads `main`'s only, so a merge's push reuses the pull request's results only
+where `main` already holds them. The nightly run passes `--force`, so it
+shows no cached suite. A missing or broken cache makes Pants warn and run the
+suite; it never fails the run.
 
 ## Run one suite, force a run
 
