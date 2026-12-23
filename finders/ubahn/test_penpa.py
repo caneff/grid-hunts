@@ -2,8 +2,8 @@
 
 The decoder, `penpa_decode.py`, is written from the research note's § 1.2 and
 shares no code with `penpa.py`: it inflates a link, undoes the abbreviation
-table in reverse order and reads the layers. The three published U-Bahn links under
-`fixtures/` must decode with it, and so must every link the encoder makes,
+table in reverse order and reads the layers. The three U-Bahn links under
+`fixtures/` (an 8x8, a blank 6x6, a made-up 10x10) must decode with it, and so must every link the encoder makes,
 back to the outside numbers and the answer edges that went in.
 
     uv run pytest finders/ubahn/test_penpa.py
@@ -88,39 +88,39 @@ want_dividers = {
 } | {f"{S + (x - 1) + 5 * 12},{S + x + 5 * 12}": 2 for x in range(2, 10)}
 
 
-def test_the_published_links_decode_to_a_12_10_and_14_board():
-    knt = read("publ-knt.txt")
-    dandelo = read("publ-dandelo.txt")
-    niverio = read("publ-niverio.txt")
-    assert (knt.nx, dandelo.nx, niverio.nx) == (12, 10, 14), (
-        "the published links decode to a 12, 10 and 14 board"
+def test_the_6x6_8x8_and_10x10_fixture_links_decode_to_a_10_12_and_14_wide_table():
+    six = read("ubahn-6x6-blank.txt")
+    eight = read("ubahn-8x8-null-bahn.txt")
+    ten = read("ubahn-10x10-made-up.txt")
+    assert (six.nx, eight.nx, ten.nx) == (10, 12, 14), (
+        "the fixture links decode to a 10, 12 and 14 wide table (board plus four number strips)"
     )
-    assert (knt.center[0], dandelo.center[0], niverio.center[0]) == (375, 286, 476), (
-        "the published headers' centre points are 375, 286 and 476"
+    assert (six.center[0], eight.center[0], ten.center[0]) == (286, 375, 476), (
+        "the fixture headers' centre points are 286, 375 and 476"
     )
     assert all(
         d.canvas == ((d.nx + 1) * d.size, (d.ny + 1) * d.size)
-        for d in (knt, dandelo, niverio)
-    ), "a published canvas is (n + 1) cell sizes square"
-    assert len(knt.number) == 19 and len(knt.symbol) == 7, (
-        "KNT's link holds 19 outside numbers and 7 cross icons"
+        for d in (six, eight, ten)
+    ), "a fixture canvas is (n + 1) cell sizes square"
+    assert len(eight.number) == 19 and len(eight.symbol) == 7, (
+        "the 8x8 link holds 19 outside numbers and 7 cross icons"
     )
-    niverio_numbers = numbers_of(niverio, 4, 10, 10)
+    assert not eight.answer, "the 8x8 puzzle link carries no answer"
+    ten_numbers = numbers_of(ten, 4, 10, 10)
     assert (
-        sum(n is not None for part in niverio_numbers for row in part for n in row)
-        == 25
-    ), "Niverio's link holds 25 outside numbers"
+        sum(n is not None for part in ten_numbers for row in part for n in row) == 80
+    ), "the 10x10 link holds 80 outside numbers"
     assert all(
         got is None or got == want
         for got_rows, want_rows in zip(
-            numbers_of(niverio, 4, 10, 10),
-            kind_counts(edges_of(niverio, 4), 10, 10, RULED),
+            ten_numbers,
+            kind_counts(edges_of(ten, 4), 10, 10, RULED),
             strict=True,
         )
         for got_row, want_row in zip(got_rows, want_rows, strict=True)
         for got, want in zip(got_row, want_row, strict=True)
     ), (
-        "Niverio's answer reproduces all 25 of its outside numbers, "
+        "the 10x10 answer reproduces all 80 of its outside numbers, "
         "cross-branch-straight-turn"
     )
 

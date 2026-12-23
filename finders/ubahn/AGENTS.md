@@ -133,8 +133,8 @@ by hand, outside both gates). The run of record is in the decision log,
 (the driver's `links DIR`, on the finder's `link_text`, which a finder with
 Penpa+ links supplies instead of `link_document`)
 to `DIR/links/<seed>.txt` (`penpa.py`, #774; wire format
-`docs/research/2026-10-10-u-bahn-penpa-link.md`). The three published links
-it is tested against are `finders/ubahn/fixtures/`.
+`docs/research/2026-10-10-u-bahn-penpa-link.md`). The three links
+it is tested against are `finders/ubahn/fixtures/` (`ubahn-*.txt`: ChinStrap's Null-Bahn #0 8x8 with its answer removed, from `docs/research/2026-12-13-ubahn-zero-all-given/`; the empty 6x6 board link of `docs/research/2026-12-16-ubahn-slow-thermo/`; a made-up 10x10 with its answer, drawn by hand as a ring on rows and columns 2-9 with a bar along row 5, a bar down column 5 and a bar down column 7 from row 5 to row 9, then encoded with `penpa.link`).
 `hybrid_finder.py links DIR --circles "CELLS" --numbers "CELLS"
 [--blank-strip]` writes the hybrid's Penpa+ link per example (#795): only
 the circles and the number cells you name are shown, the grid dotted, the
@@ -155,5 +155,5 @@ install (this checkout's, else the primary's), so the one-time setup is the
 card test's: `npm ci --prefix finders/penpa_bridge && finders/penpa_bridge/node_modules/.bin/playwright install chromium`.
 With no install reachable it exits 3, naming that command, and downloads
 nothing. Run: `node finders/ubahn/penpa-browser-check.mjs LINKFILE` (a
-`LINKFILE` under `finders/ubahn/fixtures/`, e.g. `publ-knt.txt`).
+`LINKFILE` under `finders/ubahn/fixtures/`, e.g. `ubahn-10x10-made-up.txt`, the one fixture with an `a=` answer, which the check needs).
 `zero_all.py` is the zero-given hunt (every 0 given; a puzzle is a network whose zero pattern no other network has) on `finders/hunt/cegar.py` (#248): clingo master and checker over `network.lp` and `zero_all.lp`, with the cut rules `flips` (`zero_all_flips.lp`) and `local`. Each run first matches `brute.zero_given_classes` on 4x4, with every cut on and with each off, and refuses (exit 2) on a mismatch, naming the rule; a pass is cached in `OUT/cegar-audit.json`. It needs `--rounds-estimate N` (stops, exit 2, after 2N rounds with no find; a rerun with a larger N resumes). Its answer conditions are `--all-kinds`, `--asymmetric`, `--no-lame` and `--max-zeros`, the four the oracle can apply; every other flag of the research script is not ported (`argparse` refuses it). Solver-free pattern and symmetry helpers: `zero_pattern.py`.

@@ -42,7 +42,7 @@ KNOWN_EDGES = [
         ["finders/ubahn/test_ubahn_brute.py"],
     ),
     (
-        "finders/ubahn/fixtures/publ-knt.txt",
+        "finders/ubahn/fixtures/ubahn-8x8-null-bahn.txt",
         "a finder's fixture is data of every Python file in its folder",
         ["finders/ubahn/test_penpa.py"],
         ["finders/hunt/test_minimizer.py"],
