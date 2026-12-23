@@ -310,7 +310,7 @@ def _parser():
     p.add_argument("--triangle", type=int)
     p.add_argument("--rounds", type=int, default=100000)
     p.add_argument("--time-limit", type=float, default=600.0)
-    p.add_argument("--check-time-limit", type=float, default=60.0)
+    p.add_argument("--check-time-limit", type=float, default=600.0)
     return p
 
 
