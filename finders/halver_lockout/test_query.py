@@ -98,3 +98,23 @@ def test_each_fixture_gets_its_status():
             r.stderr
         )
         assert not (Path(tmp) / "given").exists(), "a refused board writes nothing"
+
+
+def test_max_offers_the_halver_counts():
+    with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint():
+        out = Path(tmp) / "out"
+        board = HERE / "fixtures" / "unique.json"
+        r = subprocess.run(
+            [
+                *[sys.executable, str(QUERY), "halver_lockout", str(board), "max"],
+                *["--max", "halvers", "--out", str(out)],
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        answer = json.loads((out / "answers.jsonl").read_text().splitlines()[-1])
+        (witness,) = answer["solutions"]
+        flags = sum(v for k, v in witness.items() if k.startswith("h_"))
+        assert (answer["status"], answer["value"]) == ("max", flags), answer

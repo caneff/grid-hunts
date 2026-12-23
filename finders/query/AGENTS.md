@@ -12,7 +12,7 @@ drawn in a second colour) and writes
 each answer as it is found, a line of `DIR/answers.jsonl` labelled
 `complete` or `capped`, a picture and the finder's short links. Its
 docstring states the finder contract (`build(clues)`, `cell_of`, `draw`,
-optional `link` and `mark`); `conditions.py` is the shared helper that
+optional `link`, `mark` and `counts`, the named counts `--max` climbs); `conditions.py` is the shared helper that
 compiles a condition onto any CP-SAT model; `toy_finder.py` is the worked
 example its suite runs on. `finders/halver/halver_query.py` is
 the halver finders' adapter, and each halver finder's `query_finder.py`

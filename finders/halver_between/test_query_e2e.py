@@ -235,3 +235,28 @@ def test_the_query_run_answers_the_board():
         assert r.returncode == 0, r.stderr
         (end,) = answers(out)
         assert (end["status"], end["label"]) == ("timeout", "capped"), end
+
+
+def test_max_over_a_halver_count_matches_its_witness():
+    """`halvers` and `halvers_<d>` are counts of the witness's own halver
+    flags (the digit's, for `halvers_<d>`); the witness holds no count."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, digit in (("halvers", None), ("halvers_5", 5)):
+            out = Path(tmp) / name
+            r = run(out, "--max", name, questions=("max",))
+            assert r.returncode == 0, r.stderr
+            answer = answers(out)[-1]
+            assert (answer["status"], answer["label"]) == ("max", "complete"), answer
+            assert answer["key"] == name, answer
+            (witness,) = answer["solutions"]
+            assert name not in witness, witness
+            flagged = [
+                k.removeprefix("h_")
+                for k, v in witness.items()
+                if k.startswith("h_") and v
+            ]
+            counted = [k for k in flagged if digit is None or witness[k] == digit]
+            assert answer["value"] == len(counted), (answer["value"], counted)
+            assert f"{name} = {answer['value']}" in r.stdout, r.stdout
+        r = run(Path(tmp) / "bad", "--max", "halvers_0", questions=("max",))
+        assert r.returncode == 2 and "halvers_9" in r.stderr, r.stderr

@@ -10,6 +10,8 @@ centres in the line type's colour, its two ends ringed, and each marked
 line in `DROP_COLOR`, the second colour every line type shares. `link` mints a short
 link of `doc` with every cell's entries cleared and, given a solution, its
 digits entered; SudokuMaker has no halvers, so the picture is what shows them.
+`counts` names `halvers`, the halver cells, and `halvers_1` to
+`halvers_9`, the halver cells holding that digit, for `query.py max`.
 `mark` reads a `marks.json` entry as a condition on those variables
 (`condition`).
 
@@ -30,6 +32,7 @@ sys.path.insert(0, str(FINDERS / "hunt"))
 sys.path.insert(0, str(FINDERS / "query"))
 
 # isort: split
+import conditions
 import query
 from halver_rules import (
     HalverModel,
@@ -92,6 +95,27 @@ class HalverQuery:
             for i in range(N * N)
         ]
         return mint(doc)
+
+    def counts(self, model, variables):
+        """`halvers` and `halvers_<d>` as sums over `variables`'s halver flags;
+        each halver-holding-d term is the condition's literal."""
+        cells = [(r, c) for r in range(N) for c in range(N)]
+        counts = {"halvers": sum(variables[f"h_{cell_name(c)}"] for c in cells)}
+        for d in range(1, N + 1):
+            counts[f"halvers_{d}"] = sum(
+                conditions.literal(
+                    model,
+                    variables,
+                    conditions.All(
+                        (
+                            conditions.Eq(f"h_{cell_name(c)}", 1),
+                            conditions.Eq(cell_name(c), d),
+                        )
+                    ),
+                )
+                for c in cells
+            )
+        return counts
 
     def mark(self, entry):
         """The `marks.json` entry as a condition (`halver_rules.MARK_KINDS`)."""
