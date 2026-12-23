@@ -85,11 +85,11 @@ def check_verify(out, records):
 
 
 def check_timeouts(out, records):
-    """CP-SAT out of time leaves a hit standing on the SAT proof, and says so;
+    """The second proof out of time leaves a hit standing on the SAT proof, and says so;
     the SAT proof out of time rejects it."""
     succeed("verify", out, "--check-time-limit", "0")
     verdicts = read_jsonl(out / "verified.jsonl")[1:]
-    assert all(v["ok"] and "model.py timed out" in v["reason"] for v in verdicts), (
+    assert all(v["ok"] and "second proof timed out" in v["reason"] for v in verdicts), (
         verdicts
     )
     succeed("verify", out, "--time-limit", "0")
@@ -126,7 +126,7 @@ def check_summary(out, records):
     for record in records:
         added = " ".join("-".join(line) for line in record["lines"])
         assert added in text, (added, text)
-    assert text.count("proved on model.py too") == len(records), text
+    assert text.count("proved on the second proof too") == len(records), text
     assert f"{N}x{N}, 1 opener lines" in text, text
 
 
@@ -207,7 +207,7 @@ def check_hunt_reuses_its_map(board, record):
 def check_verify_takes_the_map(record, tmp):
     """`verify`'s SAT proof holds the map of the record's opener (not of its
     added lines, and not a `--domains` file). A map that pins every cell to the
-    grid makes SAT call a bare opener unique, so CP-SAT, which takes no map,
+    grid makes SAT call a bare opener unique, so the second proof, which takes no map,
     is what rejects it."""
     grid = record["grid"]
     pinned = {(r, c): {int(v)} for r, row in enumerate(grid) for c, v in enumerate(row)}
@@ -221,7 +221,7 @@ def check_verify_takes_the_map(record, tmp):
                 finder.verify(finder.candidate_from_record(r)) for r in (record, bare)
             ]
         assert asked == [(N, cells(OPENER))], asked
-        assert [v.reason for v in verdicts] == ["", "model.py: not_unique"], verdicts
+        assert [v.reason for v in verdicts] == ["", "second proof: not_unique"], verdicts
 
 
 def test_isofill_finder():
