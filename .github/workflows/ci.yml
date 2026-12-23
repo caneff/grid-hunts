@@ -23,7 +23,8 @@ jobs:
   # only by the nightly run: the newer run diffs against that push, not past it.
   # The Pants launcher runs the test suites (`pants test`), serves the
   # narrowed run's selection and the edge check (pants.toml, docs/pants.md); a
-  # CI run starts with an empty result cache, and the nightly run passes
+  # CI run restores Pants's result store from the Actions cache (#302,
+  # docs/pants.md § CI keeps results between runs), and the nightly run passes
   # `--force` besides.
   check:
     runs-on: ubuntu-latest
@@ -71,6 +72,10 @@ jobs:
         with:
           gha-cache-key: v0
           named-caches-hash: ${{ hashFiles('pants.toml') }}
+          # Saves and restores Pants's local store (the suites' results) in
+          # the Actions cache; a miss or a failed restore only means a run
+          # with an empty store.
+          cache-lmdb-store: "true"
 
       - name: Gate (check)
         env:
