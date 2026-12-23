@@ -81,3 +81,22 @@ def test_a_worktree_falls_back_to_the_primary_checkouts_install():
         subprocess.run([*git, "worktree", "add", "-q", str(tree)], check=True)
         r = node(tree / "finders/ubahn" / SCRIPT.name, str(link))
         assert "STAND-IN LAUNCH" in r.stderr, r.stderr
+
+
+def test_a_worktrees_own_install_beats_the_primary_checkouts():
+    with tempfile.TemporaryDirectory() as tmp:
+        primary = Path(tmp).resolve() / "primary"
+        script, link = checkout(primary)
+        git = ["git", "-C", str(primary), "-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-qm", "x"], check=True)
+        tree = Path(tmp).resolve() / "tree"
+        subprocess.run([*git, "worktree", "add", "-q", str(tree)], check=True)
+        fake_playwright(primary / "finders/penpa_bridge")
+        own = tree / "finders/penpa_bridge/node_modules/playwright"
+        own.mkdir(parents=True)
+        (own / "index.js").write_text(
+            "exports.chromium = { launch() { throw new Error('OWN LAUNCH') } }"
+        )
+        r = node(tree / "finders/ubahn" / SCRIPT.name, str(link))
+        assert "OWN LAUNCH" in r.stderr, r.stderr
