@@ -2,6 +2,7 @@
 (#774, #71), and the seeds and verdicts `summary DIR` reports."""
 
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Callable
@@ -10,6 +11,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hunt_files
+from sudoku_kit.link_codec import SHORT_LINK, SHORT_LINK_HOST
 from verified_io import example_verdicts
 
 
@@ -185,3 +187,39 @@ def replace_links(out, built):
     links = Path(out) / "links"
     hunt_files.swap_dir(links, write)
     return links
+
+
+def ensure_links(out):
+    """Create `out/links/` if it is missing (a hunt with no hit still has one)."""
+    (Path(out) / "links").mkdir(exist_ok=True)
+
+
+def write_link(out, seed, text):
+    """Save `out/links/<seed>.txt` atomically in an existing `links/`."""
+    hunt_files.write_text_atomic(Path(out) / "links" / f"{seed}.txt", text)
+
+
+def saved_short_link(out, seed):
+    """The short link `links/<seed>.txt` already holds, else None: the file
+    must hold exactly a canonical `https://<host>/p/<id>` and nothing else."""
+    path = Path(out) / "links" / f"{seed}.txt"
+    if not path.is_file():
+        return None
+    text = path.read_text().strip()
+    found = SHORT_LINK.fullmatch(text)
+    canonical = found and re.fullmatch(r"[A-Za-z0-9_-]+", found.group(2))
+    return (
+        text
+        if canonical
+        and text.startswith(f"https://{SHORT_LINK_HOST}/p/")
+        and "?" not in text
+        else None
+    )
+
+
+def prune_links(out, keep_seeds):
+    """Remove each `out/links/<name>.txt` whose seed is not in `keep_seeds`."""
+    keep = {f"{seed}.txt" for seed in keep_seeds}
+    for path in (Path(out) / "links").glob("*.txt"):
+        if path.name not in keep:
+            path.unlink()

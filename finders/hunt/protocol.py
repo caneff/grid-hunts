@@ -102,7 +102,9 @@ class Finder(Protocol):
     # `summary DIR` (`hunt_dir.summary_layout`, one layout for every finder; an `Empty` reason starting
     # `timeout` counts as timed out), and for `links DIR` the choice of
     # verified hits, the minting (`short_link.mint`) and the swap of
-    # `links/<seed>.txt` (`hunt_dir.replace_links`). `links DIR` refuses a
+    # `links/<seed>.txt` (`hunt_dir.write_link`, `prune_links`: each minted link is saved as it is
+    # made, a saved short link is kept and a non-hit's file goes; a `link_text` finder's set is swapped by
+    # `hunt_dir.replace_links`). `links DIR` refuses a
     # finder with no `link_document`; `summary DIR` works without
     # `describe_hit`, printing a hit's record as JSON.
 

@@ -872,32 +872,81 @@ def _run_summary(finder, argv):
 
 
 def _link_maker(finder):
-    """The function that turns a candidate into the text of its link file: the
-    finder's `link_text`, else the short link of its `link_document`; None
-    when it has neither."""
+    """`(make, mints)`: `make` turns a candidate into the text of its link
+    file, the finder's `link_text` (`mints` False), else the short link of its
+    `link_document` (`mints` True); `(None, False)` when it has neither."""
     from short_link import mint
 
     text = getattr(finder, "link_text", None)
     if text is not None:
-        return text
+        return text, False
     document = getattr(finder, "link_document", None)
-    return None if document is None else lambda candidate: mint(document(candidate))
+    if document is None:
+        return None, False
+    return (lambda candidate: mint(document(candidate))), True
+
+
+def _link_hits(finder, out):
+    """The `(seed, candidate)` of each verified hit of the hunt in `out`, and
+    how many examples were skipped as not verified."""
+    from verified_io import example_verdicts
+
+    run_json = hunt_files.read_json(out / "run.json")
+    seeded = hunt_files.read_examples(out, stateful=_is_stateful(finder))
+    verdicts = example_verdicts(out, run_json["argv"], [r for _, r in seeded])
+    to_candidate = _candidate_builder(finder)
+    hits = []
+    for (seed, record), verdict in zip(seeded, verdicts, strict=True):
+        if verdict != "hit":
+            continue
+        try:
+            hits.append((seed, to_candidate(record)))
+        except ValueError as e:
+            raise ValueError(f"seed {seed}: {e}") from e
+    return hits, len(seeded) - len(hits)
+
+
+def _mint_links(make, out, hits):
+    """Save the short link of each hit as it is minted, keeping one already
+    saved. Returns `(minted, kept)`. A failure raises naming the seed and how
+    many links are saved."""
+    import hunt_dir
+
+    hunt_dir.ensure_links(out)
+    minted = kept = 0
+    for seed, candidate in hits:
+        if hunt_dir.saved_short_link(out, seed) is not None:
+            kept += 1
+            continue
+        try:
+            link = make(candidate)
+        except Exception as e:
+            raise RuntimeError(
+                f"seed {seed}: {type(e).__name__}: {e}; {minted + kept} of "
+                f"{len(hits)} saved ({minted} minted, {kept} kept), rerun to "
+                "mint the rest"
+            ) from e
+        hunt_dir.write_link(out, seed, link + "\n")
+        minted += 1
+    return minted, kept
 
 
 def _run_links(finder, argv):
     """`hunt links DIR`: write DIR/links/<seed>.txt, the link of each verified
-    hit, replacing `links/` as one set: the finder's `link_text(candidate)`
-    verbatim, else the short link of its `link_document(candidate)`. A
-    refusal from either names the seed. An unverified example gets none: run
-    `verify DIR` first. Returns 0, or 2 on a refusal (a finder with neither
-    hook, DIR locked or holding no hunt, a hit that does not rebuild or
-    link)."""
+    hit. A `link_text(candidate)` finder is written verbatim, replacing
+    `links/` as one set. A `link_document(candidate)` finder is minted: a file
+    already holding a short link is kept, any other is minted and saved before
+    the next mint, so a failure keeps what was saved and a rerun mints the
+    rest (delete a file to mint it afresh). Files of seeds that are not
+    verified hits go once every hit has its link. A refusal names the seed. An
+    unverified example gets none: run `verify DIR` first. Returns 0, or 2 on a
+    refusal (a finder with neither hook, DIR locked or holding no hunt, a hit
+    that does not rebuild or link)."""
     import hunt_dir
-    from verified_io import example_verdicts
 
     args = _parse_dir_args("hunt links", argv)
     out = Path(args.dir)
-    make = _link_maker(finder)
+    make, mints = _link_maker(finder)
     if make is None:
         print(
             "hunt links: refusing -- the finder has no link_document or link_text",
@@ -908,30 +957,30 @@ def _run_links(finder, argv):
         if not held:
             return 2
         try:
-            run_json = hunt_files.read_json(out / "run.json")
-            seeded = hunt_files.read_examples(out, stateful=_is_stateful(finder))
-            verdicts = example_verdicts(
-                out, run_json["argv"], [record for _, record in seeded]
-            )
-            to_candidate = _candidate_builder(finder)
-            built = {}
-            for (seed, record), verdict in zip(seeded, verdicts, strict=True):
-                if verdict != "hit":
-                    continue
-                try:
-                    built[seed] = make(to_candidate(record)).removesuffix("\n") + "\n"
-                except ValueError as e:
-                    raise ValueError(f"seed {seed}: {e}") from e
-            hunt_dir.replace_links(out, built)
-            skipped = len(seeded) - len(built)
+            hits, skipped = _link_hits(finder, out)
+            if mints:
+                made, kept = _mint_links(make, out, hits)
+                hunt_dir.prune_links(out, [seed for seed, _ in hits])
+                summary = f"minted {made}, kept {kept} links in {out / 'links'}"
+            else:
+                built = {}
+                for seed, candidate in hits:
+                    try:
+                        built[seed] = make(candidate).removesuffix("\n") + "\n"
+                    except ValueError as e:
+                        raise ValueError(f"seed {seed}: {e}") from e
+                hunt_dir.replace_links(out, built)
+                summary = f"wrote {len(built)} links to {out / 'links'}"
         except Exception as e:
+            kept_note = (
+                "links saved so far were kept" if mints else "links/ was left as it was"
+            )
             print(
-                f"hunt links: refusing -- {type(e).__name__}: {e}; links/ was "
-                "left as it was",
+                f"hunt links: refusing -- {type(e).__name__}: {e}; {kept_note}",
                 file=sys.stderr,
             )
             return 2
-        print(f"wrote {len(built)} links to {out / 'links'}")
+        print(summary)
         if skipped:
             print(f"{skipped} candidates skipped: not verified hits (`summary {out}`)")
         return 0
