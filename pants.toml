@@ -1,14 +1,14 @@
-# Pants only chooses a narrowed run's suites (tests/all.sh --changed); the
-# runner runs them. A code directory's BUILD file is one `code_dir(...)` call
-# (tests/pants_prelude.py).
+# Pants runs the gate's test files (`pants test`, tests/all.sh) with its result
+# cache on, and chooses a narrowed run's suites (tests/all.sh --changed). A code
+# directory's BUILD file is one `code_dir(...)` call (tests/pants_prelude.py).
 [GLOBAL]
-pants_version = "2.33.1"
+pants_version = "2.34.0"
 backend_packages = ["pants.backend.python"]
 build_file_prelude_globs = ["tests/pants_prelude.py"]
 # No daemon: many worktrees share this box, and each would hold a resident one.
 pantsd = false
 process_execution_local_parallelism = 1
-local_cache = false
+local_cache = true
 # No trailing slash on `/.venv` or `node_modules`: a worktree may borrow another
 # checkout's through a symlink, which a directory-only pattern does not cover,
 # and Pants stops on an absolute symlink it reads.
@@ -17,10 +17,21 @@ pants_ignore = ["/.claude/", "/.scratch/", "/.venv", "/archive/", "/_binary_shim
 # Every directory a script puts on sys.path. Inference does not read
 # sys.path.insert; these roots are what make `import verified_io` resolve.
 [source]
-root_patterns = ["/finders/*", "/finders/qqrr/hunt"]
+root_patterns = ["/finders", "/finders/*", "/finders/qqrr/hunt"]
 
 [python]
 interpreter_constraints = [">=3.11"]
+enable_resolves = true
+default_resolve = "python-default"
+resolver = "uv"
+run_against_entire_lockfile = true
+
+[python.resolves]
+python-default = "3rdparty/python-default.lock"
+
+[pytest]
+install_from_resolve = "python-default"
+requirements = ["pytest"]
 
 [python-infer]
 # Two finders may each have a `hunt.py` or a `model.py`: the one in the

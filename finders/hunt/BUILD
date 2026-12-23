@@ -9,6 +9,8 @@ code_dir(
             "./toy_stateful_finder.py:py",
             "./toy_summary_finder.py:py",
         ],
+        # Writes a finder that puts this folder on its sys.path and imports the driver.
+        "test_workers_load.py": ["./driver.py:py", "./protocol.py:py"],
         "test_preflight.py": ["./toy_slow_finder.py:py"],
         "test_render_dir.py": ["./toy_finder.py:py", "./toy_render_finder.py:py"],
         "test_summary_links.py": [

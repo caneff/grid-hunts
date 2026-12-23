@@ -67,8 +67,8 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
 
 ## End-to-end seam
 
-- **Seam**: `just check`
-- **Narrowed**: `bash tests/all.sh --changed origin/main` — lint, the runner's test, the Pants edge check, and the suites Pants lists among the transitive dependents of the changed files; a `.md` or `archive/` path changes nothing, and so does a `docs/research` file no finder names; `pyproject.toml`, `uv.lock`, `pants.toml`, `justfile`, `tests/`, `.github/`, a deleted file, a file Pants cannot place (no BUILD target owns it, such as a non-`.md` `docs/` file) or no answer from Pants widens the run to every non-slow suite, and the last line ends `(widened: <why>)`; the rules are in the header of `tests/all.sh`, the BUILD files in `docs/pants.md`
+- **Seam**: `just check` (`bash tests/all.sh --force`: every suite run afresh, no cached result)
+- **Narrowed**: `bash tests/all.sh --changed origin/main` — lint, the runner's test, the Pants edge, lock and cache checks, and the suites Pants lists among the transitive dependents of the changed files; a `.md` outside `docs/research` and an `archive/` path change nothing, and so does a `docs/research` file no BUILD target owns (one a target owns selects the suites that read it); `pyproject.toml`, `uv.lock`, `pants.toml`, `justfile`, `tests/`, `.github/`, a deleted file, a file Pants cannot place (no BUILD target owns it, such as a non-`.md` `docs/` file) or no answer from Pants widens the run to every non-slow suite, and the last line ends `(widened: <why>)`; the rules are in the header of `tests/all.sh`, the BUILD files in `docs/pants.md`
 - **Blind to**: the slow tests (`just test-slow`: the halver/between and
   halver/lockout hunts, the lockout 23-line board and the five slowest U-Bahn
   suites), a hunt's own output,
@@ -87,6 +87,7 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
   every worktree uses it. A worktree installs its own only when its branch
   changes that `package-lock.json`. A suite that misses it fails, naming the
   command, and downloads nothing.
+- The gate's test files run through `pants test` with its result cache on: a suite whose inputs have not changed is reported cached, from any worktree. `bash tests/all.sh --force` runs everything afresh; `just pants-lock` rewrites the Pants lock after `uv lock` moves a version (`docs/pants.md`).
 - Suites run one at a time. `GATE_JOBS=<n>` (or `bash tests/all.sh --jobs <n>`)
   runs n at once; CI sets 4 on its 4-vCPU runner, and a local run leaves it
   unset because the box is shared.
