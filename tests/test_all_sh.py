@@ -5,6 +5,7 @@ uv run pytest tests/test_all_sh.py
 
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -201,8 +202,9 @@ ALWAYS = [
     "uv run pytest tests/test_all_sh.py -q",
     "uv run pytest tests/test_pants_edges.py -q",
     "uv run pytest tests/test_pants_lock.py -q",
-    "uv run pytest tests/test_pants_cache.py -q",
 ]
+# Only a widened run holds the cache check.
+WIDE = ["uv run pytest tests/test_pants_cache.py -q"]
 ALL_TESTS = [
     "pants test finders/fake-two/test_f.py",
     "pants test finders/fake/test_a.py",
@@ -444,7 +446,7 @@ def test_changed_selects_suites_by_what_changed():
             f"file and the file's own target ({calls})"
         )
         got = count_line(script)
-        assert got == (0, "5 of 5 suites passed (group: test)"), (
+        assert got == (0, "4 of 4 suites passed (group: test)"), (
             "--changed run, one test file: counts the narrowed suites, no "
             f"widened note ({got})"
         )
@@ -501,7 +503,7 @@ def test_changed_selects_suites_by_what_changed():
             shared = path in ANSWER
             assert (
                 rc == 0
-                and sorted(lines) == sorted([*LINT, *ALWAYS, *ALL_TESTS])
+                and sorted(lines) == sorted([*LINT, *ALWAYS, *WIDE, *ALL_TESTS])
                 and (pants_calls(root) == []) == shared
             ), (
                 f"--list --changed, {path}: widens to every suite, "
@@ -544,7 +546,7 @@ def test_changed_selects_suites_by_what_changed():
             f"was asked ({got}, {calls})"
         )
         got = count_line(script)
-        assert got == (0, "4 of 4 suites passed (group: test)"), (
+        assert got == (0, "3 of 3 suites passed (group: test)"), (
             f"an unowned research file leaves the count line unwidened ({got})"
         )
 
@@ -648,7 +650,8 @@ def test_changed_selects_suites_by_what_changed():
         (root / "pants-fails").unlink()
         assert (
             r.returncode == 0
-            and sorted(r.stdout.splitlines()) == sorted([*LINT, *ALWAYS, *ALL_TESTS])
+            and sorted(r.stdout.splitlines())
+            == sorted([*LINT, *ALWAYS, *WIDE, *ALL_TESTS])
             and "stub pants: no answer" in r.stderr
         ), (
             "Pants failing widens, saying so, and its error reaches stderr "
@@ -682,7 +685,7 @@ def test_changed_selects_suites_by_what_changed():
         r = changed(script, "--list", path="/usr/bin:/bin")
         assert (
             rc == 0
-            and sorted(lines) == sorted([*LINT, *ALWAYS, *ALL_TESTS])
+            and sorted(lines) == sorted([*LINT, *ALWAYS, *WIDE, *ALL_TESTS])
             and "no `pants` on the PATH" in r.stderr
         ), f"no pants on the PATH widens, and stderr says so ({lines}, {r.stderr!r})"
 
@@ -862,4 +865,23 @@ def test_pants_failing_to_run_is_a_failed_gate_with_its_error(tmp_path):
     assert r.returncode == 1 and "the lock is out of date" in r.stdout, r.stdout
     assert r.stdout.splitlines()[-1] == (
         "0 of 1 suites passed, 1 failed: pants test, 0 cached (group: test)"
+    )
+
+
+def test_no_pants_on_the_path_fails_each_pants_suite_and_reports_no_cache(tmp_path):
+    script = tree(tmp_path / "nopants", {"test_a.py": PASSES, "test_b.py": PASSES})
+    uv = shutil.which("uv")
+    bin_dir = tmp_path / "justuv"
+    bin_dir.mkdir()
+    (bin_dir / "uv").symlink_to(uv)
+    r = subprocess.run(
+        ["bash", str(script), "--group", "test"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin"},
+    )
+    assert r.returncode == 1 and "no `pants` on the PATH" in r.stderr, r.stderr
+    assert r.stdout.splitlines()[-1] == (
+        "0 of 2 suites passed, 2 failed: pants test finders/fake/test_a.py;"
+        "pants test finders/fake/test_b.py (group: test)"
     )

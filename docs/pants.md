@@ -20,8 +20,7 @@ gate, naming the launcher, and `tests/test_pants_edges.py` fails too.
 ## Run one suite, force a run
 
 - One suite, as the gate runs it: `pants test finders/ubahn/test_ubahn_sat.py -- -m 'not slow'`
-  (the same call `uv run pytest <file>` replaces; `uv run <file>` still runs a
-  script or a single test by hand).
+  (`uv run pytest <file>` runs a single test by hand, with no cache).
 - A run with no cached result: `bash tests/all.sh --force` (or `pants test
   --force <file>`). `just check` passes `--force`, so the nightly backstop
   never passes on a result from an earlier day.
@@ -94,18 +93,23 @@ fails in its sandbox, so a missing declaration is a red gate the first time.
 
 A few suites need what Pants's sandbox does not hold (the checkout's `.git`,
 `node_modules` and the Playwright browser, `archive/`, a directory whose own
-`.gitignore` is `*`). `tests/all.sh` keeps them as `uv run pytest <file>`, in
-`outside_pants`, each with its reason beside it. They are not cached, and the
-gate's selection still reaches them through the same graph.
+`.gitignore` is `*`). `tests/all.sh` runs them as `uv run pytest <file>`, listed in
+`outside_pants` with the reason beside each. They are not cached. Their BUILD
+files still name what they read (a research folder, say), since the gate's
+selection reaches them through the same graph and a sandbox failure will not
+point out a missing edge.
 
-## What `--changed` still does
+## What `--changed` does
 
-Pants's result cache decides whether a suite runs; `--changed <base>` also
-narrows which suites the gate hands over (the header of `tests/all.sh` is the
-one statement of when a run narrows and when it widens), asking Pants for the
+Pants's result cache decides whether a suite runs; `--changed <base>` narrows
+which suites the gate hands over (the header of `tests/all.sh` is the one
+statement of when a run narrows and when it widens), asking Pants for the
 dependents of the changed files, so a pull request's run starts from the
 suites its diff reaches. A research file no target owns changes nothing: a
-suite that read it would have failed in its sandbox.
+suite Pants runs would have failed in its sandbox on reading it, and the
+suites in `outside_pants` name their research folders in their BUILD edges.
+A research folder a target owns is asked about whatever its file type, a
+`.md` included; a `.md` anywhere else changes nothing.
 
 ## What was measured
 

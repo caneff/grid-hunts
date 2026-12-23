@@ -60,9 +60,6 @@ KNOWN_EDGES = [
         ["finders/ubahn/test_ubahn_hybrid_render.py"],
         ["finders/counting_shaded/test_counting_shaded.py"],
     ),
-]
-
-KNOWN_EDGES += [
     (
         "docs/research/2026-10-13-uniqueness-engine-timing/README.md",
         "a research folder a suite reads by path is a target in "
@@ -75,6 +72,12 @@ KNOWN_EDGES += [
         "test_zero_all.py starts the research script that reads it",
         ["finders/ubahn/test_zero_all.py"],
         ["finders/engine_timing/test_time_uniqueness.py"],
+    ),
+    (
+        "docs/research/counting_shaded/examples-verified.jsonl",
+        "test_counting_shaded.py runs outside Pants and reads the folder by path",
+        ["finders/counting_shaded/test_counting_shaded.py"],
+        ["finders/ubahn/test_ubahn_time_engines.py"],
     ),
 ]
 

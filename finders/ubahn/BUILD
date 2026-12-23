@@ -5,8 +5,8 @@ code_dir(
         "test_ubahn_battenberg_e2e.py": ["./brute.py:py", "./hybrid_finder.py:py"],
         "test_spec_117_e2e.py": ["./brute.py:py", "./hybrid_finder.py:py"],
         "test_ubahn_hunt.py": ["./ubahn_finder.py:py"],
-        # Starts the hunt, and the research script it was ported from (a path
-        # under docs/research, which no BUILD file owns).
+        # Starts the hunt, and the research script it was ported from
+        # (docs/research/BUILD owns its folder).
         "test_zero_all.py": ["./zero_all.py:py", "./network.py:py", "docs/research:zero_all_given"],
         "test_ubahn_time_engines.py": ["docs/research:hybrid_engine_timing"],
         "test_ubahn_brute.py": ["./hybrid_finder.py:py", "./ubahn_finder.py:py"],

@@ -35,17 +35,20 @@
 #
 # `--changed <base>` narrows the run to what the diff `<base>...HEAD` could
 # affect, and Pants says what that is (pants.toml, docs/pants.md):
-#   - lint, the runner's own test, the edge, lock and cache checks always run;
+#   - lint, the runner's own test, the edge check and the lock check always
+#     run; the cache check (30 s) runs only in a widened run, which is every run
+#     whose diff could change what it reads (`tests/`, `pants.toml`, `3rdparty/`);
 #   - a test suite runs when Pants lists its file among the dependents, at any
 #     distance, of a file the diff changed: one call, `pants dependents
 #     --transitive --closed <files>`. Pants infers the imports; each code
 #     directory's BUILD file declares its data (the BUILD file among it) and
 #     the scripts a file starts, and `docs/research/BUILD` the research folders
 #     a suite reads;
-#   - a `.md` file and a path under `archive/` change nothing and are not
-#     asked about, but for a `.md` under `docs/research/`; a file under
-#     `docs/research/` that no target owns changes nothing too: a suite that
-#     read it would have failed in its sandbox;
+#   - a `.md` file outside `docs/research/` and a path under `archive/` change
+#     nothing and are not asked about; a file under `docs/research/` is asked
+#     about, and one that no target owns changes nothing: a suite Pants runs
+#     would have failed in its sandbox on reading it, and the suites in
+#     `outside_pants` name the research folders they read in their BUILD edges;
 #   - the run widens to every suite of the selected group, and the count line
 #     ends `(widened: <why>)`, on: a change to `pyproject.toml`, `uv.lock`,
 #     `pants.toml`, `justfile`, `tests/` or `.github/` (named first in diff
@@ -204,7 +207,7 @@ if [ -n "$base" ]; then
     while IFS=$'\t' read -r g c; do
       [ -n "$c" ] || continue
       if [ "$g" = lint ] || [ "$c" = "$runner_test" ] || [ "$c" = "$edges_test" ] ||
-        [ "$c" = "$lock_test" ] || [ "$c" = "$cache_test" ] || placed "$(suite_file "$c")"; then
+        [ "$c" = "$lock_test" ] || placed "$(suite_file "$c")"; then
         narrowed="$narrowed$g"$'\t'"$c"$'\n'
       fi
     done <<<"$all"
@@ -240,7 +243,8 @@ run_pants() {
   for s in $1; do case $s in *.py) files+=("$s") ;; esac; done
   command -v pants >/dev/null || {
     echo "tests/all.sh: no \`pants\` on the PATH: the test suites run through it" >&2
-    printf '%s\n' "$1" | sed 's/^/pants test /' >>"$state/failed"; return; }
+    for s in "${files[@]}"; do echo "pants test $s" >>"$state/failed"; done
+    pants_ran=0; return; }
   PANTS_WORKDIR=$state/pants PANTS_PROCESS_EXECUTION_LOCAL_PARALLELISM=$jobs \
     pants test "${flags[@]}" "${files[@]}" -- -m 'not slow' >"$out" 2>&1 </dev/null
   rc=$?
@@ -262,6 +266,7 @@ run_pants() {
 }
 
 touch "$state/passed" "$state/failed" "$state/cached"
+pants_ran=1
 plain="" pants_suites=""
 while IFS= read -r suite; do
   [ -n "$suite" ] || continue
@@ -279,7 +284,7 @@ wait
 passed=$(grep -c . "$state/passed")
 failed=$(grep -c . "$state/failed")
 cached=""
-[ -z "$pants_suites" ] || cached=", $(grep -c . "$state/cached") cached"
+[ -z "$pants_suites" ] || [ "$pants_ran" = 0 ] || cached=", $(grep -c . "$state/cached") cached"
 if [ "$failed" -gt 0 ]; then
   echo "$passed of $total suites passed, $failed failed: $(paste -sd';' "$state/failed")$cached$note"
   exit 1
