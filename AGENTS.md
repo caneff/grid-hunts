@@ -48,6 +48,15 @@ issue number in a commit message from before the cut is that repo's.
   Chris. (Chris, 2026-10-13: "Never ever publish solution paths"; the ruling
   covers every repo, agent-skills#1627.)
 
+## Test puzzles (always on)
+
+- **Test data holds only made-up puzzles or ChinStrap's own** (ChinStrap is
+  Chris's setter name). Nobody else's real puzzle goes into a test, fixture,
+  corpus, benchmark or live test: not its link, id, grid, rules text, solution
+  or picture. A test that needs a real link form encodes a made-up puzzle in
+  that form. (Chris, 2026-12-23: "only use chinstrap puzzles or simulated
+  ones".)
+
 ## Chris's drawn board (always on)
 
 - **A board Chris drew is checked as drawn**: every mark, colour, digit and
