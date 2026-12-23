@@ -21,6 +21,9 @@ from sudoku_kit.link_codec import (
 )
 
 FAKE_DIR_ENV = "GRID_HUNTS_FAKE_MINT_DIR"
+# Offline only: the Nth `mint` call of the process raises, as an unreachable app does.
+FAKE_FAIL_AT_ENV = "GRID_HUNTS_FAKE_MINT_FAIL_AT"
+_calls = 0
 
 
 def mint(doc):
@@ -29,6 +32,10 @@ def mint(doc):
     fake = os.environ.get(FAKE_DIR_ENV)
     if not fake:
         return shorten_link(full)
+    global _calls
+    _calls += 1
+    if _calls == int(os.environ.get(FAKE_FAIL_AT_ENV, "0")):
+        raise RuntimeError(f"fake mint failure at call {_calls}")
     link_id = "fake" + hashlib.sha1(full.encode()).hexdigest()[:12]
     (Path(fake) / f"{link_id}.txt").write_text(full + "\n")
     return f"https://{SHORT_LINK_HOST}/p/{link_id}"

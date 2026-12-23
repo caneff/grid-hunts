@@ -185,3 +185,18 @@ def replace_links(out, built):
     links = Path(out) / "links"
     hunt_files.swap_dir(links, write)
     return links
+
+
+def write_link(out, seed, text):
+    """Save `out/links/<seed>.txt` atomically, creating `links/` first."""
+    links = Path(out) / "links"
+    links.mkdir(exist_ok=True)
+    hunt_files.write_text_atomic(links / f"{seed}.txt", text)
+
+
+def prune_links(out, keep_seeds):
+    """Remove each `out/links/<name>.txt` whose seed is not in `keep_seeds`."""
+    keep = {f"{seed}.txt" for seed in keep_seeds}
+    for path in (Path(out) / "links").glob("*.txt"):
+        if path.name not in keep:
+            path.unlink()

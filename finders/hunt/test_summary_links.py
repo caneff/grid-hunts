@@ -81,8 +81,9 @@ def test_the_hunt_completes_stderr():
             ), f"seed {seed}'s link holds the toy's document"
 
         assert (
-            result.stdout.strip() == f"wrote {len(seeds)} links to {out / 'links'}"
-        ), "links says how many it wrote"
+            result.stdout.strip()
+            == f"minted {len(seeds)}, kept 0 links in {out / 'links'}"
+        ), "links says how many it minted and kept"
 
         # a finder that words its own summary replaces the driver's lines whole
         result = run_cli(TOY, "summary", out, env={"TOY_OWN_SUMMARY": "1"})
@@ -195,3 +196,64 @@ def test_the_hunt_completes_stderr():
         assert (killed / "finished.txt").exists(), (
             "the resumed, completed hunt is marked"
         )
+
+
+def _links_hunt(tmp):
+    out = Path(tmp) / "hunt"
+    hunt = run_cli(TOY, "--out", out, "--seeds", "0:12", env=EMPTY)
+    assert hunt.returncode == 0, hunt.stderr[-200:]
+    hits = [
+        e["seed"]
+        for e in read_jsonl(out / "progress.jsonl")
+        if e["outcome"] == "example"
+    ]
+    assert len(hits) >= 3, "the toy hunt has enough hits to fail partway"
+    return out, hits
+
+
+def _link_bytes(out):
+    return {p.name: p.read_bytes() for p in (out / "links").iterdir()}
+
+
+def test_links_reuses_saved_links_and_keeps_them_on_failure():
+    with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint():
+        out, hits = _links_hunt(tmp)
+        env = {short_link.FAKE_FAIL_AT_ENV: "3"}
+
+        # the 3rd mint fails: the first two files stay, the message names the seed
+        result = run_cli(TOY, "links", out, env=env)
+        saved = _link_bytes(out)
+        assert sorted(saved) == sorted(f"{s}.txt" for s in hits[:2]), (
+            f"the links minted before the failure are on disk ({sorted(saved)})"
+        )
+        check_refusal(f"links failing at seed {hits[2]}", result, f"seed {hits[2]}")
+        assert f"2 of {len(hits)} saved" in result.stderr, result.stderr
+
+        # a stale file survives a failed run
+        stale = out / "links" / "stale.txt"
+        stale.write_text("old\n")
+
+        # the rerun mints exactly the rest
+        result = run_cli(TOY, "links", out)
+        assert result.returncode == 0, result.stderr[-200:]
+        assert result.stdout.strip().startswith(f"minted {len(hits) - 2}, kept 2"), (
+            result.stdout
+        )
+        assert not stale.exists(), "a file for a non-hit goes after a full run"
+        after = _link_bytes(out)
+        assert sorted(after) == sorted(f"{s}.txt" for s in hits)
+        for name, data in saved.items():
+            assert after[name] == data, f"{name} was kept, not minted again"
+
+        # a second run on an unchanged hunt mints nothing and rewrites nothing
+        result = run_cli(TOY, "links", out, env={short_link.FAKE_FAIL_AT_ENV: "1"})
+        assert result.returncode == 0, "nothing is minted, so the failing mint is idle"
+        assert result.stdout.strip().startswith(f"minted 0, kept {len(hits)}")
+        assert _link_bytes(out) == after
+
+        # an empty file, or one with no short link, is minted again
+        (out / "links" / f"{hits[0]}.txt").write_text("")
+        (out / "links" / f"{hits[1]}.txt").write_text("not a link\n")
+        result = run_cli(TOY, "links", out)
+        assert result.stdout.strip().startswith(f"minted 2, kept {len(hits) - 2}")
+        assert _link_bytes(out) == after, "the same hit mints the same link again"
