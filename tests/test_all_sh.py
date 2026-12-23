@@ -146,10 +146,17 @@ def _wait_for_session_to_end(sid):
     """Return once no live process is left in session `sid`; fail if one will not die."""
     deadline = time.time() + 10
     while True:
-        pids = subprocess.run(
+        ps = subprocess.run(
             ["ps", "-s", str(sid), "-o", "pid=,stat="], capture_output=True, text=True
-        ).stdout.split("\n")
-        left = [line for line in pids if line.strip() and "Z" not in line.split()[1]]
+        )
+        # procps exits 1 when nothing matches, with nothing on stderr; any
+        # other failure is not "the session ended".
+        assert ps.returncode in (0, 1) and not ps.stderr, f"ps failed: {ps.stderr}"
+        left = [
+            line
+            for line in ps.stdout.splitlines()
+            if line.strip() and "Z" not in line.split()[1]
+        ]
         if not left:
             return
         assert time.time() < deadline, f"processes of the test still running: {left}"
