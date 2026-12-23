@@ -1,5 +1,14 @@
 # U-Bahn tests: one pytest process, cold `pants test`, warm `pants test` (#279)
 
+> **Correction, 2026-12-23:** Pants 2.33.1 does run pytest 9.2.0. The
+> `_console_main` failure below came from a missing setting, not a Pants limit:
+> `[pytest] install_from_resolve = "python-default"` in `pants.toml` makes the
+> runner and the tests use one pytest. Checked on a one-test scratch project,
+> which failed with that error without the setting and passed with it; our own
+> suites have not been run that way
+> (https://github.com/pantsbuild/pants/issues/23426). The `pytest>=8.3,<9` pin
+> is not a cost of the Pants route. The timings below used pytest 8.4.2.
+
 Measured 2026-12-20 on the shared 32-core WSL box, one worker per process
 (`process_execution_local_parallelism = 1`), after #216 moved the finder tests
 to pytest. Set: the 20 `finders/ubahn/` suites the gate lists
