@@ -4,7 +4,7 @@ finder's proof (#205).
 `ubahn_finder.py`'s `verify` re-proves each hit on `model.py`. One boolean per
 edge, as there; each cell's kind is channelled from its arms by clauses, and
 the outside numbers are cardinality constraints. Connectivity is not encoded:
-the solver hands each full assignment to `_Connectivity.check_model`, which
+the solver hands each full assignment to `LazyCuts.check_model`, which
 flood fills it and, when the network is in several parts, gives back one
 clause per part. Both solves of a uniqueness check run on one solver, so a
 clause added in the first is still there in the second.
@@ -36,25 +36,37 @@ from network import BLANK, KINDS, all_edges, arms_on_board, kind_of, rows_and_co
 CONFLICTS_PER_SLICE = 2000
 
 
-class _Connectivity(Propagator):
-    def __init__(self, edge, blank):
+class LazyCuts(Propagator):
+    """A lazy check of full assignments: `cuts_of` reads the set of true
+    variables and gives back the clauses it breaks, none when it breaks
+    none. `finders/engine_timing/lazy_search.py` builds on it too."""
+
+    def __init__(self, cuts_of):
         super().__init__()
         self.is_lazy = True
-        self.edge = edge
-        self.blank = blank
+        self.cuts_of = cuts_of
         self.pending = []
         self.cuts = 0
 
     def check_model(self, model):
-        true = {lit for lit in model if lit > 0}
-        on = {e for e, var in self.edge.items() if var in true}
-        cuts = cut_clauses(self.edge, self.blank, on)
+        cuts = self.cuts_of({lit for lit in model if lit > 0})
         self.pending += cuts
         self.cuts += len(cuts)
         return not cuts
 
     def add_clause(self):
         return self.pending.pop() if self.pending else []
+
+
+class _Connectivity(LazyCuts):
+    """The lazy connectivity check: it sees full assignments only."""
+
+    def __init__(self, edge, blank):
+        def cuts_of(true):
+            on = {e for e, var in edge.items() if var in true}
+            return cut_clauses(edge, blank, on)
+
+        super().__init__(cuts_of)
 
 
 def cut_clauses(edge, blank, on):
