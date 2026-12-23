@@ -21,19 +21,20 @@ gate, naming the launcher, and `tests/test_pants_edges.py` fails too.
 
 A CI run on a pull request or a push to `main` reads and writes Pants's
 results in the GitHub Actions cache: `init-pants` sets the store address
-(`experimental-remote-cache-via-gha`) and the gate step's env picks Pants's
+(`experimental-remote-cache-via-gha`) and the gate step turns on Pants's
 `experimental-github-actions-cache` provider (`PANTS_REMOTE_PROVIDER`,
 `PANTS_REMOTE_CACHE_READ`, `PANTS_REMOTE_CACHE_WRITE` in
-`.github/workflows/ci.yml`). A suite that passed on the same inputs is
-reported `(cached remotely)` and counted in `K cached`. This route over
+`.github/workflows/ci.yml`), only when the runner gave a store address. A suite that passed on the same inputs is
+reported `(cached remotely)` and counted in `K cached`. The builder chose this route over
 saving the whole `lmdb_store` (`cache-lmdb-store`): the remote provider is
 keyed per result, so a run fetches only the suites it needs, and a suite whose
 inputs changed is the only one that runs again. GitHub scopes the cache by
 ref: a pull request reads `main`'s results and its own, a push to `main`
 reads `main`'s only, so a merge's push reuses the pull request's results only
-where `main` already holds them. The nightly run passes `--force`, so it
-shows no cached suite. A missing or broken cache makes Pants warn and run the
-suite; it never fails the run.
+where `main` already holds them. A run that `just check` widens (the nightly run, and a push whose base
+commit is not in the clone) passes `--force` and shows no cached suite. With
+no store address the cache stays off; a cache that errors makes Pants warn
+and run the suite (verified in the CI runs of #302, see its PR).
 
 ## Run one suite, force a run
 
