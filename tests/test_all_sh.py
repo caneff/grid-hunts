@@ -3,6 +3,7 @@
 uv run pytest tests/test_all_sh.py
 """
 
+import contextlib
 import os
 import re
 import shutil
@@ -133,10 +134,8 @@ def run(script, *args, gate_jobs=None, rendezvous=False):
     try:
         stdout, stderr = proc.communicate(timeout=120)
     finally:
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
         proc.wait()
         _wait_for_session_to_end(proc.pid)
     return subprocess.CompletedProcess(proc.args, proc.returncode, stdout, stderr)
