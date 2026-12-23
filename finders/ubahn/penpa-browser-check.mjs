@@ -96,16 +96,20 @@ function report (name, ok, detail = '') {
 function installFolder () {
   const own = fileURLToPath(new URL('../penpa_bridge/', import.meta.url))
   if (fs.existsSync(path.join(own, 'node_modules'))) return own
-  const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-    { cwd: own, encoding: 'utf8' }).trim()
-  return path.join(path.dirname(gitDir), 'finders/penpa_bridge/')
+  try {
+    const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+      { cwd: own, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    return path.join(path.dirname(gitDir), 'finders/penpa_bridge/')
+  } catch {
+    return own
+  }
 }
 const folder = installFolder()
 let chromium
 try {
   ({ chromium } = createRequire(`${folder}node_modules/`)('playwright'))
-} catch {
-  console.error(`penpa-browser-check: Playwright is not installed in ${folder}; run once: ` +
+} catch (e) {
+  console.error(`penpa-browser-check: Playwright did not load from ${folder} (${e.code ?? e.message}); run once: ` +
     `npm ci --prefix ${folder.replace(/\/$/, '')} && ${folder}node_modules/.bin/playwright install chromium`)
   process.exit(3)
 }
