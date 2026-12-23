@@ -13,14 +13,22 @@
 #           in a string and does not reach.
 
 
-def code_dir(edges=None):
+def code_dir(edges=None, tests=True):
+    deps = {
+        file: {"dependencies": [":data", *deps]} for file, deps in (edges or {}).items()
+    }
+    is_test = lambda file: file.startswith("test_")
     python_sources(
         name="py",
-        sources=["*.py"],
+        sources=["*.py", "!test_*.py"],
         dependencies=[":data"],
-        overrides={
-            file: {"dependencies": [":data", *deps]}
-            for file, deps in (edges or {}).items()
-        },
+        overrides={f: d for f, d in deps.items() if not is_test(f)},
     )
+    if tests:
+        python_tests(
+            name="tests",
+            sources=["test_*.py"],
+            dependencies=[":data"],
+            overrides={f: d for f, d in deps.items() if is_test(f)},
+        )
     files(name="data", sources=["**/*", "!**/*.py", "!**/*.md"])

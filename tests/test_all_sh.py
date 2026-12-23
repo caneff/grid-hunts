@@ -4,6 +4,7 @@ uv run pytest tests/test_all_sh.py
 """
 
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -36,35 +37,34 @@ def test_log():
     with log.open("a") as f:
         f.write("end {name}\\n")
 """
-# A suite that kills the runner's own shell for it, as the OOM killer might:
-# of the processes above it that run `all.sh`, the one just below the runner
-# itself. Nothing at or above the runner is touched.
+# A suite that kills `pants` for the runner, as the OOM killer might: the
+# nearest process above it whose command line names pants. Nothing at or above
+# the runner is touched.
 KILLER = """\
 import os
 import signal
 
 
-def read(pid):
-    with open(f"/proc/{pid}/cmdline", "rb") as f:
-        cmdline = f.read()
-    with open(f"/proc/{pid}/stat") as f:
-        stat = f.read()
-    return b"all.sh" in cmdline, int(stat[stat.rindex(")") + 2 :].split()[1])
-
-
 def test_kill():
-    chain = []
-    pid = os.getppid()
+    pid, pants = os.getppid(), None
     while pid > 1:
-        runs_all, parent = read(pid)
-        if runs_all:
-            chain.append(pid)
-        elif chain:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            cmdline = f.read()
+        with open(f"/proc/{pid}/stat") as f:
+            stat = f.read()
+        if b"all.sh" in cmdline:
             break
-        pid = parent
-    if len(chain) >= 2:
-        os.kill(chain[-2], signal.SIGKILL)
+        if b"bin/pants" in cmdline:
+            pants = pid
+        pid = int(stat[stat.rindex(")") + 2 :].split()[1])
+    if pants:
+        os.kill(pants, signal.SIGKILL)
 """
+
+
+def uncached(line):
+    """The count line without its `, K cached`, which depends on what ran before."""
+    return re.sub(r", \d+ cached", "", line)
 
 
 PASSES = "def test_ok():\n    pass\n"
@@ -75,7 +75,9 @@ def tree(root, suites):
     lines = ALL.read_text().splitlines(keepends=True)
     (root / "tests" / "all.sh").write_text(
         "".join(
-            line
+            line.replace(
+                "finders/penpa_bridge/test_card.py", "finders/fake/test_outside.py"
+            )
             for line in lines
             if 'printf \'test\\t%s\\n\' "$runner_test" "$edges_test"' not in line
         )
@@ -83,11 +85,16 @@ def tree(root, suites):
     (root / "finders" / "fake").mkdir(parents=True)
     for name, body in suites.items():
         (root / "finders" / "fake" / name).write_text(body)
+    stub = root.parent / "bin" / "pants"
+    stub.parent.mkdir(exist_ok=True)
+    stub.write_text(STUB_PANTS)
+    stub.chmod(0o755)
     return root / "tests" / "all.sh"
 
 
 def run(script, *args, gate_jobs=None, rendezvous=False):
     env = {k: v for k, v in os.environ.items() if k != "GATE_JOBS"}
+    env["PATH"] = f"{script.parents[2] / 'bin'}:{env['PATH']}"
     if rendezvous:
         env["LOGGER_RENDEZVOUS"] = "1"
     if gate_jobs is not None:
@@ -110,6 +117,36 @@ def starts_and_ends(root):
 
 STUB_PANTS = """\
 #!/usr/bin/env bash
+# `test`: runs each file under pytest as Pants does, up to
+# PANTS_PROCESS_EXECUTION_LOCAL_PARALLELISM at once, and says `✓`/`✕` per file;
+# with STUB_CACHE set, a file that passed before is `(cached locally)` unless
+# `--force` is given.
+if [ "$1" = test ]; then
+  shift; files=(); force=0
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do
+    case $1 in --force) force=1 ;; *) files+=("$1") ;; esac; shift
+  done
+  shift
+  echo "test force=$force ${files[*]} -- $*" >>"$PWD/pants-test-calls"
+  [ ! -e "$PWD/pants-test-error" ] || { echo "stub pants: the lock is out of date" >&2; exit 1; }
+  rc=0
+  for f in "${files[@]}"; do
+    while [ "$(jobs -rp | wc -l)" -ge "${PANTS_PROCESS_EXECUTION_LOCAL_PARALLELISM:-1}" ]; do wait -n; done
+    (
+      mark="$PWD/pants-cache-$(echo "$f" | tr / _)"
+      if [ "$force" = 0 ] && [ -n "${STUB_CACHE:-}" ] && [ -e "$mark" ]; then
+        echo "✓ $f:tests succeeded in 1.00s (cached locally)."
+      elif out=$(uv run pytest "$f" -q "$@" 2>&1 </dev/null); then
+        touch "$mark"; echo "✓ $f:tests succeeded in 1.00s."
+      else
+        printf '%s\\n' "$out"; echo "✕ $f:tests failed in 1.00s."; touch "$PWD/pants-test-failed"
+      fi
+    ) &
+  done
+  wait
+  [ ! -e "$PWD/pants-test-failed" ] || { rm "$PWD/pants-test-failed"; exit 1; }
+  exit 0
+fi
 echo "$*" >>pants-calls
 [ ! -e pants-fails ] || { echo "stub pants: no answer" >&2; exit 1; }
 for spec in "$@"; do
@@ -130,6 +167,15 @@ ANSWER = {
         "finders/fake/test_a.py:py",
     ],
     "finders/fake/donnée.json": ["finders/fake/donnée.json:data"],
+    # A research folder a suite reads is a target; one no suite reads is unowned.
+    "docs/research/fake/kept-by-finder.jsonl": [
+        "docs/research/fake/kept-by-finder.jsonl:research",
+        "finders/fake/test_a.py:tests",
+    ],
+    "docs/research/fake/données.jsonl": [
+        "docs/research/fake/données.jsonl:research",
+        "finders/fake/test_a.py:tests",
+    ],
     # Placed, so only the runner's own list of shared paths can widen them.
     **{
         path: [f"{path}:shared"]
@@ -154,12 +200,14 @@ LINT = [
 ALWAYS = [
     "uv run pytest tests/test_all_sh.py -q",
     "uv run pytest tests/test_pants_edges.py -q",
+    "uv run pytest tests/test_pants_lock.py -q",
+    "uv run pytest tests/test_pants_cache.py -q",
 ]
 ALL_TESTS = [
-    "uv run pytest finders/fake-two/test_f.py -q",
-    "uv run pytest finders/fake/test_a.py -q",
-    "uv run pytest finders/hunt/test_h.py -q",
-    "uv run pytest finders/other-one/test_b.py -q",
+    "pants test finders/fake-two/test_f.py",
+    "pants test finders/fake/test_a.py",
+    "pants test finders/hunt/test_h.py",
+    "pants test finders/other-one/test_b.py",
 ]
 
 
@@ -197,7 +245,8 @@ def test_two_passing_suites():
             r = run(script, *args, gate_jobs=env, rendezvous=want[1] == "start")
             assert (
                 r.returncode == 0
-                and r.stdout.splitlines()[-1] == "2 of 2 suites passed (group: test)"
+                and uncached(r.stdout.splitlines()[-1])
+                == "2 of 2 suites passed (group: test)"
                 and starts_and_ends(root) == want
             ), (
                 f"{label}: both suites pass, run as {want} ({r.stdout.splitlines()[-1:]})"
@@ -222,18 +271,17 @@ def test_a_failing_suite_is_named_with_its_output():
         lines = r.stdout.splitlines()
         assert (
             r.returncode == 1
-            and lines[0] == "FAIL uv run pytest finders/fake/test_a_bad.py -q"
+            and "FAIL pants test finders/fake/test_a_bad.py" in lines
             and "the reason" in lines
-            and lines[-2] == "PASS uv run pytest finders/fake/test_b_slow.py -q"
+            and "PASS pants test finders/fake/test_b_slow.py" in lines
+            and "PASS pants test finders/fake/test_c_never.py" in lines
             and lines[-1]
-            == "1 of 3 suites passed, 1 failed: uv run pytest finders/fake/test_a_bad.py -q "
-            "(group: test)"
-            and starts_and_ends(root) == ["start", "end"]
+            == "2 of 3 suites passed, 1 failed: pants test finders/fake/test_a_bad.py, "
+            "0 cached (group: test)"
             and r.stderr == ""
         ), (
-            "--jobs 2, one suite fails: it is named with its output, the suite "
-            "already running finishes before the count line, the next never "
-            f"starts, exit 1 ({lines})"
+            "one suite fails: it is named with its output, the others still "
+            f"pass, exit 1 ({lines})"
         )
 
 
@@ -248,7 +296,7 @@ def test_a_suite_whose_shell_is_killed_is_not_a_pass_exit_1():
         assert (
             r.returncode == 1
             and r.stdout.splitlines()[-1]
-            == "1 of 2 suites passed, the rest reported nothing (group: test)"
+            == "0 of 2 suites passed, the rest reported nothing, 0 cached (group: test)"
         ), (
             "a suite whose shell is killed is not a pass: exit 1, naming that "
             f"nothing was reported ({r.stdout.splitlines()[-1:]})"
@@ -295,6 +343,8 @@ def test_changed_selects_suites_by_what_changed():
             "tests/all.sh": ALL.read_text(),
             "tests/test_all_sh.py": PASSES,
             "tests/test_pants_edges.py": PASSES,
+            "tests/test_pants_lock.py": PASSES,
+            "tests/test_pants_cache.py": PASSES,
             "finders/fake/test_a.py": PASSES,
             "finders/fake/fixture.json": "",
             "finders/fake/BUILD": "",
@@ -370,7 +420,7 @@ def test_changed_selects_suites_by_what_changed():
 
     def count_line(script, *args):
         r = changed(script, "--group", "test", *args)
-        return r.returncode, r.stdout.splitlines()[-1]
+        return r.returncode, uncached(r.stdout.splitlines()[-1])
 
     with tempfile.TemporaryDirectory() as d:
         root = Path(d) / "changed"
@@ -381,7 +431,7 @@ def test_changed_selects_suites_by_what_changed():
         got = listing(script)
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/other-one/test_b.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/other-one/test_b.py"],
         ), (
             "--list --changed, one test file: lint, the always-kept suites and "
             f"the suites Pants lists ({got})"
@@ -394,7 +444,7 @@ def test_changed_selects_suites_by_what_changed():
             f"file and the file's own target ({calls})"
         )
         got = count_line(script)
-        assert got == (0, "3 of 3 suites passed (group: test)"), (
+        assert got == (0, "5 of 5 suites passed (group: test)"), (
             "--changed run, one test file: counts the narrowed suites, no "
             f"widened note ({got})"
         )
@@ -403,14 +453,14 @@ def test_changed_selects_suites_by_what_changed():
         got = listing(script)
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/fake/test_a.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/fake/test_a.py"],
         ), f"--list --changed, finders/fake does not select finders/fake-two ({got})"
 
         touch_on_branch(root, "finders/hunt/helper.py")
         got = listing(script)
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/fake/test_a.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/fake/test_a.py"],
         ), (
             "--list --changed, a shared helper: its dependents, not its folder's "
             f"other suites and not every suite ({got})"
@@ -420,7 +470,7 @@ def test_changed_selects_suites_by_what_changed():
         got = listing(script)
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/fake/test_a.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/fake/test_a.py"],
         ), f"--list --changed, a data file: the suites that depend on it ({got})"
 
         touch_on_branch(root, "finders/fake/BUILD")
@@ -428,7 +478,7 @@ def test_changed_selects_suites_by_what_changed():
         calls = pants_calls(root)
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/fake/test_a.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/fake/test_a.py"],
         ) and calls == ["dependents --transitive --closed finders/fake/BUILD"], (
             "--list --changed, a BUILD file: placed like any file, its dependents "
             f"run ({got}, {calls})"
@@ -461,12 +511,12 @@ def test_changed_selects_suites_by_what_changed():
             got = count_line(script)
             assert got == (
                 0,
-                f"6 of 6 suites passed (group: test) (widened: {path})",
+                f"8 of 8 suites passed (group: test) (widened: {path})",
             ), f"--changed run, {path}: the count line names the path ({got})"
 
         touch_on_branch(root, "pyproject.toml", "justfile")
         got = count_line(script)
-        assert got == (0, "6 of 6 suites passed (group: test) (widened: justfile)"), (
+        assert got == (0, "8 of 8 suites passed (group: test) (widened: justfile)"), (
             f"two shared paths: the note names the first one in diff order ({got})"
         )
 
@@ -486,13 +536,16 @@ def test_changed_selects_suites_by_what_changed():
         )
         touch_on_branch(root, "docs/research/other/donnée.csv")
         got = listing(script)
-        assert got == (0, [*LINT, *ALWAYS]) and pants_calls(root) == [], (
-            "a non-ASCII research file no finder reads changes nothing: lint and "
-            f"the always-kept suites, Pants not asked ({got})"
+        calls = pants_calls(root)
+        assert got == (0, [*LINT, *ALWAYS]) and calls == [
+            "dependents --transitive --closed docs/research/other/donnée.csv"
+        ], (
+            "a non-ASCII research file no target owns changes nothing, and Pants "
+            f"was asked ({got}, {calls})"
         )
         got = count_line(script)
-        assert got == (0, "2 of 2 suites passed (group: test)"), (
-            f"an unread research file leaves the count line unwidened ({got})"
+        assert got == (0, "4 of 4 suites passed (group: test)"), (
+            f"an unowned research file leaves the count line unwidened ({got})"
         )
 
         git(root, "checkout", "-q", "-B", "work", "main")
@@ -501,7 +554,7 @@ def test_changed_selects_suites_by_what_changed():
         got = count_line(script)
         assert got == (
             0,
-            "6 of 6 suites passed (group: test) (widened: finders/hunt/helper.py)",
+            "8 of 8 suites passed (group: test) (widened: finders/hunt/helper.py)",
         ), f"a deleted or renamed-away file widens, naming the old path ({got})"
 
         touch_on_branch(root, "finders/other-one/test_b.py")
@@ -514,80 +567,51 @@ def test_changed_selects_suites_by_what_changed():
         git(root, "reset", "-q", "--hard", "HEAD~1")
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/other-one/test_b.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/other-one/test_b.py"],
         ), f"a commit on the base after the branch was cut does not widen it ({got})"
 
         for path in (
             "docs/research/fake/données.jsonl",
             "docs/research/fake/kept-by-finder.jsonl",
-            "docs/research/moved-away/kept-by-finder.jsonl",
         ):
             touch_on_branch(root, path)
+            got = listing(script)
+            assert got == (
+                0,
+                [*LINT, *ALWAYS, "pants test finders/fake/test_a.py"],
+            ), (
+                f"a research file a target owns selects what depends on it ({path}: {got})"
+            )
+
+        for path in (
+            "docs/research/fake/gone-unread.png",
+            "docs/research/fake/kept-by-finder.jsonl",
+        ):
+            git(root, "checkout", "-q", "-B", "work", "main")
+            git(root, "rm", "-q", path)
+            git(root, "commit", "-q", "-m", "delete")
             got = count_line(script)
             assert got == (
                 0,
-                f"6 of 6 suites passed (group: test) (widened: {path})",
-            ), (
-                f"a research file finder code names (by file name) widens ({path}: {got})"
+                f"8 of 8 suites passed (group: test) (widened: {path})",
+            ), f"a deleted research file widens, naming it ({path}: {got})"
+
+        for path in (
+            "docs/research/fake/md-only-name.json",
+            "docs/research/fake/outside-only-name.json",
+            "docs/research/other/notes.md",
+        ):
+            touch_on_branch(root, path)
+            got = listing(script)
+            assert got == (0, [*LINT, *ALWAYS]), (
+                f"a research file no target owns changes nothing ({path}: {got})"
             )
-
-        git(root, "checkout", "-q", "-B", "work", "main")
-        git(root, "rm", "-q", "docs/research/fake/gone-unread.png")
-        git(root, "commit", "-q", "-m", "delete")
-        got = listing(script)
-        assert got == (0, [*LINT, *ALWAYS]), (
-            f"a deleted research file no finder reads changes nothing ({got})"
-        )
-
-        git(root, "checkout", "-q", "-B", "work", "main")
-        git(root, "rm", "-q", "docs/research/fake/kept-by-finder.jsonl")
-        git(root, "commit", "-q", "-m", "delete")
-        got = count_line(script)
-        assert got == (
-            0,
-            "6 of 6 suites passed (group: test) "
-            "(widened: docs/research/fake/kept-by-finder.jsonl)",
-        ), f"a deleted research file a finder reads still widens ({got})"
-
-        touch_on_branch(root, "docs/research/fake/md-only-name.json")
-        got = listing(script)
-        assert got == (0, [*LINT, *ALWAYS]), (
-            f"a research file named only in a .md file under finders/ is unread ({got})"
-        )
-        touch_on_branch(root, "docs/research/fake/outside-only-name.json")
-        got = listing(script)
-        assert got == (0, [*LINT, *ALWAYS]), (
-            f"a research file named only outside finders/ is unread ({got})"
-        )
-
-        # git cannot answer "does a finder name it" (exit 128, not 1): widen.
-        real_git = subprocess.check_output(["which", "git"], text=True).strip()
-        stub = root.parent / "gitbin" / "git"
-        stub.parent.mkdir()
-        stub.write_text(
-            f'#!/bin/sh\n[ "$1" = grep ] && exit 128\nexec {real_git} "$@"\n'
-        )
-        stub.chmod(0o755)
-        touch_on_branch(root, "docs/research/fake/md-only-name.json")
-        got = changed(
-            script,
-            "--group",
-            "test",
-            path=f"{stub.parent}:{root.parent / 'bin'}:{BASE_ENV['PATH']}",
-        )
-        last = got.stdout.splitlines()[-1] if got.stdout else got.stderr
-        assert (
-            got.returncode == 0
-            and last
-            == "6 of 6 suites passed (group: test) "
-            "(widened: docs/research/fake/md-only-name.json)"
-        ), f"a git grep that errors widens, naming the file ({last})"
 
         touch_on_branch(root, "docs/other.json")
         got = count_line(script)
         assert got == (
             0,
-            "6 of 6 suites passed (group: test) (widened: docs/other.json)",
+            "8 of 8 suites passed (group: test) (widened: docs/other.json)",
         ), (
             "an unplaceable path outside docs/research still widens, whatever "
             f"else changed ({got})"
@@ -615,7 +639,7 @@ def test_changed_selects_suites_by_what_changed():
         got = listing(script)
         assert got == (
             0,
-            [*LINT, *ALWAYS, "uv run pytest finders/fake/test_a.py -q"],
+            [*LINT, *ALWAYS, "pants test finders/fake/test_a.py"],
         ), f"--list --changed, a test file plus a doc: the test runs ({got})"
 
         touch_on_branch(root, "finders/other-one/test_b.py")
@@ -634,8 +658,8 @@ def test_changed_selects_suites_by_what_changed():
         r = changed(script, "--group", "test")
         (root / "pants-fails").unlink()
         assert (
-            r.stdout.splitlines()[-1]
-            == "6 of 6 suites passed (group: test) (widened: Pants gave no answer)"
+            uncached(r.stdout.splitlines()[-1])
+            == "8 of 8 suites passed (group: test) (widened: Pants gave no answer)"
         ), (
             f"Pants failing: the count line says why it widened ({r.stdout.splitlines()[-1:]})"
         )
@@ -647,7 +671,7 @@ def test_changed_selects_suites_by_what_changed():
         r = changed(script, "--group", "test")
         (root / "pants-answer").write_text(answer)
         assert (
-            r.stdout.splitlines()[-1] == "6 of 6 suites passed (group: test) "
+            uncached(r.stdout.splitlines()[-1]) == "8 of 8 suites passed (group: test) "
             "(widened: Pants's answer cannot be read: not an address)"
         ), (
             "an answer line that is not a target address widens "
@@ -705,8 +729,8 @@ MARKED = {
         (
             "test",
             [
-                "uv run pytest finders/fake/test_fast.py -q",
-                "uv run pytest finders/fake/test_mixed.py -q -m not(slow)",
+                "pants test finders/fake/test_fast.py",
+                "pants test finders/fake/test_mixed.py",
             ],
         ),
         (
@@ -725,7 +749,11 @@ def test_the_slow_marker_splits_the_groups(tmp_path, monkeypatch, group, suites)
     assert listed.stdout.splitlines() == suites, listed.stderr
     ran = run(script, "--group", group)
     assert ran.returncode == 0, ran.stdout
-    assert ran.stdout.splitlines()[-1] == f"2 of 2 suites passed (group: {group})"
+    assert ran.stdout.splitlines()[-1] == (
+        f"2 of 2 suites passed, 0 cached (group: {group})"
+        if group == "test"
+        else "2 of 2 suites passed (group: slow)"
+    )
 
 
 def test_the_real_gate_lists_no_suite_under_archive():
@@ -785,3 +813,53 @@ def test_is_archived_with_a_readme_and_no_file_of_it_is_left_in():
             f"{name} is archived with a README and no file of it is left in finders/ "
             f"(git ls-files exit {listed.returncode}, stderr: {listed.stderr[-200:]})"
         )
+
+
+def test_a_suite_that_passed_on_the_same_inputs_is_reported_cached(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STUB_CACHE", "1")
+    script = tree(tmp_path / "cached", {"test_a.py": PASSES, "test_b.py": PASSES})
+    counts = []
+    for args in ((), (), ("--force",)):
+        r = run(script, *args)
+        counts.append(r.stdout.splitlines()[-1])
+    assert counts == [
+        "2 of 2 suites passed, 0 cached (group: test)",
+        "2 of 2 suites passed, 2 cached (group: test)",
+        "2 of 2 suites passed, 0 cached (group: test)",
+    ], "the second run reports both suites cached; --force runs them afresh"
+    calls = (tmp_path / "cached" / "pants-test-calls").read_text().splitlines()
+    assert calls[1:] == [
+        "test force=0 finders/fake/test_a.py finders/fake/test_b.py -- -m not slow",
+        "test force=1 finders/fake/test_a.py finders/fake/test_b.py -- -m not slow",
+    ], "one Pants call hands over every selected file, the slow tests deselected"
+
+
+def test_a_suite_pants_cannot_run_keeps_uv_run_pytest(tmp_path):
+    script = tree(
+        tmp_path / "outside", {"test_a.py": PASSES, "test_outside.py": PASSES}
+    )
+    listed = run(script, "--list")
+    assert listed.stdout.splitlines() == [
+        "pants test finders/fake/test_a.py",
+        "uv run pytest finders/fake/test_outside.py -q",
+    ], listed.stderr
+    r = run(script)
+    assert r.returncode == 0 and uncached(r.stdout.splitlines()[-1]) == (
+        "2 of 2 suites passed (group: test)"
+    ), r.stdout
+    assert (tmp_path / "outside" / "pants-test-calls").read_text().count(
+        "test_outside"
+    ) == 0, "the outside suite is not handed to Pants"
+
+
+def test_pants_failing_to_run_is_a_failed_gate_with_its_error(tmp_path):
+    root = tmp_path / "broken"
+    script = tree(root, {"test_a.py": PASSES})
+    (root / "pants-test-error").write_text("")
+    r = run(script)
+    assert r.returncode == 1 and "the lock is out of date" in r.stdout, r.stdout
+    assert r.stdout.splitlines()[-1] == (
+        "0 of 1 suites passed, 1 failed: pants test, 0 cached (group: test)"
+    )

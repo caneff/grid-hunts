@@ -62,6 +62,22 @@ KNOWN_EDGES = [
     ),
 ]
 
+KNOWN_EDGES += [
+    (
+        "docs/research/2026-10-13-uniqueness-engine-timing/README.md",
+        "a research folder a suite reads by path is a target in "
+        "docs/research/BUILD, so a change to it reruns that suite and no other",
+        ["finders/engine_timing/test_time_uniqueness.py"],
+        ["finders/ubahn/test_ubahn_time_engines.py"],
+    ),
+    (
+        "docs/research/2026-12-13-ubahn-zero-all-given/zero_all.lp",
+        "test_zero_all.py starts the research script that reads it",
+        ["finders/ubahn/test_zero_all.py"],
+        ["finders/engine_timing/test_time_uniqueness.py"],
+    ),
+]
+
 PY_NAME = re.compile(r"""["']([\w./-]*\w\.py)["']""")
 
 

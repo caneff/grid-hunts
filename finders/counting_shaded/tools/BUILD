@@ -1,1 +1,1 @@
-code_dir()
+code_dir(tests=False)

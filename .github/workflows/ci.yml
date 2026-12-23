@@ -21,8 +21,10 @@ jobs:
   # (`tests/all.sh --changed`); the schedule runs the full `just check` nightly
   # as the backstop. A push to main whose run a newer push cancelled is checked
   # only by the nightly run: the newer run diffs against that push, not past it.
-  # The Pants launcher serves the narrowed run's selection and
-  # the edge check (pants.toml, docs/pants.md).
+  # The Pants launcher runs the test suites (`pants test`), serves the
+  # narrowed run's selection and the edge check (pants.toml, docs/pants.md); a
+  # CI run starts with an empty result cache, and the nightly run passes
+  # `--force` besides.
   check:
     runs-on: ubuntu-latest
     # The longest run seen was about 6 minutes; a hung suite should not hold the
