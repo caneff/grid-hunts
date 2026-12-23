@@ -1,7 +1,8 @@
 // Open a U-Bahn Penpa+ link in a real browser and check what the encoder
 // (penpa.py, #774) cannot: that the page loads it in the Line tool, and that
 // the embedded answer check agrees with a drawn network. Run it in the local
-// session: it needs Chromium and the live Penpa+ page.
+// session: it needs Chromium and the live Penpa+ page, and Playwright from
+// finders/penpa_bridge's install (see below; the setup is in finders/ubahn/AGENTS.md).
 //
 //   node finders/ubahn/penpa-browser-check.mjs LINKFILE [--shots DIR]
 //       [--circles "CELLS"] [--numbers "CELLS"] [--battenberg "CELLS"]
@@ -30,7 +31,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { chromium } from 'playwright'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
 const args = process.argv.slice(2)
 function refuse (why) {
@@ -87,6 +90,29 @@ function report (name, ok, detail = '') {
   console.log(`${ok ? 'ok' : 'FAIL'}: ${name}${detail ? ` (${detail})` : ''}`)
 }
 
+// Playwright comes from finders/penpa_bridge's install, the one the card test
+// uses (its `install_folder`): this checkout's, else the primary checkout's.
+// Not an `import`: the install may sit in another checkout. Nothing is downloaded.
+function installFolder () {
+  const own = fileURLToPath(new URL('../penpa_bridge/', import.meta.url))
+  if (fs.existsSync(path.join(own, 'node_modules'))) return own
+  try {
+    const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+      { cwd: own, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    return path.join(path.dirname(gitDir), 'finders/penpa_bridge/')
+  } catch {
+    return own
+  }
+}
+const folder = installFolder()
+let chromium
+try {
+  ({ chromium } = createRequire(`${folder}node_modules/`)('playwright'))
+} catch (e) {
+  console.error(`penpa-browser-check: Playwright did not load from ${folder} (${e.code ?? e.message}); run once: ` +
+    `npm ci --prefix ${folder.replace(/\/$/, '')} && ${folder}node_modules/.bin/playwright install chromium`)
+  process.exit(3)
+}
 const browser = await chromium.launch()
 
 async function open () {
