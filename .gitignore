@@ -21,3 +21,9 @@ node_modules/
 
 # Pants' local work dir, written by every pants run
 .pants.d/
+
+# hunt run state and pictures under docs/research: the hunt record is what is
+# kept; `render DIR` redraws renders/ from it, and .lock is a live flock
+# (Chris, 2026-12-20, #246)
+docs/research/**/renders/
+docs/research/**/.lock

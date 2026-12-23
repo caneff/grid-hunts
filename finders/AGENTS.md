@@ -87,6 +87,8 @@ README before reusing anything there.
   hunt its hunt directory and dedupe for free. A hunt and its resume draw
   no pictures: `render DIR`, a driver subcommand beside `verify DIR`, does,
   for a finder that has `render(candidate)` (swap mechanics: `hunt_files.swap_dir`).
+  Its pictures under `docs/research` (`DIR/renders/`) are not committed: `.gitignore`
+  drops them and `render DIR` redraws them from the record (#246).
   `summary DIR` and `links DIR` are driver subcommands too (#121); the split
   between driver and finder, including `describe_hit` (or `summary_lines`, which the halver hunts
   supply by passing their wording, a `hunt_dir.Wording`, to the one
