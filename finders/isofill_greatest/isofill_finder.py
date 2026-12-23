@@ -23,11 +23,11 @@ A record names its whole board: `size`, the `opener` lines, the added
 rules (a shared cell an end of both, each line crossed at most once), then
 proves the board unique twice: a
 fresh SAT solve holding the domain map of the record's opener (always
-computed, never a `--domains` file), and CP-SAT (`model.py`), which shares no code with the
-finder and takes no domain map. CP-SAT does not finish on some 10x10 boards, so a CP-SAT timeout
-leaves the hit standing on the SAT proof, and the record's `independent` field
-(`unique` or `timeout`; absent under `--no-verify`) says which. Any other
-timeout rejects.
+computed, never a `--domains` file), and the second proof
+(`second_proof.py`, PySAT lazy cuts), which shares no code with the finder and
+takes no domain map. A second proof that times out leaves the hit standing on
+the SAT proof, and the record's `independent` field (`unique` or `timeout`;
+absent under `--no-verify`) says which. Any other timeout rejects.
 
 A link is `sm_template.json`, the SudokuMaker document with the isofill and
 greatest-line components (from `examples/isofill` and
@@ -60,11 +60,11 @@ from domains import board_domains
 from driver import run
 from joint import Joint, add_pool_args, pool_and_domains, search, seed_phases, steer
 from line_pool import crossed_twice
-from model import IsofillModel
 from pack import pack
 from protocol import Empty, Verdict
 from rules import violations
 from sat_model import SatIsofill
+from second_proof import check as second_proof
 
 TEMPLATE = HERE / "sm_template.json"
 RULES = (
@@ -201,14 +201,17 @@ class IsofillFinder:
         sat = board.second_to(grid, self.time_limit).status
         if sat != "unique":
             return Verdict(False, f"SAT engine: {sat}")
-        proof = IsofillModel(n, lines).check(self.check_time_limit, hint=grid)
+        proof = second_proof(n, lines, self.check_time_limit)
         if proof.status == "timeout":
             candidate["independent"] = "timeout"
             return Verdict(
-                True, "model.py timed out: uniqueness rests on the SAT engine alone"
+                True,
+                "second proof timed out: uniqueness rests on the SAT engine alone",
             )
-        if proof.status != "unique" or proof.first != grid:
-            return Verdict(False, f"model.py: {proof.status}")
+        if proof.status != "unique":
+            return Verdict(False, f"second proof: {proof.status}")
+        if proof.first != grid:
+            return Verdict(False, "second proof: its grid is not the hit's")
         candidate["independent"] = "unique"
         return Verdict(True)
 
@@ -242,9 +245,9 @@ class IsofillFinder:
         n = record["size"]
         added = " ".join("-".join(line) for line in record["lines"])
         proof = {
-            "unique": "proved on model.py too",
-            "timeout": "SAT engine only, model.py timed out",
-        }.get(record.get("independent"), "model.py not run")
+            "unique": "proved on the second proof too",
+            "timeout": "SAT engine only, second proof timed out",
+        }.get(record.get("independent"), "second proof not run")
         return (
             f"{n}x{n}, {len(record['opener'])} opener lines +"
             f" {len(record['lines'])} added ({added}); {proof}"
@@ -309,7 +312,7 @@ def _parser():
     p.add_argument("--triangle", type=int)
     p.add_argument("--rounds", type=int, default=100000)
     p.add_argument("--time-limit", type=float, default=600.0)
-    p.add_argument("--check-time-limit", type=float, default=60.0)
+    p.add_argument("--check-time-limit", type=float, default=600.0)
     return p
 
 

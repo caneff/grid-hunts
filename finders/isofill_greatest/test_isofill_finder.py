@@ -19,12 +19,13 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 
 # isort: split
 import domains
+import isofill_finder
 import short_link
 from board import parse_cell
 from cli_checks import read_jsonl, run_cli
 from isofill_finder import IsofillFinder, _parser
 from joint import pool_and_domains
-from model import IsofillModel
+from model import IsofillModel, RuleCheck
 
 FINDER = HERE / "isofill_finder.py"
 N = 5
@@ -85,11 +86,11 @@ def check_verify(out, records):
 
 
 def check_timeouts(out, records):
-    """CP-SAT out of time leaves a hit standing on the SAT proof, and says so;
+    """The second proof out of time leaves a hit standing on the SAT proof, and says so;
     the SAT proof out of time rejects it."""
     succeed("verify", out, "--check-time-limit", "0")
     verdicts = read_jsonl(out / "verified.jsonl")[1:]
-    assert all(v["ok"] and "model.py timed out" in v["reason"] for v in verdicts), (
+    assert all(v["ok"] and "second proof timed out" in v["reason"] for v in verdicts), (
         verdicts
     )
     succeed("verify", out, "--time-limit", "0")
@@ -126,7 +127,7 @@ def check_summary(out, records):
     for record in records:
         added = " ".join("-".join(line) for line in record["lines"])
         assert added in text, (added, text)
-    assert text.count("proved on model.py too") == len(records), text
+    assert text.count("proved on the second proof too") == len(records), text
     assert f"{N}x{N}, 1 opener lines" in text, text
 
 
@@ -207,7 +208,7 @@ def check_hunt_reuses_its_map(board, record):
 def check_verify_takes_the_map(record, tmp):
     """`verify`'s SAT proof holds the map of the record's opener (not of its
     added lines, and not a `--domains` file). A map that pins every cell to the
-    grid makes SAT call a bare opener unique, so CP-SAT, which takes no map,
+    grid makes SAT call a bare opener unique, so the second proof, which takes no map,
     is what rejects it."""
     grid = record["grid"]
     pinned = {(r, c): {int(v)} for r, row in enumerate(grid) for c, v in enumerate(row)}
@@ -221,7 +222,23 @@ def check_verify_takes_the_map(record, tmp):
                 finder.verify(finder.candidate_from_record(r)) for r in (record, bare)
             ]
         assert asked == [(N, cells(OPENER))], asked
-        assert [v.reason for v in verdicts] == ["", "model.py: not_unique"], verdicts
+        assert [v.reason for v in verdicts] == ["", "second proof: not_unique"], (
+            verdicts
+        )
+
+
+def check_witness_must_be_the_hit(record):
+    """A second proof that calls the board unique with another grid rejects
+    the hit: the two engines disagree about which grid it is."""
+    other = tuple(tuple(map(int, row)) for row in reversed(record["grid"]))
+    real = isofill_finder.second_proof
+    isofill_finder.second_proof = lambda n, lines, limit: RuleCheck("unique", other)
+    try:
+        finder = IsofillFinder(args=_parser().parse_args([]))
+        verdict = finder.verify(finder.candidate_from_record(record))
+    finally:
+        isofill_finder.second_proof = real
+    assert not verdict.ok and "not the hit's" in verdict.reason, verdict
 
 
 def test_isofill_finder():
@@ -240,6 +257,7 @@ def test_isofill_finder():
         check_map_by_default(tmp)
         check_verify_takes_the_map(records[0], tmp)
         check_hunt_reuses_its_map(board, records[0])
+        check_witness_must_be_the_hit(records[0])
         check_verify(out, records)
         check_timeouts(out, records)
         check_summary(out, records)
