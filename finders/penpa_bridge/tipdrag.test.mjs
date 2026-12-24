@@ -54,7 +54,7 @@ test('a page with no puzzle yet is left alone', () => {
 
 test('a fork with its own tip pick-up is not patched', () => {
   const pu = fakeThermoPu([[1, 2]])
-  pu.re_specialtip = () => -1
+  pu.re_specialpickup = () => -1
   const own = pu.re_specialdown
   patchTipDrag(pu, () => true)
   assert.equal(pu.re_specialdown, own)

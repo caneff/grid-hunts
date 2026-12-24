@@ -98,6 +98,35 @@ test('every solve-type link drops the marks, and an edit link keeps them', () =>
   assert.equal(JSON.stringify(pu.pu_q), before, 'and the board is as it was')
 })
 
+test('where the page keeps its checks in a Set, the link checks lines only and the Set is put back', () => {
+  const pu = fakePu({ line: {} })
+  pu.answer_check = new Set(['sol_number', 'sol_or_surface'])
+  const own = pu.answer_check
+  pu.multisolution = true
+  writers(pu)
+  let wrote
+  pu.maketext_solve_solution = function () {
+    wrote = { checks: [...this.answer_check], multi: this.multisolution }
+    return 'LINK'
+  }
+  const box = { id: 'sol_number', checked: true }
+  assert.equal(solveLink(pu, [[102, 103]], [box]), 'LINK')
+  assert.deepEqual(wrote, { checks: ['sol_loopline'], multi: false })
+  assert.equal(pu.answer_check, own)
+  assert.deepEqual([...pu.answer_check], ['sol_number', 'sol_or_surface'])
+  assert.equal(pu.multisolution, true)
+  assert.equal(box.checked, true, 'a Set page has no boxes to touch')
+})
+
+test('the Set is put back when the link write throws', () => {
+  const pu = fakePu()
+  pu.answer_check = new Set(['sol_number'])
+  writers(pu)
+  pu.maketext_solve_solution = () => { throw new Error('boom') }
+  assert.throws(() => solveLink(pu, [], []), /boom/)
+  assert.deepEqual([...pu.answer_check], ['sol_number'])
+})
+
 test('the solve link carries the network as its answer, for lines only, and leaves the board', () => {
   const pu = fakePu({ number: { 98: ['01', 8, '5'], 99: given }, line: { '102,103': 9 }, thermo: [[1, 2]], answerThermo: [[3, 4]] })
   pu.pu_a.line = { '5,6': 2 }
@@ -106,8 +135,7 @@ test('the solve link carries the network as its answer, for lines only, and leav
   writers(pu)
   let wrote
   pu.maketext_solve_solution = function () {
-    this.multisolution = false
-    wrote = { q: this.maketext_solve(), a: structuredClone(this.pu_a.line), thermo: structuredClone(this.pu_q.thermo), ticked: boxes.filter((b) => b.checked).map((b) => b.id) }
+    wrote = { multi: this.multisolution, q: this.maketext_solve(), a: structuredClone(this.pu_a.line), thermo: structuredClone(this.pu_q.thermo), ticked: boxes.filter((b) => b.checked).map((b) => b.id) }
     return 'LINK'
   }
   const before = structuredClone([pu.pu_q, pu.pu_a])
@@ -116,6 +144,7 @@ test('the solve link carries the network as its answer, for lines only, and leav
     q: JSON.stringify([{ 99: given }, {}]),
     a: { '102,103': 3, '103,104': 3 },
     thermo: [[1, 2], [3, 4]],
+    multi: false,
     ticked: ['sol_loopline']
   })
   assert.deepEqual([pu.pu_q, pu.pu_a], before)

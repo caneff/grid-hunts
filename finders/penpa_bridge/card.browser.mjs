@@ -213,6 +213,14 @@ test('with addCard the card is a desk card that moves, folds and closes like one
   assert.equal(await desk.getAttribute('aria-label'), 'Solver')
   assert.equal(await card.getByRole('button', { name: /dock right|fold/ }).count(), 0, "no header of the card's own")
 
+  // The desk lays out its cards after the page loads; a press measured before that lands where the card was. Wait until
+  // the title stops moving between two looks.
+  await page.waitForFunction(() => {
+    const now = JSON.stringify(document.querySelector('.ui-column-right .ui-head h2')?.getBoundingClientRect())
+    const same = window.deskHeadSeen === now
+    window.deskHeadSeen = now
+    return same
+  }, null, { polling: 300 })
   const from = await head.locator('h2').boundingBox()
   const to = await page.locator('.ui-column-left').boundingBox()
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
@@ -260,6 +268,7 @@ test('the card waits for a desk that comes after the loader', () => withPage(asy
   await page.reload()
 }))
 
+// On the page with no pick-up of its own (the floating pin: neither re_specialpickup nor a Set of checks).
 test('a press on a thermometer\'s tip reopens it, unless the setting is off', () => withPage(async (page) => {
   const { card, tab } = cardOf(page)
   await page.waitForFunction(() => pu.tipDragPatched)
@@ -273,6 +282,15 @@ test('a press on a thermometer\'s tip reopens it, unless the setting is off', ()
   await tab('Settings').click()
   await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).uncheck()
   assert.equal(await press(), 2)
+}, load, FLOATING_URL))
+
+test('a page with the fork\'s own tip pick-up is left alone', () => withPage(async (page) => {
+  const { card } = cardOf(page)
+  assert.equal(await page.evaluate(() => typeof pu.re_specialpickup), 'function')
+  await page.waitForTimeout(2500) // the card patches from an interval
+  assert.equal(await page.evaluate(() => Boolean(pu.tipDragPatched)), false)
+  await card.getByRole('tab', { name: 'Settings' }).click()
+  assert.equal(await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).count(), 0, 'its setting does nothing, so it is not offered')
 }))
 
 // Every line of the Problem layer as its style, sorted.
@@ -518,6 +536,37 @@ test('the solve link opens with no marks, takes the network as its answer and le
   assert.equal(await solved(network.slice(1)), 0, 'a line short is not solved')
   assert.equal(await solved(network), 1, 'the network is, with no number entered')
 }))
+
+// The answer checks a page holds: the ids in `pu.answer_check` where the page keeps a Set
+// (chinstrap45/penpa-edit#916), else the ticked boxes of its table.
+const checksOf = (page) => page.evaluate(() => (pu.answer_check instanceof Set
+  ? [...pu.answer_check]
+  : [...document.querySelectorAll('#answersetting input:checked')].map((box) => box.id)).sort())
+const tick = (page, ids) => page.evaluate((ids) => {
+  if (pu.answer_check instanceof Set) {
+    pu.answer_check.clear()
+    ids.forEach((id) => pu.answer_check.add(id))
+  } else {
+    document.querySelectorAll('#answersetting input').forEach((box) => { box.checked = ids.includes(box.id) })
+  }
+}, ids)
+
+for (const [name, url, other] of [['the pinned page', PAGE_URL, ['sol_number', 'sol_surface']], ['the page with boxes', FLOATING_URL, ['sol_number']], ['the page with boxes and none ticked', FLOATING_URL, []], ['a page with no checks ticked', PAGE_URL, []]]) {
+  test(`the solve link checks lines only on ${name}, whatever else was ticked, and the board's checks stay`, () => withPage(async (page) => {
+    await setUp(page)
+    await press(page, 'Find all + candidates')
+    await tick(page, other)
+    const before = await checksOf(page)
+    const { card } = cardOf(page)
+    await card.getByRole('button', { name: 'Solve link' }).click()
+    const link = await card.getByRole('textbox', { name: 'solve link' }).inputValue()
+    assert.deepEqual(await checksOf(page), before, 'the board\'s checks are as they were')
+    const solving = await page.context().browser().newPage()
+    await solving.goto(`${url}index.html${new URL(link).hash}`)
+    await solving.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.point.length > 0)
+    assert.deepEqual(await checksOf(solving), ['sol_loopline'])
+  }, load, url))
+}
 
 test('a unique check links too, a board changed since does not, and a marked answer links nothing', () => withPage(async (page) => {
   await setUp(page)
