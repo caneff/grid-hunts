@@ -440,6 +440,11 @@ def test_changed_selects_suites_by_what_changed():
         stub.parent.mkdir()
         stub.write_text(STUB_PANTS)
         stub.chmod(0o755)
+        # Every suite here is a one-line pass, so a real `uv` (the lint, the
+        # lock check, the pytest calls) would only spend ~30 s proving nothing.
+        uv = stub.parent / "uv"
+        uv.write_text("#!/usr/bin/env bash\nexit 0\n")
+        uv.chmod(0o755)
         git(root, "init", "-q", "-b", "main")
         git(root, "add", "-A")
         git(root, "commit", "-q", "-m", "base")
