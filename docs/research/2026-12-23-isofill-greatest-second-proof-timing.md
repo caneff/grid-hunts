@@ -44,3 +44,36 @@ The check shares nothing with `finders/isofill_greatest/sat_model.py`. One
 change outside it: `lazy_search.py` loaded U-Bahn's `sat_model` by the bare
 name `sat_model`, which an importer holding the isofill finder's `sat_model`
 would have been handed instead, so it now loads that file under its own name.
+
+## Clingo again, tuned (2026-12-24): it finishes in 19 s
+
+The clingo run above was one first-draft program on default settings. A tuned
+program proves `hit-1800` unique under each of four presets, one thread each,
+the four run at once, 600 s limit, clingo 5.8.3:
+
+| preset | status | seconds | first grid at | conflicts | load (1 min) |
+| --- | --- | --- | --- | --- | --- |
+| default | unique | 19.4 | 9.4 s | 417,089 | 7.8 |
+| `trendy`, `--sat-prepro=2` | unique | 20.0 | 17.9 s | 490,022 | 7.8 |
+| `crafty` | unique | 92.4 | 86.1 s | 3,633,652 | 6.6 |
+| `frumpy` | unique | 182.8 | 131.2 s | 3,639,195 | 7.3 |
+
+What changed in the program, all at once, so no single gain is known:
+
+- Order-encoded digits (cell holds at least v), and the greatest-line rule
+  stated on them, one constraint per pair of thresholds in place of one per
+  triple of digits.
+- Each digit's first cell found by a chain in reading order, not `#min`.
+- Three redundant facts every isofill grid keeps, the ones `sat_model.py`'s
+  docstring lists: a cell shares its digit with a neighbour; two digits never
+  take the two diagonals of a 2x2; cells n or more steps apart differ. They
+  are written separately, but the idea is shared with the finder: a wrong one
+  would be wrong in both proofs. Not timed without them.
+
+Checks: 2,808 grids at 4x4, each kept by `rules.py`; on 150 random 4x4 line
+sets the verdict matched `rules.py` under every preset (110 not unique, 32
+infeasible, 8 unique).
+
+Limits: one board, one seed per preset. `fresh-1` and `fresh-2` were not run.
+PySAT's 86.2 s on this board was measured at load 16.6, and without the
+redundant facts, so the ratio is rough.
