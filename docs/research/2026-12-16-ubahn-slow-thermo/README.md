@@ -257,11 +257,10 @@ network without crossing itself, holding to the column crosses 2 to 6, the row
   2026-12-22; it was "totally connected"): without it a blank grid fits every
   clue (each count 0, the thermometer all 0), and `network.lp` assumes it (at
   least one edge).
-- Penpa+ short link: none for the board with the given. The earlier
-  https://tinyurl.com/26ucz54g (2026-12-22) holds the board without it, and
-  on 2026-12-24 TinyURL sent it to a `preview/deprecated` page of its own, not
-  to the puzzle. https://tinyurl.com/2y94bcj3 holds the "totally connected"
-  rules.
+- Penpa+ short link: https://tinyurl.com/2y7sa87u (made 2026-12-24 with the
+  given; its redirect checked equal to the link in `slow-bahn-penpa.txt`).
+  Earlier ones: https://tinyurl.com/26ucz54g holds the board without the given,
+  https://tinyurl.com/2y94bcj3 the "totally connected" rules.
 - SudokuPad: sudokupad-art `puzzles/slow_bahn/` (v6: v5 with the
   given; the thermometer on a white halo above cell colours, and the non-empty
   wording). Short link: https://sudokupad.app/vc6vnonpek?setting-nogrid=true
