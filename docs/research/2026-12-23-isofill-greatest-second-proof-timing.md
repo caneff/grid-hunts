@@ -77,3 +77,34 @@ infeasible, 8 unique).
 Limits: one board, one seed per preset. `fresh-1` and `fresh-2` were not run.
 PySAT's 86.2 s on this board was measured at load 16.6, and without the
 redundant facts, so the ratio is rough.
+
+## The swap (#315, 2026-12-24): clingo is the second proof
+
+`second_proof.check` now answers from clingo, one thread, on
+`finders/isofill_greatest/second_proof.lp` (the tuned program above). It
+imports nothing from `sat_model.py` or `finders/engine_timing/`, takes no
+domain map, and the greatest-line clauses and the `lazy_search.py` loader
+change #313 added to `engine_timing` are gone with it.
+
+### Redundant facts: kept
+
+`hit-1800`, default clingo settings, one thread, 600 s limit, the box at a
+1-minute load of 29 to 39 (other agents' suites; the two runs were back to
+back):
+
+| program | status | seconds |
+| --- | --- | --- |
+| without the three redundant facts | timeout | 600.0 |
+| with them (shipped) | unique | 27.7 |
+
+The tuned program's 19.4 s above was measured at load 7.8; this one at load
+about 30, so the two are not comparable beyond order of magnitude. Without
+the facts the board does not finish in 600 s, so they stay. The 2,808 grids at
+4x4 are still all found with them (`test_second_proof.py`, checked against
+a solver-free tiling of the board).
+
+### Boards not timed
+
+`fresh-1` and `fresh-2` (two fresh hits on the same opener) were not made:
+`isofill_finder.py`'s driver refused to start both times, "1-minute load 32
+(34.9) is above 24", and `--force-load` was not used. They are not timed here.

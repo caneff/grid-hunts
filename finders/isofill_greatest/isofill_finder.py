@@ -24,7 +24,7 @@ rules (a shared cell an end of both, each line crossed at most once), then
 proves the board unique twice: a
 fresh SAT solve holding the domain map of the record's opener (always
 computed, never a `--domains` file), and the second proof
-(`second_proof.py`, PySAT lazy cuts), which shares no code with the finder and
+(`second_proof.py`, clingo), which shares no code with the finder and
 takes no domain map. A second proof that times out leaves the hit standing on
 the SAT proof, and the record's `independent` field (`unique` or `timeout`;
 absent under `--no-verify`) says which. Any other timeout rejects.
