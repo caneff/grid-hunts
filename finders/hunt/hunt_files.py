@@ -116,11 +116,12 @@ def read_trimmed(out, missing_ok=False):
     example_lines, examples = read_log(out / "examples.jsonl", missing_ok)
     event_lines, events = read_log(out / "progress.jsonl", missing_ok)
     state_path = out / "state.json"
-    state_seed = read_json(state_path).get("seed") if state_path.exists() else None
+    stateful = state_path.exists()
+    state_seed = read_json(state_path).get("seed") if stateful else None
     while events and (
         _confirmed(events) > len(examples)
         or (
-            state_path.exists()
+            stateful
             and (
                 state_seed is None or events[-1].get("seed", float("inf")) > state_seed
             )

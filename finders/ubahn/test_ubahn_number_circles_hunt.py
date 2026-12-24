@@ -210,15 +210,14 @@ def test_at_least_the_hunt_exits_0():
         )
 
         gap = {**steps[-1], "at_least": steps[-1]["at_least"] + 1}
-        for name, last in (("a step out of order", gap),):
-            mixed = Path(d) / f"climb mixed {name}"
-            mixed.mkdir()
-            write_log(mixed, [*steps[:-1], last], steps[0]["config"])
-            r2 = run_cli(FINDER, "climb", *BOARD, "--engine", engine, "--out", mixed)
-            assert r2.returncode == 2 and "maximum" not in r2.stdout, (
-                f"climb on a log with {name} is refused, no maximum printed "
-                f"({r2.stderr.strip()[-60:]!r})"
-            )
+        mixed = Path(d) / "climb mixed a step out of order"
+        mixed.mkdir()
+        write_log(mixed, [*steps[:-1], gap], steps[0]["config"])
+        r2 = run_cli(FINDER, "climb", *BOARD, "--engine", engine, "--out", mixed)
+        assert r2.returncode == 2 and "maximum" not in r2.stdout, (
+            f"climb on a log with a step out of order is refused, no maximum "
+            f"printed ({r2.stderr.strip()[-60:]!r})"
+        )
 
         # A climb killed mid-write leaves its last line cut short: the next run
         # drops it and goes on.

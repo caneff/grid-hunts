@@ -75,17 +75,6 @@ _OUTCOME_COUNT_KEY = {
 }
 
 
-def _tally(events):
-    """summary.json's counts for the seed_done `events` of a hunt."""
-    counts = dict.fromkeys(("seeds_done", *_OUTCOME_COUNT_KEY.values()), 0)
-    for e in events:
-        counts["seeds_done"] += 1
-        key = _OUTCOME_COUNT_KEY.get(e.get("outcome"))
-        if key:
-            counts[key] += 1
-    return counts
-
-
 _DEDUPE_KEY_FIELD = "__dedupe_key__"
 
 LOAD_LIMIT = 24
@@ -438,6 +427,17 @@ def _is_empty(candidate):
     return candidate is None or isinstance(candidate, Empty)
 
 
+def _tally(events):
+    """summary.json's counts for the seed_done `events` of a hunt."""
+    counts = dict.fromkeys(("seeds_done", *_OUTCOME_COUNT_KEY.values()), 0)
+    for e in events:
+        counts["seeds_done"] += 1
+        key = _OUTCOME_COUNT_KEY.get(e.get("outcome"))
+        if key:
+            counts[key] += 1
+    return counts
+
+
 def _process_seed(
     finder, seed, seen, symmetry, append_example, append_event, counts, no_verify
 ):
@@ -560,13 +560,25 @@ def _resume(finder, argv, args, out, prior):
 
     seed_start, seed_end = args.seeds
 
+    # A stateful hunt killed before its first save, from before a hunt wrote
+    # state.json at its start, has none: give it the start state, so every
+    # event of it is trimmed and rerun.
+    if _is_stateful(finder) and not (out / "state.json").exists():
+        _save_state(finder, out, None)
+
     progress_lines, progress_events, examples_lines, examples_records = (
         hunt_files.read_trimmed(out, missing_ok=True)
     )
+    if not _is_stateful(finder):
+        # Only a stateful finder writes state.json: this one is a leftover,
+        # which trimmed this read and must not trim the readers after the rerun.
+        (out / "state.json").unlink(missing_ok=True)
     raw_examples_count = len(
         hunt_files.read_log(out / "examples.jsonl", missing_ok=True)[0]
     )
 
+    # Trimming only edits these lists; every write waits until the symmetry
+    # check below passes (#525).
     done_seeds = {e["seed"] for e in progress_events if e.get("event") == "seed_done"}
     seen = {_to_hashable(r[_DEDUPE_KEY_FIELD]) for r in examples_records}
     symmetry = getattr(finder, "symmetry", D4)
@@ -583,7 +595,7 @@ def _resume(finder, argv, args, out, prior):
     )
 
     # verified.jsonl describes the examples.jsonl it read (#517); delete it before
-    # reconciling or appending so a kill cannot leave it stale.
+    # trimming or appending so a kill cannot leave it stale.
     if len(examples_lines) != raw_examples_count or any(
         seed not in done_seeds for seed in range(seed_start, seed_end)
     ):

@@ -41,9 +41,10 @@ def _step(finder, seed, out):
     # One preflight for the whole search, not one per step's directory (#224).
     if run(finder, argv, preflight_dir=out.parent):
         raise ValueError(f"the hunt in {out} was refused")
-    event = hunt_files.read_logs(out)[0][-1]
+    events, examples = hunt_files.read_logs(out)
+    event = events[-1]
     if event["outcome"] == "example":
-        ((_, record),) = hunt_files.read_examples(out)
+        (record,) = examples
         return "found", len(record["number_cell_circles"])
     status = {EMPTY_INFEASIBLE: "infeasible", EMPTY_TIMEOUT: "timeout"}.get(
         event.get("empty_reason")
@@ -55,8 +56,8 @@ def _step(finder, seed, out):
 
 def _steps_on_file(out, steps, start):
     """The steps a climb wrote to `out/climb.jsonl`, checked as a chain: the
-    first at `start` when one is given, each later one at one more than the count before it, and only the last may be
-    other than "found". Raises ValueError, naming the step: two climbs wrote
+    first at `start` when one is given, each later one at one more than the
+    count before it, and only the last may be other than "found". Raises ValueError, naming the step: two climbs wrote
     the log, or it was edited."""
     for i, step in enumerate(steps):
         k = step["at_least"]
