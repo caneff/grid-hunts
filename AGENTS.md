@@ -38,7 +38,8 @@ issue number in a commit message from before the cut is that repo's.
 ## Puzzle author
 
 - **A puzzle Chris sets is authored `ChinStrap`, never his real name**, and a
-  link builder that takes an author defaults to it.
+  link builder that takes an author defaults to it. A hunt's own link counts, a
+  query's too; test fixtures and `archive/` keep their blank author.
 
 ## Solution paths
 

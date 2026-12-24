@@ -92,3 +92,7 @@ def test_the_hunt_command_line():
         status, _, err = call("summary", str(tmp / "nothing"))
         assert status == 2, err
         assert "holds no hunt" in err, err
+
+
+def test_the_hunt_link_is_authored_chinstrap():
+    assert hunt.link_doc([])["puzzle"]["author"] == "ChinStrap"

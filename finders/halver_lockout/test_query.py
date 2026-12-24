@@ -74,7 +74,7 @@ def test_each_fixture_gets_its_status():
             "formatVersion": saved["formatVersion"],
             "puzzle": {
                 "name": "",
-                "author": "",
+                "author": "ChinStrap",
                 "cells": [
                     {"value": solution[f"r{i // 9 + 1}c{i % 9 + 1}"]} for i in range(81)
                 ],
