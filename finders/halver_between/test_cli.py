@@ -65,7 +65,8 @@ def test_the_hunt_command_line():
     ).first
     good = finder.record(hunt.Hit(hit_fixture.ADDED, solution))
     assert "link" not in good, "record() saves the hit; `links DIR` mints (#318)"
-    other = {**good, "digits": good["digits"][::-1]}  # a second, distinct hit
+    # A second hit with its own link, so a seed's link cannot pass for another's.
+    other = finder.record(hunt.Hit(hit_fixture.ADDED[:-1], solution))
     reused = rules.Line((4, 0), ((4, 1),), (3, 1))
     bad = finder.record(hunt.Hit((*hit_fixture.ADDED, reused), solution))
 
@@ -86,8 +87,9 @@ def test_the_hunt_command_line():
         links = sorted((inline / "links").glob("*.txt"))
         assert [p.name for p in links] == ["0.txt", "1.txt"], links
         text = call("summary", str(inline))[1]
-        for path in links:
-            assert f"hit, 11 added lines: {path.read_text().strip()}" in text, text
+        assert len({p.read_text() for p in links}) == 2, links
+        for path, added in zip(links, (11, 10), strict=True):
+            assert f"hit, {added} added lines: {path.read_text().strip()}" in text, text
 
         deferred = tmp / "deferred"
         argv = ["--out", str(deferred), "--seeds", "0:2", "--no-verify"]
