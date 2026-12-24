@@ -35,7 +35,9 @@ def main(argv):
         try:
             # load_lines names the path in its own ValueError.
             lines = rules.load_lines(HERE / "board.json")
-        except (OSError, KeyError) as error:
+        except OSError as error:  # its text already names the file
+            raise ValueError(str(error)) from error
+        except KeyError as error:
             raise ValueError(f"{HERE / 'board.json'}: {error}") from error
         board = rules.RuleModel(lines)
         marks = load_marks(args.marks, board.n)

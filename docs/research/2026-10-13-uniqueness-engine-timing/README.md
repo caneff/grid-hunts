@@ -61,8 +61,7 @@ in `timings/`, and `run.sh` is the run of record.
 ## Tables
 
 These are the output of
-`uv run archive/finders/engine_timing/time_uniqueness.py report timings/*.jsonl`,
-checked by `test_readme_tables_are_the_report_of_the_committed_rows`.
+`uv run archive/finders/engine_timing/time_uniqueness.py report timings/*.jsonl`.
 
 ### fillomino
 

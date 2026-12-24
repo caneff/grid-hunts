@@ -180,7 +180,7 @@ class TargetLoopFinder:
     `end` (what a line's ends are called in a record) and `link_doc`.
 
     `start` is lines added before the loop runs, for tests: they are part of
-    every hit's added lines, but `--max-lines` counts only lines added after them."""
+    every candidate's added lines, but `--max-lines` counts only lines added after them."""
 
     symmetry = IDENTITY
     board = ()

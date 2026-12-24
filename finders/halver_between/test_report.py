@@ -128,14 +128,20 @@ def test_a_mark_that_times_out_is_not_held(monkeypatch):
     assert code == 1, code
 
 
-def test_a_refused_board_names_its_path_once(tmp_path, capsys):
+def refuse_board(tmp_path, capsys, text):
     spec = importlib.util.spec_from_file_location("between_report", REPORT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.HERE = tmp_path
-    (tmp_path / "board.json").write_text(
-        json.dumps({"puzzle": {"cells": [None] * 81, "constraints": []}})
-    )
+    if text is not None:
+        (tmp_path / "board.json").write_text(text)
     assert module.main([]) == 2
-    err = capsys.readouterr().err
-    assert err.count("board.json") == 1, err
+    return capsys.readouterr().err
+
+
+def test_a_refused_board_names_its_path_once(tmp_path, capsys):
+    empty = json.dumps({"puzzle": {"cells": [None] * 81, "constraints": []}})
+    for text in (empty, None):  # no between lines; no file at all
+        err = refuse_board(tmp_path, capsys, text)
+        assert err.count("board.json") == 1, err
+    assert "no between lines" in refuse_board(tmp_path, capsys, empty)

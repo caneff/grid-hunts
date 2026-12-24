@@ -27,7 +27,6 @@ because the checker reads them and nothing under `docs/research/` does
   A worked log:
   `docs/research/2026-09-16-counting-shaded-connected-decision-log.md`.
 
-
 ## Shared pieces
 
 | What | Where |

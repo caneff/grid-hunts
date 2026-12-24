@@ -2,7 +2,6 @@ import itertools
 import sys
 from pathlib import Path
 
-import numpy as np
 from pysat.card import CardEnc, EncType
 
 HERE = Path(__file__).resolve().parent
@@ -196,31 +195,8 @@ def legality_clauses(pool, diag, overlap, lit, vpool):
     return clauses
 
 
-def class_killers(pool, grid):
-    """`(grids, killers)` for `grid`: row 0 of `grids` is it flattened
-    (uint8), and `killers[0, i]` says pool line i fails on it.
-
-    The pool lines carrying one digit multiset on `grid` hold or fail
-    together, so each multiset is tested once."""
-    n = len(grid)
-    by_digits = {}
-    for i, line in enumerate(pool):
-        digits = tuple(sorted(grid[r][c] for r, c in line))
-        by_digits.setdefault(digits, []).append(i)
-    group_of = np.empty(len(pool), dtype=np.int64)
-    for j, members in enumerate(by_digits.values()):
-        group_of[members] = j
-    width = max((len(d) for d in by_digits), default=3)
-    # Index n is padding, valued below every digit so it never enters the top
-    # three.
-    digits = np.full((max(len(by_digits), 1), width), n, dtype=np.int16)
-    for j, d in enumerate(by_digits):
-        digits[j, : len(d)] = d
-    perms = np.arange(n, dtype=np.int16)[None]
-    padded = np.concatenate(
-        [perms, np.full((len(perms), 1), -4 * n, dtype=np.int16)], axis=1
-    )
-    values = np.sort(padded[:, digits], axis=2)
-    fails = values[..., -1] <= values[..., -2] + values[..., -3]
-    grids = perms[:, np.array(grid, dtype=np.int16).ravel()].astype(np.uint8)
-    return grids, fails[:, group_of] if len(pool) else fails[:, :0]
+def failing_lines(pool, grid):
+    """The indices of the pool lines that fail on `grid`: no greatest cell."""
+    return [
+        i for i, line in enumerate(pool) if not holds([grid[r][c] for r, c in line])
+    ]

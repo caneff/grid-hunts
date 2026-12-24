@@ -23,7 +23,7 @@ test('what one page sets the next page reads', () => {
   for (const [key, value] of Object.entries(set)) assert.deepEqual(second.get(key), value, key)
 })
 
-test('a setting saved by an older page that no longer exists is read past', () => {
+test('a saved key the settings no longer define does not break loading them', () => {
   const store = openStore(fakeStorage({ 'penpa-bridge': JSON.stringify({ cap: 7, tipDrag: false }) }))
   assert.equal(store.get('cap'), 7)
   assert.equal(store.get('seconds'), 20)
