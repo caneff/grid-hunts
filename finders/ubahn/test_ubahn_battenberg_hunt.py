@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import brute
 import hybrid
 import hybrid_engines
-from cli_checks import read_jsonl, run_cli
+from cli_checks import read_jsonl, run_cli, write_example_progress
 from dedupe import IDENTITY
 from verified_io import read_verified
 
@@ -132,10 +132,7 @@ def test_the_hunt_exits_0_stderr():
             for field in ("battenberg", "battenberg_only", "checkerboard_windows"):
                 del record[field]
             (old / "examples.jsonl").write_text(json.dumps(record) + "\n")
-            (old / "progress.jsonl").write_text(
-                json.dumps({"event": "seed_done", "seed": 0, "outcome": "example"})
-                + "\n"
-            )
+            write_example_progress(old)
             r = run_cli(FINDER, "verify", str(old))
             asked = READER.candidate_from_record(record).conditions
             assert (
@@ -175,13 +172,7 @@ def test_the_hunt_exits_0_stderr():
                 + json.dumps({**examples[0], "battenberg_only": True})
                 + "\n"
             )
-            (bad / "progress.jsonl").write_text(
-                "".join(
-                    json.dumps({"event": "seed_done", "seed": k, "outcome": "example"})
-                    + "\n"
-                    for k in range(2)
-                )
-            )
+            write_example_progress(bad, 2)
             r = run_cli(FINDER, "verify", str(bad))
             verdicts = read_verified(bad / "verified.jsonl")[1]
             assert (

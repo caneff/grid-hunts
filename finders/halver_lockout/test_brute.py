@@ -108,7 +108,7 @@ import os
 import tempfile
 
 
-def test_brute_agrees_with_the_model_on_random_lines():
+def test_brute_agrees_with_the_model_on_every_line():
     paths, every = [[cell] for cell in cells], set()
     for size in (2, 3, 4):
         paths = [longer for path in paths for longer in extend(path)]

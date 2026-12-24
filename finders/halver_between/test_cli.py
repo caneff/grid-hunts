@@ -41,14 +41,7 @@ examples = [{"seed": 0, "outcome": "example"}, {"seed": 1, "outcome": "example"}
 
 
 def test_the_hunt_command_line():
-    finder = hunt.HalverBetweenFinder(
-        max_cells=8,
-        pool=20,
-        time_limit=30.0,
-        max_lines=40,
-        max_seconds=120.0,
-        verify_seconds=600.0,
-    )
+    finder = hunt.HalverBetweenFinder(**hunt.DEFAULTS)
     solution = uniqueness(
         rules.RuleModel(hunt.BOARD + list(hit_fixture.ADDED)), 60
     ).first

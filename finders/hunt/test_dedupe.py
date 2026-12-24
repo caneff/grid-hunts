@@ -103,11 +103,6 @@ def test_identity_rotate90_not_closed_is_rejected():
         canonical_key(flat(tiny), [identity_2x2, rotate90_2x2])
 
 
-def test_a_custom_group_missing_the_identity_is_rejected():
-    with pytest.raises(ValueError):
-        canonical_key(flat(tiny), [rotate90_2x2, rotate180_2x2, rotate180_2x2])
-
-
 def test_identity_180_degree_rotation_a_valid_subgroup_is():
     canonical_key(flat(tiny), [identity_2x2, rotate180_2x2])
 

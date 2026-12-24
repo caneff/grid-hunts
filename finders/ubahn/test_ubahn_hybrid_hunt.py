@@ -290,7 +290,7 @@ def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
         )
 
 
-def test_verify_exits_0_stderr():
+def test_verify_writes_a_verdict_table_and_refuses_bad_input():
     FOUR_LOOPS = network.from_drawing(["┌┐┌┐", "└┼┼┘", "┌┼┼┐", "└┘└┘"])
     C_SHAPE = network.from_drawing(["┌┐┌┐", "└┼┤│", "┌┼┤│", "└┘└┘"])
     LOOP2 = network.from_drawing(["┌┐", "└┘"])
@@ -417,7 +417,7 @@ def test_verify_exits_0_stderr():
             ), f"verify refuses {name}, exit 2, naming {reason!r}"
 
 
-def test_classify_stderr():
+def test_classify_prints_the_classification_table():
     # `classify`: the decision log's table, § Hybrid, word for word.
     for flags, word, said in (
         ([], "not_unique", "more than one grid"),
@@ -457,7 +457,7 @@ def test_classify_draws_the_one_grid_of_a_unique_condition():
     )
 
 
-def test_classify_takes_r1_blank_with_the_blank_strip_on():
+def test_classify_refuses_each_bad_condition():
     with tempfile.TemporaryDirectory() as d:
         board = ["--rows", "4", "--cols", "4"]
         for i, (flags, reason) in enumerate(
@@ -507,7 +507,7 @@ def test_help_exits_0_and_names_every_flag_and_subcommand():
     ), "--help exits 0 and names every flag and subcommand"
 
 
-def test_no_engine_the_hunt_exits_0_stderr():
+def test_the_default_engine_is_clingo():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "default engine"
         r = run_cli(FINDER,

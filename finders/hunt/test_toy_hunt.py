@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cli_checks import check_refusal
+from cli_checks import check_refusal, read_jsonl, run_cli, write_example_progress
 from dedupe import D4, canonical_key
 from subprocess_env import pin_idle_load, success_env
 
@@ -19,32 +19,19 @@ TOY_FINDER = HERE / "toy_finder.py"
 SLOW_FINDER = HERE / "toy_slow_finder.py"
 
 
-def test_exit_code_0_stderr():
+def test_a_basic_hunt_writes_its_files_verifies_and_dedupes():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
-        result = subprocess.run(
-            [sys.executable, str(TOY_FINDER), "--out", str(out), "--seeds", "0:200"],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "0:200")
         assert result.returncode == 0, f"exit code 0 (stderr: {result.stderr[-500:]})"
 
         for name in ("examples.jsonl", "summary.json", "progress.jsonl", "run.json"):
             assert (out / name).exists(), f"{name} was written"
 
-        examples = [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-            if line
-        ]
+        examples = read_jsonl(out / "examples.jsonl")
         summary = json.loads((out / "summary.json").read_text())
         run_info = json.loads((out / "run.json").read_text())
-        progress = [
-            json.loads(line)
-            for line in (out / "progress.jsonl").read_text().splitlines()
-            if line
-        ]
+        progress = read_jsonl(out / "progress.jsonl")
 
         assert summary.get("examples") == len(examples), (
             "summary.json's example count matches examples.jsonl's line count"
@@ -73,12 +60,7 @@ def test_an_out_holding_examples_jsonl_but_no_run_json_is():
         out.mkdir()
         occupant = out / "examples.jsonl"
         occupant.write_text('{"grid": [9]}\n')
-        result = subprocess.run(
-            [sys.executable, str(TOY_FINDER), "--out", str(out), "--seeds", "0:5"],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "0:5")
         assert result.returncode == 2 and "examples.jsonl" in result.stderr, (
             f"an --out holding examples.jsonl but no run.json is refused, naming "
             f"the file (exit {result.returncode}, stderr: {result.stderr[-300:]})"
@@ -95,18 +77,19 @@ def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
         # The first hunt is slow and the second starts only once the first's
         # progress.jsonl exists, so the overlap is certain.
         out = Path(tmp) / "hunt-out"
-        argv = [sys.executable, str(SLOW_FINDER), "--out", str(out), "--seeds", "0:400"]
+        argv = ["--out", str(out), "--seeds", "0:400"]
         first = subprocess.Popen(
-            argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=success_env()
+            [sys.executable, str(SLOW_FINDER), *argv],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=success_env(),
         )
         try:
             deadline = time.time() + 10
             while not (out / "progress.jsonl").exists() and time.time() < deadline:
                 time.sleep(0.01)
             assert first.poll() is None, "the first hunt is running"
-            second = subprocess.run(
-                argv, capture_output=True, text=True, env=success_env()
-            )
+            second = run_cli(SLOW_FINDER, *argv)
             assert (
                 second.returncode == 2 and "an active hunt (locked)" in second.stderr
             ), (
@@ -132,12 +115,7 @@ def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
 def test_empty_range_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
-        result = subprocess.run(
-            [sys.executable, str(TOY_FINDER), "--out", str(out), "--seeds", "5:5"],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "5:5")
         assert result.returncode == 0, (
             f"empty range exits 0 (stderr: {result.stderr[-500:]})"
         )
@@ -178,20 +156,7 @@ class PartialGroupFinder:
 
 sys.exit(run(PartialGroupFinder(), sys.argv[1:]))
 """
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                bad_finder_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli("-c", bad_finder_script, "--out", str(out), "--seeds", "0:5")
         check_refusal(
             "a finder with a partial symmetry group refuses",
             result,
@@ -226,20 +191,7 @@ class TypoSymmetryFinder:
 
 sys.exit(run(TypoSymmetryFinder(), sys.argv[1:]))
 """
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                typo_finder_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli("-c", typo_finder_script, "--out", str(out), "--seeds", "0:5")
         check_refusal(
             "a typo'd string symmetry refuses", result, "invalid symmetry group"
         )
@@ -275,19 +227,8 @@ class MismatchedLengthFinder:
 
 sys.exit(run(MismatchedLengthFinder(), sys.argv[1:]))
 """
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                mismatched_length_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
+        result = run_cli(
+            "-c", mismatched_length_script, "--out", str(out), "--seeds", "0:5"
         )
         check_refusal(
             "a symmetry group whose map length doesn't match key() refuses",
@@ -331,19 +272,8 @@ class GeneratorSymmetryFinder:
 
 sys.exit(run(GeneratorSymmetryFinder(), sys.argv[1:]))
 """
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                generator_symmetry_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
+        result = run_cli(
+            "-c", generator_symmetry_script, "--out", str(out), "--seeds", "0:5"
         )
         check_refusal(
             "a generator-typed symmetry group refuses", result, "invalid symmetry group"
@@ -381,20 +311,7 @@ class FinderOwnBugFinder:
 
 sys.exit(run(FinderOwnBugFinder(), sys.argv[1:]))
 """
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                finder_bug_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli("-c", finder_bug_script, "--out", str(out), "--seeds", "0:5")
         assert "invalid symmetry group" not in result.stderr, (
             "a finder's own ValueError from key() is not relabelled an invalid "
             f"symmetry group (stderr: {result.stderr[-300:]})"
@@ -431,20 +348,7 @@ class NonSquareD4Finder:
 
 sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
 """
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                d4_mismatch_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli("-c", d4_mismatch_script, "--out", str(out), "--seeds", "0:5")
         assert "invalid symmetry group" not in result.stderr, (
             "a non-square grid under the built-in D4 group is not relabelled "
             f"an invalid symmetry group (stderr: {result.stderr[-300:]})"
@@ -458,19 +362,8 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
         out.mkdir()
         sentinel = out / "notes.txt"
         sentinel.write_text("unrelated content the driver never wrote\n")
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                mismatched_length_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:5",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
+        result = run_cli(
+            "-c", mismatched_length_script, "--out", str(out), "--seeds", "0:5"
         )
         check_refusal(
             "a mismatched-length refusal into a --out holding unrelated content still refuses",
@@ -507,9 +400,7 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
                 }
             )
         )
-        (out / "progress.jsonl").write_text(
-            json.dumps({"event": "seed_done", "seed": 0, "outcome": "example"}) + "\n"
-        )
+        write_example_progress(out)
         base_examples = (
             json.dumps({"grid": [0, 1, 2, 3], "__dedupe_key__": [0, 1, 2, 3]}) + "\n"
         )
@@ -526,12 +417,7 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
             )
         )
 
-        resumed = subprocess.run(
-            [sys.executable, "-c", mismatched_length_script, *argv],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        resumed = run_cli("-c", mismatched_length_script, *argv)
         check_refusal(
             "resuming into a symmetry mismatch still refuses",
             resumed,
@@ -573,12 +459,7 @@ class ValidGroupFinder:
 
 sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
 """
-        base = subprocess.run(
-            [sys.executable, "-c", valid_script, "--out", str(out), "--seeds", "0:1"],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        base = run_cli("-c", valid_script, "--out", str(out), "--seeds", "0:1")
         assert base.returncode == 0, (
             f"base hunt for the byte-for-byte-unchanged test exits 0 (stderr: "
             f"{base.stderr[-300:]})"
@@ -591,19 +472,8 @@ sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
             for name in ("run.json", "summary.json", "progress.jsonl", "examples.jsonl")
         }
 
-        resumed = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                mismatched_length_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:1",
-            ],
-            capture_output=True,
-            text=True,
-            env=success_env(),
+        resumed = run_cli(
+            "-c", mismatched_length_script, "--out", str(out), "--seeds", "0:1"
         )
         check_refusal(
             "resuming an orphan-example hunt into a symmetry mismatch still refuses",
@@ -641,9 +511,7 @@ def test_resuming_a_reconcilable_away_done_seed_into_a_symmetry():
                 }
             )
         )
-        (out / "progress.jsonl").write_text(
-            json.dumps({"event": "seed_done", "seed": 0, "outcome": "example"}) + "\n"
-        )
+        write_example_progress(out)
         progress_before = (out / "progress.jsonl").read_text()
         reconciled_probe_script = f"""
 import sys
@@ -670,11 +538,7 @@ class ReconciledFirstSeedFinder:
 
 sys.exit(run(ReconciledFirstSeedFinder(), sys.argv[1:]))
 """
-        resumed = subprocess.run(
-            [sys.executable, "-c", reconciled_probe_script, *argv],
-            capture_output=True,
-            text=True,
-        )
+        resumed = run_cli("-c", reconciled_probe_script, *argv)
         check_refusal(
             "resuming a reconcilable-away 'done' seed into a symmetry mismatch still refuses",
             resumed,
@@ -709,9 +573,7 @@ def test_resuming_an_already_fully_done_hunt_into_a_stale():
                 }
             )
         )
-        (out / "progress.jsonl").write_text(
-            json.dumps({"event": "seed_done", "seed": 0, "outcome": "example"}) + "\n"
-        )
+        write_example_progress(out)
         base_examples = (
             json.dumps({"grid": [0, 1, 2, 3], "__dedupe_key__": [0, 1, 2, 3]}) + "\n"
         )
@@ -741,11 +603,7 @@ class AllDoneStaleShapeFinder:
 
 sys.exit(run(AllDoneStaleShapeFinder(), sys.argv[1:]))
 """
-        resumed = subprocess.run(
-            [sys.executable, "-c", all_done_stale_shape_script, *argv],
-            capture_output=True,
-            text=True,
-        )
+        resumed = run_cli("-c", all_done_stale_shape_script, *argv)
         check_refusal(
             "resuming an already-fully-done hunt into a stale recorded shape still refuses",
             resumed,
@@ -760,7 +618,7 @@ sys.exit(run(AllDoneStaleShapeFinder(), sys.argv[1:]))
         assert not (out / "summary.json").exists(), "no summary.json was written"
 
 
-def test_base_hunt_for_the_live_reference_state_test_exits_0():
+def test_the_probe_copies_state_without_leaking_into_the_real_log():
     with tempfile.TemporaryDirectory() as tmp:
         # The probe's save_state()/load_state() round-trip must deep-copy: here
         # save_state returns a live list that propose appends to.
@@ -802,47 +660,21 @@ class LiveReferenceStateFinder:
 
 sys.exit(run(LiveReferenceStateFinder(), sys.argv[1:]))
 """
-        base = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                live_reference_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:1",
-            ],
-            capture_output=True,
-            text=True,
-        )
+        base = run_cli("-c", live_reference_script, "--out", str(out), "--seeds", "0:1")
         assert base.returncode == 0, (
             f"base hunt for the live-reference-state test exits 0 (stderr: "
             f"{base.stderr[-500:]})"
         )
         (out / "state.json").write_text(json.dumps({"seed": None, "state": []}))
 
-        resumed = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                live_reference_script,
-                "--out",
-                str(out),
-                "--seeds",
-                "0:1",
-            ],
-            capture_output=True,
-            text=True,
+        resumed = run_cli(
+            "-c", live_reference_script, "--out", str(out), "--seeds", "0:1"
         )
         assert resumed.returncode == 0, (
             f"resume with a live-reference save_state and a fresh state.json exits "
             f"0 (stderr: {resumed.stderr[-500:]})"
         )
-        examples = [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-            if line
-        ]
+        examples = read_jsonl(out / "examples.jsonl")
         assert len(examples) == 1 and examples[0]["log_len_at_find"] == 1, (
             "the probe's own extra propose() call didn't leak into seed 0's "
             "real log_len_at_find"

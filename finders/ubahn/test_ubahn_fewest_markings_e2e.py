@@ -28,7 +28,6 @@ mark). Its time on one core is in
     uv run pytest finders/ubahn/test_ubahn_fewest_markings_e2e.py
 """
 
-import json
 import sys
 import tempfile
 from pathlib import Path
@@ -43,7 +42,7 @@ import brute
 import hybrid
 import hybrid_engines
 import hybrid_render
-from cli_checks import run_cli
+from cli_checks import read_jsonl, run_cli
 from penpa_decode import Decoded, battenberg_vertices
 from verified_io import read_verified
 
@@ -61,7 +60,7 @@ def pixels(image, box, colour):
 pytestmark = pytest.mark.slow
 
 
-def test_the_brute_force_has_one_answer_to_drive_markings():
+def test_the_brute_force_has_one_answer_for_the_markings_hunt():
     held = {}
     for net in brute.hybrid_grids(4, 4):
         board = hybrid.values(net, 4, 4)
@@ -108,10 +107,7 @@ def test_the_brute_force_has_one_answer_to_drive_markings():
             and stamp == {"verified_examples": 1}
             and [v["ok"] for v in verdicts] == [True]
         ), "verify, the solver-free reader, passes the example"
-        (record,) = [
-            json.loads(line)
-            for line in (example / "examples.jsonl").read_text().splitlines()
-        ]
+        (record,) = read_jsonl(example / "examples.jsonl")
         found = hybrid_engines.HybridFinder(
             hybrid.Conditions(4, 4)
         ).candidate_from_record(record)

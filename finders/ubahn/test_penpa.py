@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import network
 import penpa
-from cli_checks import run_cli
+from cli_checks import read_jsonl, run_cli
 from penpa_decode import Decoded, edges_of, numbers_of, unabbreviate
 from ubahn_finder import UbahnFinder
 
@@ -297,11 +297,7 @@ def test_the_link_is_on_the_penpa_page_in_solve_mode():
             "1",
         )
         assert r.returncode == 0, f"a short hunt exits 0 ({r.stderr[-300:]})"
-        records = [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-            if line
-        ]
+        records = read_jsonl(out / "examples.jsonl")
         seeds = [
             e["seed"]
             for e in (

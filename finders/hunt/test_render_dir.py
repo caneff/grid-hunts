@@ -81,7 +81,7 @@ def renders_state(out):
     return {p.name: p.read_bytes() for p in d.iterdir()} if d.is_dir() else None
 
 
-def test_the_hunt_found_examples():
+def test_render_draws_one_picture_per_example():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         r = run_cli(TOY_RENDER_FINDER, "--out", str(out), "--seeds", "0:200")
@@ -152,7 +152,7 @@ def test_a_directory_with_no_examples_jsonl_refuses():
         )
 
 
-def test_render_via_candidate_from_record_exits_0():
+def test_render_rebuilds_candidates_from_records_and_survives_a_kill():
     with tempfile.TemporaryDirectory() as tmp:
         script = Path(tmp) / "hook_finder.py"
         script.write_text(HOOK_FINDER.format(hunt=str(HERE)))

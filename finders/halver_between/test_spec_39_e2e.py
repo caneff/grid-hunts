@@ -43,14 +43,7 @@ def test_spec_39_e2e():
         assert reason is None, (rules.line_name(line), reason)
         drawn.append(line)
 
-    finder = hunt.HalverBetweenFinder(
-        max_cells=8,
-        pool=20,
-        time_limit=30.0,
-        max_lines=40,
-        max_seconds=120.0,
-        verify_seconds=600.0,
-    )
+    finder = hunt.HalverBetweenFinder(**hunt.DEFAULTS)
     hit = hunt.Hit(ADDED, check.first)
     with short_link.fake_mint() as fake:
         record = finder.record(hit)

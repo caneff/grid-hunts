@@ -8,16 +8,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dedupe import D4
 from driver import run
 from protocol import Empty, Verdict
+from toy_finder import ToyFinder
 
-SIDE = 4
 
-
-class ToyConfigFinder:
-    symmetry = D4
-
+class ToyConfigFinder(ToyFinder):
     def __init__(self, parity):
         self.parity = parity
         self.config = {"parity": parity}
@@ -25,17 +21,11 @@ class ToyConfigFinder:
     def propose(self, rng):
         if rng.random() < 0.3:
             return Empty("toy: nothing this seed")
-        return tuple(rng.randint(0, 1) for _ in range(SIDE * SIDE))
+        return super().propose(rng)
 
     def verify(self, candidate):
         ok = sum(candidate) % 2 == (self.parity == "odd")
         return Verdict(ok=ok, reason="" if ok else f"not {self.parity}")
-
-    def record(self, candidate):
-        return {"grid": list(candidate)}
-
-    def key(self, candidate):
-        return candidate
 
 
 if __name__ == "__main__":

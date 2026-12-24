@@ -35,7 +35,7 @@ def steps(out):
     return [{**s, "seconds": None} for s in read_jsonl(out / "climb.jsonl")[1:]]
 
 
-def test_a_reference_climb_exits_0():
+def test_a_reference_climb_resumes_refuses_renders_and_links():
     with fake_mint(), tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         r = run_cli(FINDER, "climb", *BOARD, "--out", ref)

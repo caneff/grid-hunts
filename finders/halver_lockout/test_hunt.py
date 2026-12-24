@@ -7,9 +7,7 @@ since a full 9x9 hunt and its backtracking verify run for minutes and depend
 on the box's load. Its time is in the decision log.
 """
 
-import json
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -24,18 +22,13 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import hunt
 import rules
 import short_link
-from subprocess_env import success_env
+from cli_checks import read_jsonl, run_cli
 
 SCRIPT = HERE / "hunt.py"
 
 
 def run(*argv):
-    return subprocess.run(
-        ["uv", "run", str(SCRIPT), *argv],
-        capture_output=True,
-        text=True,
-        env=success_env(),
-    )
+    return run_cli(SCRIPT, *argv)
 
 
 pytestmark = pytest.mark.slow
@@ -49,9 +42,9 @@ def test_the_hunt_records_unique_boards():
         (out / "preflight.md").write_text("A test run.\n")
         result = run("--out", str(out), "--seeds", "0:1")
         assert result.returncode == 0, result.stderr
-        (event,) = [json.loads(line) for line in (out / "progress.jsonl").open()]
+        (event,) = read_jsonl(out / "progress.jsonl")
         assert event["outcome"] == "example", event
-        (record,) = [json.loads(line) for line in (out / "examples.jsonl").open()]
+        (record,) = read_jsonl(out / "examples.jsonl")
 
         finder = hunt.HalverLockoutFinder(**hunt.DEFAULTS)
         hit = finder.candidate_from_record(record)

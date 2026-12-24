@@ -6,7 +6,6 @@ docs/research/2026-09-28-qqrr-tie-kill-resume.md), and the live app (solve
 time, how a link renders in sudokumaker.app)."""
 
 import json
-import subprocess
 import sys
 import tempfile
 import time
@@ -14,13 +13,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from cli_checks import check_refusal, read_jsonl, run_cli
+from cli_checks import check_refusal, kill_partway, read_jsonl, run_cli, seed_done
 from dedupe import D4, canonical_key
 from driver import run
 from ortools.sat.python import cp_model
 from protocol import Verdict
 from render import GridCanvas
-from subprocess_env import success_env
 from sudoku_kit.uniqueness import check_uniqueness
 
 SIDE = 4
@@ -86,34 +84,10 @@ def cli(out, *extra, env=None):
     return run_cli(__file__, AS_FINDER, "--out", out, *extra, env=env)
 
 
-def seed_done(out):
-    return [
-        e["seed"]
-        for e in read_jsonl(out / "progress.jsonl", missing_ok=True)
-        if e.get("event") == "seed_done"
-    ]
-
-
-def kill_partway(out, *extra, min_done=5):
-    proc = subprocess.Popen(
-        [sys.executable, __file__, AS_FINDER, "--out", str(out), *extra],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=success_env(),
-    )
-    deadline = time.time() + 20
-    while time.time() < deadline and proc.poll() is None:
-        if len(seed_done(out)) >= min_done:
-            break
-        time.sleep(0.005)
-    proc.kill()
-    proc.wait(timeout=10)
-
-
 seeds = f"--seeds=0:{SEEDS}"
 
 
-def test_uninterrupted_reference_hunt_exits_0():
+def test_the_whole_protocol_end_to_end():
     with tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         r = cli(ref, seeds, "--workers", "1")
@@ -127,7 +101,9 @@ def test_uninterrupted_reference_hunt_exits_0():
         assert len(ref_keys) > 0, "the reference hunt found examples"
 
         out = Path(tmp) / "hunt"
-        kill_partway(out, seeds, "--workers", "1")
+        kill_partway(
+            out, __file__, AS_FINDER, "--out", out, seeds, "--workers", "1", min_done=5
+        )
         done_before = seed_done(out)
         assert 0 < len(done_before) < SEEDS, "the kill left a partial hunt"
         assert set(json.loads((out / "run.json").read_text())) >= {
@@ -160,12 +136,7 @@ def test_uninterrupted_reference_hunt_exits_0():
         assert not (out / "renders").exists(), (
             "the hunt and its resume drew no pictures"
         )
-        r = subprocess.run(
-            [sys.executable, __file__, AS_FINDER, "render", str(out)],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        r = run_cli(__file__, AS_FINDER, "render", str(out))
         assert r.returncode == 0, f"hunt render exits 0 ({r.stderr[-300:]})"
         pngs = sorted(p.stem for p in (out / "renders").glob("*.png"))
         assert len(pngs) == len(examples) and len(pngs) > 0, "one PNG per example"
@@ -192,12 +163,7 @@ def test_uninterrupted_reference_hunt_exits_0():
         assert any(sum(e["grid"]) % 2 for e in raw), (
             "--no-verify lets a rejected candidate through"
         )
-        r = subprocess.run(
-            [sys.executable, __file__, AS_FINDER, "verify", str(deferred)],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        r = run_cli(__file__, AS_FINDER, "verify", str(deferred))
         assert r.returncode == 0, f"hunt verify exits 0 ({r.stderr[-300:]})"
         stamp, *verdicts = read_jsonl(deferred / "verified.jsonl")
         assert stamp == {"verified_examples": len(raw)} and [

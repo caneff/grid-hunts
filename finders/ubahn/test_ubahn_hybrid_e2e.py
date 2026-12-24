@@ -53,7 +53,8 @@ def verified(script, out, examples):
         return False
     stamp, verdicts = read_verified(out / "verified.jsonl")
     return (
-        stamp == {"verified_examples": len(examples)}
+        len(examples) > 0
+        and stamp == {"verified_examples": len(examples)}
         and len(verdicts) == len(examples)
         and all(v["ok"] is True for v in verdicts)
     )

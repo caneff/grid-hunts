@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from cli_checks import run_cli
+from cli_checks import run_cli, write_example_progress
 from verified_io import read_verified
 
 CONNECTED = ROOT / "finders" / "counting_shaded" / "connected.py"
@@ -43,15 +43,6 @@ def test_gridfirst_py_and_maxpinned_py_are_gone_from_counting():
         (ROOT / "finders/counting_shaded" / name).exists()
         for name in ("gridfirst.py", "maxpinned.py")
     ), "gridfirst.py and maxpinned.py are gone from counting_shaded"
-
-
-def test_the_gate_lists_suites_and_none_under_archive_exit():
-    listed = subprocess.run(
-        ["bash", "tests/all.sh", "--list"], capture_output=True, text=True, cwd=ROOT
-    )
-    assert (
-        listed.returncode == 0 and listed.stdout and "archive/" not in listed.stdout
-    ), f"the gate lists suites and none under archive/ (exit {listed.returncode})"
 
 
 def test_connected_py_min_4_max_8_prints_a_shape_exit():
@@ -90,7 +81,7 @@ def test_fastclimb_and_halver_brute_c_load_through_finders_hunt():
     )
 
 
-def test_hunt_common_holds_the_tie_hunt_s_rule_corner_5_cage_33():
+def test_hunt_common_holds_the_tie_hunt_rule_corner_5_cage_33():
     hc = python(
         "import sys; sys.path.insert(0, 'finders/qqrr/hunt'); import hunt_common as hc;"
         "print(hc.CORNER_RANK, hc.CAGE_QQRR, hc.WINDOW_RANK, hc.BOUND_MAX)"
@@ -113,13 +104,7 @@ def test_hunt_common_holds_the_tie_hunt_s_rule_corner_5_cage_33():
         (out / "examples.jsonl").write_text(
             "".join(json.dumps(x) + "\n" for x in records)
         )
-        (out / "progress.jsonl").write_text(
-            "".join(
-                json.dumps({"event": "seed_done", "seed": k, "outcome": "example"})
-                + "\n"
-                for k in range(len(records))
-            )
-        )
+        write_example_progress(out, len(records))
         (out / "state.json").write_text(
             json.dumps({"seed": len(records) - 1, "state": {"found": []}})
         )

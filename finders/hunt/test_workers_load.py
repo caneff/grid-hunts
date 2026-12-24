@@ -1,12 +1,11 @@
 """Box-safe defaults for the hunt CLI: `--workers` and the load gate (#488)."""
 
-import json
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cli_checks import check_refusal, run_cli
+from cli_checks import check_refusal, read_jsonl, run_cli
 
 HERE = Path(__file__).resolve().parent
 
@@ -49,11 +48,7 @@ def test_no_workers_exits_0_stderr():
         assert result.returncode == 0, (
             f"no --workers exits 0 (stderr: {result.stderr[-500:]})"
         )
-        examples = [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-            if line
-        ]
+        examples = read_jsonl(out / "examples.jsonl")
         assert examples[0]["workers"] == 3, "without --workers, the finder receives 3"
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -62,11 +57,7 @@ def test_no_workers_exits_0_stderr():
         assert result.returncode == 0, (
             f"--workers 8 exits 0 (stderr: {result.stderr[-500:]})"
         )
-        examples = [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-            if line
-        ]
+        examples = read_jsonl(out / "examples.jsonl")
         assert examples[0]["workers"] == 8, "--workers 8 passes 8 to the finder"
 
     with tempfile.TemporaryDirectory() as tmp:
