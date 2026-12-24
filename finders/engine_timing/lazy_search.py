@@ -12,7 +12,6 @@ Also the setup the fillomino and isofill engines share: the cells and their
 neighbours, one digit per cell, the givens, and the reading of a grid.
 """
 
-import importlib.util
 import sys
 import time
 from itertools import combinations, product
@@ -22,25 +21,9 @@ from typing import NamedTuple
 from pysat.formula import IDPool
 from pysat.solvers import Cadical195
 
-UBAHN = Path(__file__).resolve().parent.parent / "ubahn"
-sys.path.insert(0, str(UBAHN))
-
-
-def _load_ubahn_sat_model():
-    """U-Bahn's `sat_model.py` under a name of its own: `isofill_greatest` has
-    a `sat_model.py` too, and a caller that holds that one must not hand it
-    to the import below."""
-    spec = importlib.util.spec_from_file_location(
-        "ubahn_sat_model", UBAHN / "sat_model.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-_ubahn = _load_ubahn_sat_model()
-LazyCuts, solve = _ubahn.LazyCuts, _ubahn.solve
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ubahn"))
+# isort: split
+from sat_model import LazyCuts, solve
 
 ORTHOGONAL = ((1, 0), (-1, 0), (0, 1), (0, -1))
 

@@ -1,5 +1,5 @@
-"""`second_proof.check`, the independent uniqueness check on PySAT lazy cuts
-(`finders/engine_timing/isofill_sat.py`): the statuses and witness grids of
+"""`second_proof.check`, the independent uniqueness check on clingo
+(`second_proof.lp`): the statuses and witness grids of
 `RuleCheck`, read against `rules.py` over every 3x3 grid and over the 2,808
 isofill grids at 4x4.
 
@@ -12,10 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "engine_timing"))
 
 # isort: split
-import isofill_sat
 import second_proof
 from rules import violations
 
@@ -38,7 +36,9 @@ INFEASIBLE_4 = [
 
 
 def isofill_4():
-    return isofill_sat.grids(4, 0, {}, most=10**5, time_limit=120)
+    found, done = second_proof.grids(4, [], most=0, time_limit=120)
+    assert done
+    return found
 
 
 def test_four_by_four_has_2808_grids():
@@ -113,11 +113,20 @@ def test_verdicts_match_rules_py():
             assert got.first == every[0], (lines, got.first)
         if want == "not_unique":
             assert {got.first, got.second} <= set(every) and got.first != got.second
-        found = isofill_sat.grids(n, 0, {}, most=10**5, time_limit=60, lines=lines)
-        assert sorted(found) == sorted(every), lines
+        found, done = second_proof.grids(n, lines, most=0, time_limit=60)
+        assert done and sorted(found) == sorted(every), lines
         seen.add(want)
     assert seen == {"infeasible", "unique", "not_unique"}, seen
 
 
 def test_a_cut_off_run_is_timeout():
     assert second_proof.check(10, [], time_limit=0.001).status == "timeout"
+
+
+def test_a_cut_off_run_holding_two_grids_is_not_unique(monkeypatch):
+    two = (((0,),), ((1,),))
+    monkeypatch.setattr(second_proof, "grids", lambda *a: (list(two), False))
+    got = second_proof.check(1, [], time_limit=1)
+    assert (got.status, got.first, got.second) == ("not_unique", *two)
+    monkeypatch.setattr(second_proof, "grids", lambda *a: (list(two[:1]), False))
+    assert second_proof.check(1, [], time_limit=1).status == "timeout"

@@ -82,6 +82,9 @@ files as `python_tests` (`code_dir(tests=False)` when it has none) and, as
 Python file depends on that data, so a fixture or `BUILD` change reruns the
 whole directory and everything that imports from it.
 
+A clingo `.lp` program or other non-Python file a source reads by path
+(`finders/isofill_greatest/second_proof.lp`) is declared by being in that folder.
+
 A finder imports its neighbours through `sys.path.insert`, which Pants does
 not read. `pants.toml`'s `[source] root_patterns` make each such directory a
 source root, so `import verified_io` resolves to `finders/hunt/verified_io.py`.
