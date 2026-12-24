@@ -138,9 +138,9 @@ def check_summary_follows_verify(tmp, board, out, records):
     examples = (out / "examples.jsonl").read_bytes()
     succeed("verify", out, "--check-time-limit", "0")
     verdicts = read_jsonl(out / "verified.jsonl")[1:]
-    assert [v["verified_record"]["independent"] for v in verdicts] == [
-        "timeout"
-    ] * len(records), verdicts
+    assert [v["verified_record"]["independent"] for v in verdicts] == ["timeout"] * len(
+        records
+    ), verdicts
     text = succeed("summary", out)
     assert text.count(timed_out) == len(records) and proved not in text, text
     succeed("verify", out)
@@ -158,7 +158,10 @@ def check_summary_follows_verify(tmp, board, out, records):
     succeed("verify", out)
     # A `--no-verify` hunt, then `verify DIR`; and a hunt with the second proof
     # timed out as it ran, then `verify DIR` at the default limit.
-    for name, extra in (("late", ["--no-verify"]), ("slow", ["--check-time-limit", "0"])):
+    for name, extra in (
+        ("late", ["--no-verify"]),
+        ("slow", ["--check-time-limit", "0"]),
+    ):
         other = Path(tmp) / name
         succeed("--board", board, "--out", other, "--seeds", "0:2", *extra)
         text = succeed("summary", other)

@@ -5,7 +5,8 @@ import json
 import re
 import sys
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from pathlib import Path
 from typing import NamedTuple
 
@@ -18,31 +19,28 @@ from verified_io import example_records, example_verdicts
 class HuntRead(NamedTuple):
     """A hunt's run.json, its `seed_done` events, and its examples split by
     verdict: `hits` passed `verify`, `unchecked` await it, `rejected` pairs
-    each refused record with the reason. `seeds` maps each record, as
-    `json.dumps(record, sort_keys=True)`, to the seed that found it."""
+    each refused record with the reason. `seeds` maps `id(record)` of each
+    record in those lists to the seed that found it."""
 
     run: dict
     events: list
     hits: list
     unchecked: list
     rejected: list
-    seeds: dict = {}
+    seeds: Mapping = MappingProxyType({})
 
 
 def read_hunt(out):
     """The hunt in `out`, its examples split by `example_verdicts`."""
     out = Path(out)
-    all_events, examples = hunt_files.read_logs(out)
-    events = [e for e in all_events if e.get("event") == "seed_done"]
+    events = [e for e in hunt_files.read_logs(out)[0] if e.get("event") == "seed_done"]
+    seeded = hunt_files.read_examples(out)
+    examples = [record for _, record in seeded]
     run = hunt_files.read_json(out / "run.json")
     found = example_verdicts(out, run["argv"], examples)
     shown = example_records(out, examples)
     verdicts = list(zip(shown, found, strict=True))
-    found_by = [e["seed"] for e in events if e["outcome"] == "example"]
-    seeds = {
-        json.dumps(record, sort_keys=True): seed
-        for record, seed in zip(shown, found_by, strict=True)
-    }
+    seeds = {id(r): seed for r, (seed, _) in zip(shown, seeded, strict=True)}
     return HuntRead(
         run,
         events,
@@ -99,8 +97,7 @@ def default_counts(events):
     timed_out = sum(
         1
         for e in events
-        if e["outcome"] == "empty"
-        and e.get("empty_reason", "").startswith("timeout")
+        if e["outcome"] == "empty" and e.get("empty_reason", "").startswith("timeout")
     )
     return (
         f"found {outcome['example']}, empty {outcome['empty'] - timed_out}, "
@@ -140,7 +137,13 @@ def summary_layout(hunt, wording):
     counts, each non-finding seed's reason, then the hit, unchecked and
     rejected records as `wording` words them. The verify hint is the driver's
     `verify DIR` whoever words the rest."""
-    run, events, hits, unchecked, rejected = hunt[:5]
+    run, events, hits, unchecked, rejected = (
+        hunt.run,
+        hunt.events,
+        hunt.hits,
+        hunt.unchecked,
+        hunt.rejected,
+    )
     span = seed_span(events)
     tail = wording.tail(run)
     if hits:

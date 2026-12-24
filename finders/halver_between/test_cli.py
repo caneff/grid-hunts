@@ -100,7 +100,16 @@ def test_the_hunt_command_line():
         assert lines[0].startswith("no verified hit in 2 seeds (0..1)"), text
         assert lines[1].startswith("2 candidates unchecked: the hunt ran with"), text
         assert "\nhit," not in text, text
-        assert "unchecked candidate, 11 added lines: no link yet" in text, text
+        assert (
+            "unchecked candidate, 11 added lines: no link: run `verify DIR` first"
+            in text
+        ), text
+
+        # A record from before #318 still holds its link, and the summary shows it.
+        old = tmp / "old"
+        old_argv = ["--out", str(old), "--seeds", "0:1"]
+        hunt_dir(old, old_argv, [{**good, "link": "L"}], examples[:1])
+        assert "hit, 11 added lines: L" in call("summary", str(old))[1]
 
         status, _, err = call("verify", str(deferred))
         assert status == 0, err

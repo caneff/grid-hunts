@@ -71,7 +71,7 @@ import halver_query
 from dedupe import IDENTITY
 from driver import run
 from halver_rules import Line, Solution, cell_name, line_name, parse_cell
-from hunt_dir import Wording, read_hunt, summary_layout
+from hunt_dir import Wording, read_hunt, saved_short_link, summary_layout
 from protocol import Empty, Verdict
 from target_loop import Budget, Hooks, target_loop
 
@@ -335,13 +335,10 @@ class TargetLoopFinder:
                 f"{k} {v}" for k, v in sorted(counts.items())
             )
 
-        def link_of(record):
-            """The short link `links DIR` saved for the hit, else a hint."""
-            seed = seeds[json.dumps(record, sort_keys=True)]
-            path = out / "links" / f"{seed}.txt"
-            if path.is_file():
-                return path.read_text().strip()
-            return "no link yet, run `links DIR`"
+        def link_of(record, hint):
+            """The short link `links DIR` saved for the hit, else one the
+            record itself holds (a hunt from before #318), else `hint`."""
+            return saved_short_link(out, seeds[id(record)]) or record.get("link", hint)
 
         def hit_lines(kind, record, detail):
             head = f"{kind}, {len(record['lines'])} added lines: {detail}"
@@ -353,8 +350,12 @@ class TargetLoopFinder:
             none_note=": a search result, not a proof that no finish exists",
             counts=outcomes,
             counts_last=True,
-            describe_hit=lambda r: hit_lines("hit", r, link_of(r)),
-            describe_unchecked=lambda r: hit_lines("unchecked candidate", r, link_of(r)),
+            describe_hit=lambda r: hit_lines(
+                "hit", r, link_of(r, "no link yet, run `links DIR`")
+            ),
+            describe_unchecked=lambda r: hit_lines(
+                "unchecked candidate", r, link_of(r, "no link: run `verify DIR` first")
+            ),
             describe_rejected=lambda r, why: hit_lines("rejected candidate", r, why),
         )
 
