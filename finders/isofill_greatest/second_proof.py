@@ -1,9 +1,8 @@
 """The second proof of `isofill_finder.py verify` (#315): an isofill board
 with greatest lines proved unique by clingo, one thread, on the program
 `second_proof.lp`. It shares no code with `sat_model.py` (which runs on
-CaDiCaL) and takes no domain map. The PySAT lazy-cut proof it replaces took
-about 90 s on a 10x10 board that clingo proves in about 20 s
-(`docs/research/2026-12-23-isofill-greatest-second-proof-timing.md`).
+CaDiCaL) and takes no domain map. Timings on the 10x10 benchmark boards:
+`docs/research/2026-12-23-isofill-greatest-second-proof-timing.md`.
 """
 
 import sys
@@ -61,7 +60,10 @@ def grids(n, lines, most, time_limit):
 
     with ctl.solve(on_model=on_model, async_=True) as handle:
         done = handle.wait(max(0.0, time_limit - (time.monotonic() - start)))
-        if not done:
+        if done:
+            # `get` re-raises an error `on_model` hit; `wait` alone does not.
+            done = not handle.get().interrupted
+        else:
             handle.cancel()
             handle.wait()
     return found, done
@@ -70,8 +72,8 @@ def grids(n, lines, most, time_limit):
 def check(n, lines, time_limit):
     """The uniqueness of an n x n board with greatest `lines`, as the
     `RuleCheck` of `model.py`: `infeasible`, `unique` (its grid as `first`),
-    `not_unique` (two grids) or `timeout`, never a verdict from a run the
-    limit cut off. A run the limit cut off after two grids is `not_unique`."""
+    `not_unique` (two grids) or `timeout`. A run the limit cut off is
+    `timeout`, except one already holding two grids, which is `not_unique`."""
     found, done = grids(n, lines, 2, time_limit)
     if not done and len(found) < 2:
         return RuleCheck("timeout")

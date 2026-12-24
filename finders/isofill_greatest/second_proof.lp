@@ -19,10 +19,9 @@ reach(J,D) :- reach(I,D), adj(I,J), x(J,D).
 % Greatest line.
 { great(K,I) : on(K,I) } = 1 :- line(K).
 part(K,I,A,B) :- on(K,I), on(K,A), on(K,B), A < B, A != I, B != I.
-val(0..N-1) :- n(N).
-:- part(K,I,A,B), great(K,I), val(V), val(W), n(N), V+W+1 < N,
+:- part(K,I,A,B), great(K,I), digit(V), digit(W), n(N), V+W+1 < N,
    ge(A,V) : V > 0; ge(B,W) : W > 0; not ge(I,V+W+1).
-:- part(K,I,A,B), great(K,I), val(V), val(W), n(N), V+W+1 = N,
+:- part(K,I,A,B), great(K,I), digit(V), digit(W), n(N), V+W+1 = N,
    ge(A,V) : V > 0; ge(B,W) : W > 0.
 
 % Redundant: kept by every isofill grid, and the finder uses the same three
