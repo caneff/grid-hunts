@@ -57,7 +57,7 @@ def link_doc(added):
         "formatVersion": "1.6.0",
         "puzzle": {
             "name": "",
-            "author": "",
+            "author": "ChinStrap",
             "cells": [{} for _ in range(N * N)],
             "constraints": [
                 {"type": 0},

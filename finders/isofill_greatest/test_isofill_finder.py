@@ -96,6 +96,7 @@ def check_branch_is_drawn():
     (drawn,) = [c for c in doc["puzzle"]["constraints"] if c["type"] == 2000]
     points = [(int(p["y"]), int(p["x"])) for p in drawn["lines"][0]]
     assert set(points) == set(tee), points
+    assert doc["puzzle"]["author"] == "ChinStrap", doc["puzzle"]["author"]
     for a, b in itertools.pairwise(points):
         assert abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1, points
 

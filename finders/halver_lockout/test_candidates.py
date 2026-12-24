@@ -124,3 +124,9 @@ def test_shape_violations_against_drawn_lines():
     cover = Line((0, 0), tuple(differ), (0, 0))
     assert candidates.no_space(target, second, [cover])
     assert not candidates.no_space(target, second, [cover._replace(body=differ[1:])])
+
+
+def test_the_hunt_link_is_authored_chinstrap():
+    import hunt
+
+    assert hunt.link_doc([])["puzzle"]["author"] == "ChinStrap"
