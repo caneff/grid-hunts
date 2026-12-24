@@ -127,30 +127,46 @@ export function guardLinks (pu) {
   pu.linksGuarded = true
 }
 
+// How the page holds its answer check, as one way to read and write it: a Set
+// of box ids in `pu.answer_check` (chinstrap45/penpa-edit#916), else the
+// checkboxes of its answer check table. `lineOnly()` leaves only the line
+// check on and returns what puts the page's own back.
+function answerCheck (pu, boxes) {
+  const { answer_check: ids } = pu
+  if (ids instanceof Set) {
+    const held = [...ids]
+    return {
+      lineOnly () {
+        ids.clear()
+        ids.add('sol_loopline')
+        return () => { ids.clear(); held.forEach((id) => ids.add(id)) }
+      }
+    }
+  }
+  const ticked = boxes.map((box) => box.checked)
+  return {
+    lineOnly () {
+      for (const box of boxes) box.checked = box.id === 'sol_loopline'
+      return () => boxes.forEach((box, i) => { box.checked = ticked[i] })
+    }
+  }
+}
+
 // Penpa+'s answer-check link for the board as a puzzle to solve: no marks, the
 // network `edges` as the answer in the Solution layer, and the answer check on
-// for lines only. Where `pu.answer_check` is a Set of box ids (chinstrap45/
-// penpa-edit#916) the link reads that; `boxes`, the checkboxes of Penpa+'s
-// answer check table, are what older pages read. The page's board and its
+// for lines only. `boxes` are the checkboxes of Penpa+'s answer check table,
+// read where the page has no `pu.answer_check` Set. The page's board and its
 // check are put back.
 export function solveLink (pu, edges, boxes) {
   guardLinks(pu)
   const { line } = pu.pu_a
   const { thermo } = pu.pu_q
   const multi = pu.multisolution
-  const checks = pu.answer_check instanceof Set ? pu.answer_check : null
-  const held = checks && [...checks]
-  const ticked = boxes.map((box) => box.checked)
   // Green, the style Penpa+'s "Line" answer check compares.
   pu.pu_a.line = Object.fromEntries(edges.map(([a, b]) => [`${a},${b}`, 3]))
   // A solve link carries the Problem layer only.
   pu.pu_q.thermo = [...thermo, ...pu.pu_a.thermo]
-  if (checks) {
-    checks.clear()
-    checks.add('sol_loopline')
-  } else {
-    for (const box of boxes) box.checked = box.id === 'sol_loopline'
-  }
+  const putBack = answerCheck(pu, boxes).lineOnly()
   // A lines-only check is not a several-answers one.
   pu.multisolution = false
   try {
@@ -158,12 +174,7 @@ export function solveLink (pu, edges, boxes) {
   } finally {
     pu.pu_a.line = line
     pu.pu_q.thermo = thermo
-    if (checks) {
-      checks.clear()
-      for (const id of held) checks.add(id)
-    } else {
-      boxes.forEach((box, i) => { box.checked = ticked[i] })
-    }
+    putBack()
     pu.multisolution = multi
   }
 }

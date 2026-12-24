@@ -260,7 +260,7 @@ test('the card waits for a desk that comes after the loader', () => withPage(asy
   await page.reload()
 }))
 
-// On the page with no pick-up of its own (the floating pin, from before the fork's).
+// On the page with no pick-up of its own (the floating pin: neither re_specialpickup nor a Set of checks).
 test('a press on a thermometer\'s tip reopens it, unless the setting is off', () => withPage(async (page) => {
   const { card, tab } = cardOf(page)
   await page.waitForFunction(() => pu.tipDragPatched)
@@ -277,9 +277,12 @@ test('a press on a thermometer\'s tip reopens it, unless the setting is off', ()
 }, load, FLOATING_URL))
 
 test('a page with the fork\'s own tip pick-up is left alone', () => withPage(async (page) => {
+  const { card } = cardOf(page)
   assert.equal(await page.evaluate(() => typeof pu.re_specialpickup), 'function')
   await page.waitForTimeout(2500) // the card patches from an interval
   assert.equal(await page.evaluate(() => Boolean(pu.tipDragPatched)), false)
+  await card.getByRole('tab', { name: 'Settings' }).click()
+  assert.equal(await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).count(), 0, 'its setting does nothing, so it is not offered')
 }))
 
 // Every line of the Problem layer as its style, sorted.
@@ -540,7 +543,7 @@ const tick = (page, ids) => page.evaluate((ids) => {
   }
 }, ids)
 
-for (const [name, url, other] of [['the pinned page', PAGE_URL, ['sol_number', 'sol_surface']], ['the page with boxes', FLOATING_URL, ['sol_number']], ['a page with no checks ticked', PAGE_URL, []]]) {
+for (const [name, url, other] of [['the pinned page', PAGE_URL, ['sol_number', 'sol_surface']], ['the page with boxes', FLOATING_URL, ['sol_number']], ['the page with boxes and none ticked', FLOATING_URL, []], ['a page with no checks ticked', PAGE_URL, []]]) {
   test(`the solve link checks lines only on ${name}, whatever else was ticked, and the board's checks stay`, () => withPage(async (page) => {
     await setUp(page)
     await press(page, 'Find all + candidates')
@@ -554,7 +557,6 @@ for (const [name, url, other] of [['the pinned page', PAGE_URL, ['sol_number', '
     await solving.goto(`${url}index.html${new URL(link).hash}`)
     await solving.waitForFunction(() => typeof pu !== 'undefined' && pu.point && pu.point.length > 0)
     assert.deepEqual(await checksOf(solving), ['sol_loopline'])
-    assert.equal(await solving.evaluate(() => pu.multisolution), false)
   }, load, url))
 }
 

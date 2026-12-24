@@ -135,8 +135,7 @@ test('the solve link carries the network as its answer, for lines only, and leav
   writers(pu)
   let wrote
   pu.maketext_solve_solution = function () {
-    this.multisolution = false
-    wrote = { q: this.maketext_solve(), a: structuredClone(this.pu_a.line), thermo: structuredClone(this.pu_q.thermo), ticked: boxes.filter((b) => b.checked).map((b) => b.id) }
+    wrote = { multi: this.multisolution, q: this.maketext_solve(), a: structuredClone(this.pu_a.line), thermo: structuredClone(this.pu_q.thermo), ticked: boxes.filter((b) => b.checked).map((b) => b.id) }
     return 'LINK'
   }
   const before = structuredClone([pu.pu_q, pu.pu_a])
@@ -145,6 +144,7 @@ test('the solve link carries the network as its answer, for lines only, and leav
     q: JSON.stringify([{ 99: given }, {}]),
     a: { '102,103': 3, '103,104': 3 },
     thermo: [[1, 2], [3, 4]],
+    multi: false,
     ticked: ['sol_loopline']
   })
   assert.deepEqual([pu.pu_q, pu.pu_a], before)
