@@ -131,7 +131,9 @@ def test_a_hunt_capped_at_5_s_exits_0():
 
         r = run_cli(FINDER, *args, *config, "--timeout", "9")
         check_refusal(
-            "resuming under another timeout", r, "differs from the recorded run"
+            "resuming under another timeout",
+            r,
+            "finder config differs from the recorded run",
         )
 
 
@@ -198,7 +200,7 @@ def test_the_first_run_over_the_source_with_the_lower_grid_exits():
         check_refusal(
             "resuming after the warm source lost a lower grid",
             r,
-            "differs from the recorded run",
+            "finder config differs from the recorded run",
         )
         src = Path(d) / "torn"
         src.mkdir()

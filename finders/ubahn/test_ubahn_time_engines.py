@@ -474,9 +474,11 @@ def test_the_engine_timing_tool():
             {"stopped": {"engine": "cpsat", "case": "8x8"}},
         )
         code, text, err = cli("report", odd)
-        assert code == 2 and "stopped" in err and "| 8x8 |" not in text, (
-            "report: a line of an unknown kind is refused, never read as a cap"
-        )
+        assert (
+            code == 2
+            and "no progress line is a 'stopped'" in err
+            and "| 8x8 |" not in text
+        ), "report: a line of an unknown kind is refused, never read as a cap"
 
     against = time_engines.report(TALLY, "pysat-lazy")
     for name, row in {
