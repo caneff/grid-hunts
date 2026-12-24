@@ -124,4 +124,3 @@ def test_shape_violations_against_drawn_lines():
     cover = Line((0, 0), tuple(differ), (0, 0))
     assert candidates.no_space(target, second, [cover])
     assert not candidates.no_space(target, second, [cover._replace(body=differ[1:])])
-
