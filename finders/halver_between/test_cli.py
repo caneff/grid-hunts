@@ -63,22 +63,33 @@ def test_the_hunt_command_line():
     solution = uniqueness(
         rules.RuleModel(hunt.BOARD + list(hit_fixture.ADDED)), 60
     ).first
-    with short_link.fake_mint():
-        good = finder.record(hunt.Hit(hit_fixture.ADDED, solution))
-        reused = rules.Line((4, 0), ((4, 1),), (3, 1))
-        bad = finder.record(hunt.Hit((*hit_fixture.ADDED, reused), solution))
+    good = finder.record(hunt.Hit(hit_fixture.ADDED, solution))
+    assert "link" not in good, "record() saves the hit; `links DIR` mints (#318)"
+    # A second hit with its own link, so a seed's link cannot pass for another's.
+    other = finder.record(hunt.Hit(hit_fixture.ADDED[:-1], solution))
+    reused = rules.Line((4, 0), ((4, 1),), (3, 1))
+    bad = finder.record(hunt.Hit((*hit_fixture.ADDED, reused), solution))
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
 
         inline = tmp / "inline"
         hunt_dir(
-            inline, ["--out", str(inline), "--seeds", "0:2"], [good, good], examples
+            inline, ["--out", str(inline), "--seeds", "0:2"], [good, other], examples
         )
         status, text, err = call("summary", str(inline))
         assert status == 0, err
         assert text.startswith("2 hits in 2 seeds (0..1), wall clock"), text
-        assert f"hit, 11 added lines: {good['link']}" in text, text
+        assert "hit, 11 added lines: no link yet, run `links DIR`" in text, text
+        with short_link.fake_mint():
+            status, _, err = call("links", str(inline))
+        assert status == 0, err
+        links = sorted((inline / "links").glob("*.txt"))
+        assert [p.name for p in links] == ["0.txt", "1.txt"], links
+        text = call("summary", str(inline))[1]
+        assert len({p.read_text() for p in links}) == 2, links
+        for path, added in zip(links, (11, 10), strict=True):
+            assert f"hit, {added} added lines: {path.read_text().strip()}" in text, text
 
         deferred = tmp / "deferred"
         argv = ["--out", str(deferred), "--seeds", "0:2", "--no-verify"]
@@ -89,7 +100,16 @@ def test_the_hunt_command_line():
         assert lines[0].startswith("no verified hit in 2 seeds (0..1)"), text
         assert lines[1].startswith("2 candidates unchecked: the hunt ran with"), text
         assert "\nhit," not in text, text
-        assert f"unchecked candidate, 11 added lines: {good['link']}" in text, text
+        assert (
+            "unchecked candidate, 11 added lines: no link: run `verify DIR` first"
+            in text
+        ), text
+
+        # A record from before #318 still holds its link, and the summary shows it.
+        old = tmp / "old"
+        old_argv = ["--out", str(old), "--seeds", "0:1"]
+        hunt_dir(old, old_argv, [{**good, "link": "L"}], examples[:1])
+        assert "hit, 11 added lines: L" in call("summary", str(old))[1]
 
         status, _, err = call("verify", str(deferred))
         assert status == 0, err
@@ -98,7 +118,7 @@ def test_the_hunt_command_line():
         lines = text.splitlines()
         assert lines[0].startswith("1 hits in 2 seeds (0..1)"), text
         assert lines[1] == "1 candidates rejected by `verify DIR`", text
-        assert f"hit, 11 added lines: {good['link']}" in text, text
+        assert "hit, 11 added lines: no link yet" in text, text
         assert (
             "rejected candidate, 12 added lines: r5c1 | r5c2 | r4c2: "
             "body cell r5c2 is already on a line"

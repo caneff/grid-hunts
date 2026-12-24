@@ -62,8 +62,8 @@ def test_the_hunt_command_line():
         )
 
     finder = hunt.HalverLockoutFinder(**hunt.DEFAULTS)
-    with short_link.fake_mint():
-        good = finder.record(hunt.Hit(hit_fixture.ADDED, hit_fixture.SOLUTION))
+    good = finder.record(hunt.Hit(hit_fixture.ADDED, hit_fixture.SOLUTION))
+    assert "link" not in good, "record() saves the hit; `links DIR` mints (#318)"
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -73,7 +73,14 @@ def test_the_hunt_command_line():
         status, text, err = call("summary", str(hits))
         assert status == 0, err
         assert text.startswith("1 hits in 1 seeds (0..0), wall clock 958 s\n"), text
-        assert f"hit, 24 added lines: {good['link']}" in text, text
+        assert "hit, 24 added lines: no link yet, run `links DIR`" in text, text
+        with short_link.fake_mint():
+            status, _, err = call("links", str(hits))
+        assert status == 0, err
+        link = (hits / "links" / "0.txt").read_text().strip()
+        status, text, err = call("summary", str(hits))
+        assert status == 0, err
+        assert f"hit, 24 added lines: {link}" in text, text
         assert f"  L1 | {hit_fixture.TABLE[0]}" in text, text
 
         none = tmp / "none"

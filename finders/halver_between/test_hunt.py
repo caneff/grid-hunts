@@ -72,7 +72,11 @@ def test_the_hunt_records_unique_boards():
         )
         hit = finder.candidate_from_record(record)
         assert hit.added, record
-        doc = short_link.fake_doc(fake, record["link"])
+        assert "link" not in record, record
+        succeed_links = run("links", str(out))
+        assert succeed_links.returncode == 0, succeed_links.stderr
+        link = (out / "links" / "0.txt").read_text().strip()
+        doc = short_link.fake_doc(fake, link)
         assert rules.lines_from_doc(doc) == hunt.BOARD + list(hit.added)
         assert all(cell == {} for cell in doc["puzzle"]["cells"]), "entered marks kept"
         (group,) = [
@@ -102,7 +106,7 @@ def test_the_hunt_records_unique_boards():
         summary = run("summary", str(out))
         assert summary.returncode == 0, summary.stderr
         assert summary.stdout.startswith("1 hits in 1 seeds (0..0)"), summary.stdout
-        assert record["link"] in summary.stdout
+        assert link in summary.stdout
 
         none = Path(tmp) / "none"
         result = run("--out", str(none), "--seeds", "0:2", "--time-limit", "1e-6")

@@ -37,8 +37,8 @@ once.
 shares no code with the CP-SAT model: exactly one solution, the hit's own,
 and every added line a legal shape. The backtracking search stops at
 `--verify-seconds` and then refuses the hit with no verdict, never passes
-it. `record` writes the line table, the solution and the finder's
-SudokuMaker link. `summary DIR` (the driver's, worded by `summary_lines`) prints the verified hits, or "none found"
+it. `record` writes the line table and the solution, never the link:
+`links DIR` mints it into `links/<seed>.txt`, which `summary DIR` reads. `summary DIR` (the driver's, worded by `summary_lines`) prints the verified hits, or "none found"
 with the seeds, the wall clock (run.json's start to the end a returning
 hunt records in `ended.json`; "not recorded" without one) and each seed's
 reason; a `--no-verify`
@@ -71,9 +71,8 @@ import halver_query
 from dedupe import IDENTITY
 from driver import run
 from halver_rules import Line, Solution, cell_name, line_name, parse_cell
-from hunt_dir import Wording, read_hunt, summary_layout
+from hunt_dir import Wording, read_hunt, saved_short_link, summary_layout
 from protocol import Empty, Verdict
-from short_link import mint
 from target_loop import Budget, Hooks, target_loop
 
 N, BOX = 9, (3, 3)
@@ -298,7 +297,6 @@ class TargetLoopFinder:
                 f"L{i} | {line_name(line)}"
                 for i, line in enumerate(hit.added, start=len(self.board) + 1)
             ],
-            "link": mint(self.link_doc(hit.added)),
             "digits": ["".join(map(str, row)) for row in hit.solution.digits],
             "halvers": [cell_name(c) for c in sorted(hit.solution.halvers)],
         }
@@ -320,9 +318,10 @@ class TargetLoopFinder:
 
     def summary_lines(self, out):
         """The summary of the hunt in `out`, as lines of text."""
-        return summary_layout(read_hunt(out), self._wording(out))
+        hunt = read_hunt(out)
+        return summary_layout(hunt, self._wording(out, hunt.seeds))
 
-    def _wording(self, out):
+    def _wording(self, out, seeds):
         def tail(run_json):
             if not (out / ENDED).exists():
                 return ", wall clock not recorded"
@@ -336,6 +335,11 @@ class TargetLoopFinder:
                 f"{k} {v}" for k, v in sorted(counts.items())
             )
 
+        def link_of(record, hint):
+            """The short link `links DIR` saved for the hit, else one the
+            record itself holds (a hunt from before #318), else `hint`."""
+            return saved_short_link(out, seeds[id(record)]) or record.get("link", hint)
+
         def hit_lines(kind, record, detail):
             head = f"{kind}, {len(record['lines'])} added lines: {detail}"
             return [head, *(f"  {row}" for row in record["table"])]
@@ -346,8 +350,12 @@ class TargetLoopFinder:
             none_note=": a search result, not a proof that no finish exists",
             counts=outcomes,
             counts_last=True,
-            describe_hit=lambda r: hit_lines("hit", r, r["link"]),
-            describe_unchecked=lambda r: hit_lines("unchecked candidate", r, r["link"]),
+            describe_hit=lambda r: hit_lines(
+                "hit", r, link_of(r, "no link yet, run `links DIR`")
+            ),
+            describe_unchecked=lambda r: hit_lines(
+                "unchecked candidate", r, link_of(r, "no link: run `verify DIR` first")
+            ),
             describe_rejected=lambda r, why: hit_lines("rejected candidate", r, why),
         )
 

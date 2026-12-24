@@ -66,7 +66,8 @@ def test_spec_39_e2e():
     hit = hunt.Hit(ADDED, check.first)
     with short_link.fake_mint() as fake:
         record = finder.record(hit)
-        doc = short_link.fake_doc(fake, record["link"])
+        assert "link" not in record, "a record saves the hit; `links DIR` mints"
+        doc = short_link.fake_doc(fake, short_link.mint(finder.link_document(hit)))
     assert rules.lines_from_doc(doc) == LINES
     assert all(cell == {} for cell in doc["puzzle"]["cells"]), "entered marks kept"
     (group,) = [

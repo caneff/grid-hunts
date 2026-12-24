@@ -131,6 +131,49 @@ def check_summary(out, records):
     assert f"{N}x{N}, 1 opener lines" in text, text
 
 
+def check_summary_follows_verify(tmp, board, out, records):
+    """`summary DIR` reads what the latest `verify DIR` learned, in both
+    directions, and `examples.jsonl` is never rewritten (#316)."""
+    proved, timed_out = "proved on the second proof too", "second proof timed out"
+    examples = (out / "examples.jsonl").read_bytes()
+    succeed("verify", out, "--check-time-limit", "0")
+    verdicts = read_jsonl(out / "verified.jsonl")[1:]
+    assert [v["verified_record"]["independent"] for v in verdicts] == ["timeout"] * len(
+        records
+    ), verdicts
+    text = succeed("summary", out)
+    assert text.count(timed_out) == len(records) and proved not in text, text
+    succeed("verify", out)
+    text = succeed("summary", out)
+    assert text.count(proved) == len(records) and timed_out not in text, text
+    assert (out / "examples.jsonl").read_bytes() == examples
+    # A verified.jsonl from before the change still gives a summary.
+    lines = read_jsonl(out / "verified.jsonl")
+    old = [lines[0]] + [
+        {k: v for k, v in line.items() if k != "verified_record"} for line in lines[1:]
+    ]
+    (out / "verified.jsonl").write_text("".join(json.dumps(x) + "\n" for x in old))
+    text = succeed("summary", out)
+    assert text.count(proved) == len(records), text  # examples' own record
+    succeed("verify", out)
+    # A `--no-verify` hunt, then `verify DIR`; and a hunt with the second proof
+    # timed out as it ran, then `verify DIR` at the default limit.
+    for name, extra in (
+        ("late", ["--no-verify"]),
+        ("slow", ["--check-time-limit", "0"]),
+    ):
+        other = Path(tmp) / name
+        succeed("--board", board, "--out", other, "--seeds", "0:2", *extra)
+        text = succeed("summary", other)
+        assert proved not in text, text
+        succeed("verify", other)
+        text = succeed("summary", other)
+        assert proved in text and "second proof not run" not in text, text
+        assert timed_out not in text, text
+        verdicts = read_jsonl(other / "verified.jsonl")[1:]
+        assert all(v["verified_record"]["independent"] == "unique" for v in verdicts)
+
+
 def check_links(out, records, fake):
     succeed("links", out)
     links = sorted((out / "links").glob("*.txt"))
@@ -261,4 +304,5 @@ def test_isofill_finder():
         check_verify(out, records)
         check_timeouts(out, records)
         check_summary(out, records)
+        check_summary_follows_verify(tmp, board, out, records)
         check_links(out, records, fake)

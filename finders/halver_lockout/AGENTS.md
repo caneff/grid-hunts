@@ -14,8 +14,8 @@ and fails in a second solution.
 `hunt.py` is its hunt (#56), on the shared `halver_hunt.py`, from an
 empty 9x9 with no givens: the target-grid loop adds lockout lines until
 the board is unique, `verify` re-reads each hit with `brute.py` (a search
-past `--verify-seconds` refuses the hit), `record` writes the line table,
-the solution and a SudokuMaker link of the lines as type 407 with
+past `--verify-seconds` refuses the hit), `record` writes the line table
+and the solution, `links DIR` mints a SudokuMaker link of the lines as type 407 with
 `"solverIgnored": true`, and `hunt.py summary DIR` reports verified hits
 or "none found" with each seed's reason:
 

@@ -62,7 +62,8 @@ def test_the_hit_record_round_trips_through_its_link():
     hit = hunt.Hit(ADDED, hit_fixture.SOLUTION)
     with short_link.fake_mint() as fake:
         record = finder.record(hit)
-        doc = short_link.fake_doc(fake, record["link"])
+        assert "link" not in record, "a record saves the hit; `links DIR` mints"
+        doc = short_link.fake_doc(fake, short_link.mint(finder.link_document(hit)))
     assert rules.lines_from_doc(doc) == list(ADDED)
     lockout = [c for c in doc["puzzle"]["constraints"] if c.get("type") == 407]
     assert len(lockout) == 1 and lockout[0]["solverIgnored"] is True, lockout

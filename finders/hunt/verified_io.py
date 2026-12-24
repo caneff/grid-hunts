@@ -17,6 +17,21 @@ def read_verified(path):
     return records[0], records[1:]
 
 
+def example_records(out, examples):
+    """Per example, the record `verify DIR` last saved for it (its
+    `verified_record`), else the example itself: what `summary DIR` describes
+    a hit from (#316). Call it after `example_verdicts` has checked the file."""
+    path = out / "verified.jsonl"
+    if not path.exists():
+        return list(examples)
+    newer = {
+        json.dumps(v["record"], sort_keys=True): v["verified_record"]
+        for v in read_verified(path)[1]
+        if "verified_record" in v
+    }
+    return [newer.get(json.dumps(r, sort_keys=True), r) for r in examples]
+
+
 def example_verdicts(out, run_argv, examples):
     """Per example, "hit" (passed `verify`), "unchecked", or the reason
     `hunt.py verify` rejected it. verified.jsonl, when there is one, is the

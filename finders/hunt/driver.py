@@ -10,7 +10,8 @@ state.json. A differing argv versus the recorded run refuses to start; a
 differing git sha only warns. `--no-verify` skips `finder.verify` while
 searching, and `hunt verify DIR` (#489) runs it afterwards over everything
 `--no-verify` saved, writing to verified.jsonl a stamp line (the count of
-examples verified, #517) and then one verdict per examples.jsonl line. A
+examples verified, #517) and then one verdict per examples.jsonl line (a verdict
+line may carry `verified_record`, what `verify` changed in the hit, #316). A
 resume that may change examples.jsonl deletes verified.jsonl. A hunt and
 its resume draw no pictures: `hunt render DIR` does, afterwards, over the
 examples.jsonl a hunt left. It locks DIR, rebuilds each record with the
@@ -55,6 +56,7 @@ ahead of anything, before resume rebuilds anything from the logs.
 
 import argparse
 import contextlib
+import copy
 import json
 import math
 import multiprocessing
@@ -756,7 +758,10 @@ def _run_verify(finder, argv):
     DIR/verified.jsonl -- the deferred half of a `--no-verify` hunt.
     Returns 0, or 2 when DIR has no examples.jsonl or a record fails to
     verify. Each verdict line carries its own record, so it joins back to
-    examples.jsonl by content. verified.jsonl is published only on a
+    examples.jsonl by content. An accepted line also carries `verified_record`,
+    `finder.record` of the candidate, when `finder.verify` changed the
+    candidate (#316): what verifying learned, as `summary DIR` describes the
+    hit. verified.jsonl is published only on a
     complete run; a failure leaves any existing file untouched (#527).
 
     Takes the hunt's out/.lock before opening examples.jsonl, so it never
@@ -776,7 +781,9 @@ def _run_verify(finder, argv):
         lines = [json.dumps({"verified_examples": len(records)}) + "\n"]
         for record in records:
             try:
-                verdict = finder.verify(to_candidate(record))
+                candidate = to_candidate(record)
+                before = copy.deepcopy(candidate)
+                verdict = finder.verify(candidate)
             except Exception as e:
                 print(
                     "hunt verify: refusing -- turning a record from "
@@ -794,6 +801,8 @@ def _run_verify(finder, argv):
             entry = {"record": record, "ok": verdict.ok}
             if verdict.reason:
                 entry["reason"] = verdict.reason
+            if verdict.ok and candidate != before:
+                entry["verified_record"] = finder.record(candidate)
             lines.append(json.dumps(entry) + "\n")
         hunt_files.rewrite_log(out / "verified.jsonl", lines)
         return 0

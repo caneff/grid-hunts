@@ -137,6 +137,25 @@ def test_exit_code_0_stderr():
         )
 
 
+def test_a_verify_that_changes_nothing_saves_no_verified_record():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "hunt-out"
+        run = [sys.executable, str(TOY_FINDER)]
+        done = subprocess.run(
+            [*run, "--out", str(out), "--seeds", "0:20", "--no-verify"],
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode == 0, done.stderr[-500:]
+        done = subprocess.run(
+            [*run, "verify", str(out)], capture_output=True, text=True
+        )
+        assert done.returncode == 0, done.stderr[-500:]
+        _, verdicts = read_verified(out / "verified.jsonl")
+        assert verdicts, "the toy hunt found nothing"
+        assert all("verified_record" not in v for v in verdicts), verdicts
+
+
 def test_stateful_finder_no_verify_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
         # A finder whose record() differs from its candidate (a {"grid": [...]}
