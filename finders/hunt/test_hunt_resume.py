@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cli_checks import check_refusal, kill_partway, read_jsonl, run_cli
+from cli_checks import check_refusal, kill_partway, read_jsonl, run_cli, seed_done
 from dedupe import D4, canonical_key
 from subprocess_env import pin_idle_load
 from toy_render_finder import ToyRenderFinder
@@ -63,10 +63,7 @@ def test_a_killed_hunt_resumes_to_the_uninterrupted_hunts_examples():
             f"resume after a kill exits 0 (stderr: {resumed.stderr[-300:]})"
         )
 
-        progress_after = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in progress_after if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(60)), (
             "exactly one seed_done event per seed, no seed runs twice"
         )
@@ -115,10 +112,7 @@ def test_a_killed_stateful_hunt_resumes_from_its_saved_state():
         assert state_after.get("seed") == 39, (
             "state.json records which seed it reflects, ending at the last one"
         )
-        progress_after = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in progress_after if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(40)), (
             "stateful resume: exactly one seed_done event per seed"
         )
@@ -240,9 +234,7 @@ def test_a_resume_reconciles_state_json_with_progress_jsonl():
             f"resume after a state/progress gap exits 0 (stderr: {rerun.stderr[-300:]})"
         )
         final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(10)) and not any(
             e.get("stale_mark") for e in final_progress
         ), "the seed state.json hadn't caught up to reruns exactly once, not zero times"
@@ -285,10 +277,7 @@ def test_the_absent_state_sentinel_survives_negative_seeds():
                 final_state.get("seed") == -3
                 and final_state["state"].get("seeds_seen") == 1
             ), "state.json reflects the negative seed again"
-            final_progress = read_jsonl(out / "progress.jsonl")
-            seeds_seen = [
-                e["seed"] for e in final_progress if e.get("event") == "seed_done"
-            ]
+            seeds_seen = seed_done(out)
             assert seeds_seen == [-3], (
                 "exactly one seed_done event for the negative seed after resume"
             )
@@ -300,13 +289,12 @@ def test_seeds_and_a_negative_range_as_two_argv_tokens_exits_0():
         # a user types by hand; argparse alone takes it only on Python 3.14+,
         # so this needs `_merge_seeds_token`.
         out = Path(tmp) / "two-token-negative-seeds"
-        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "-3:-1")
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "-3:-1")
         assert result.returncode == 0, (
             f"--seeds and a negative range as two argv tokens exits 0 "
             f"(stderr: {result.stderr[-300:]})"
         )
-        progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [e["seed"] for e in progress if e.get("event") == "seed_done"]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == [-3, -2], "both negative seeds ran"
 
 
@@ -332,10 +320,7 @@ def test_a_resume_rebuilds_dedupe_from_the_examples_log():
         ) == 2, (
             "dedupe was really rebuilt from the durable log: exactly the 2 possible keys ever appear, not one per resume"
         )
-        progress_after = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in progress_after if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(50)), (
             "tiny-key resume: exactly one seed_done event per seed"
         )
@@ -383,10 +368,7 @@ def test_a_torn_last_line_is_dropped_on_resume():
             f"resume after a half-written trailing example line exits 0 (stderr: {rerun.stderr[-300:]})"
         )
 
-        final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(100)), (
             "a half-written trailing line doesn't break resume: every seed still runs exactly once"
         )
@@ -425,10 +407,7 @@ def test_an_orphaned_example_is_reconciled_on_resume():
             f"resume after an orphaned example line exits 0 (stderr: {rerun.stderr[-300:]})"
         )
 
-        final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert seeds_seen == [0], (
             "an orphaned example's seed reruns exactly once, not zero or twice"
         )
@@ -599,10 +578,7 @@ def test_two_concurrent_launches_race_through_the_lock_check():
             hunt_files.fcntl.flock = real_flock
 
         assert "code" in b_result, "thread B's call returned"
-        final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(30)), (
             "B's stale 'no run.json yet' belief doesn't overwrite A's completed hunt: "
             "still exactly one seed_done per seed"
@@ -655,9 +631,7 @@ def test_a_mode_change_refuses_the_resume():
             before_contents = {name: (out / name).read_bytes() for name in before}
 
             resume_extra = ["--no-verify"] if resume_no_verify else []
-            resumed = run_cli(
-                str(SLOW_FINDER), "--out", str(out), "--seeds=0:60", *resume_extra
-            )
+            resumed = run_cli(SLOW_FINDER, "--out", out, "--seeds=0:60", *resume_extra)
             check_refusal(
                 f"resuming a mode-changing {label} hunt refuses",
                 resumed,
@@ -730,7 +704,7 @@ def test_a_resume_of_a_killed_hunt_drops_a_stale_verified_jsonl():
         )
 
 
-def test_a_finder_with_a_bad_symmetry_group_is_refused_at_launch():
+def test_a_finder_with_only_one_of_save_state_and_load_state_is_refused_at_launch():
     with tempfile.TemporaryDirectory() as tmp:
         import driver as driver_module
 

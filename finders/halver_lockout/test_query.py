@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 
 import short_link
+from cli_checks import read_jsonl
 from sudoku_kit.link_codec import SHORT_LINK
 
 
@@ -45,9 +46,7 @@ def test_each_fixture_gets_its_status():
             out = Path(tmp) / name
             r = ask(HERE / "fixtures" / f"{name}.json", out)
             assert r.returncode == 0, r.stderr
-            (answer,) = [
-                json.loads(x) for x in (out / "answers.jsonl").read_text().splitlines()
-            ]
+            (answer,) = read_jsonl(out / "answers.jsonl")
             assert (answer["status"], answer["label"]) == (status, "complete"), answer
             assert len(answer["solutions"]) == count, answer
             assert (out / answer["picture"]).is_file(), answer
@@ -62,9 +61,7 @@ def test_each_fixture_gets_its_status():
         out = Path(tmp) / "plain"
         r = ask(board, out)
         assert r.returncode == 0, r.stderr
-        (answer,) = [
-            json.loads(x) for x in (out / "answers.jsonl").read_text().splitlines()
-        ]
+        (answer,) = read_jsonl(out / "answers.jsonl")
         (solution,) = answer["solutions"]
         # Built from the fixture's own file, not from `hunt.link_doc`: its
         # constraints as saved (the lines solver-ignored), cells empty but for
@@ -110,7 +107,7 @@ def test_max_offers_the_halver_counts():
             check=False,
         )
         assert r.returncode == 0, r.stderr
-        answer = json.loads((out / "answers.jsonl").read_text().splitlines()[-1])
+        answer = read_jsonl(out / "answers.jsonl")[-1]
         (witness,) = answer["solutions"]
         flags = sum(v for k, v in witness.items() if k.startswith("h_"))
         assert (answer["status"], answer["value"]) == ("max", flags), answer

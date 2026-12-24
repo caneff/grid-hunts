@@ -57,7 +57,7 @@ TABLE = (
 )
 
 
-def test_the_hunt_exits_0_stderr():
+def test_hunt_verify_and_classify_apply_the_battenberg_condition():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     def hunt(d, engine, name, *flags, side=4, seeds=20):

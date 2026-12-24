@@ -24,14 +24,14 @@ def path(*names):
 cells = [(r, c) for r in range(9) for c in range(9)]
 
 
-def king_paths(prefix, length):
+def king_paths(prefix, length, cells):
     if len(prefix) == length:
         yield prefix
         return
     last = prefix[-1]
     for q in cells:
         if q not in prefix and abs(q[0] - last[0]) <= 1 and abs(q[1] - last[1]) <= 1:
-            yield from king_paths((*prefix, q), length)
+            yield from king_paths((*prefix, q), length, cells)
 
 
 # A 6x6 board: stub solutions with doubled values 1..12 give exactly the lines
@@ -48,16 +48,6 @@ class Stub:
 
 
 cells6 = [(r, c) for r in range(6) for c in range(6)]
-
-
-def king_paths6(prefix, length):
-    if len(prefix) == length:
-        yield prefix
-        return
-    last = prefix[-1]
-    for q in cells6:
-        if q not in prefix and abs(q[0] - last[0]) <= 1 and abs(q[1] - last[1]) <= 1:
-            yield from king_paths6((*prefix, q), length)
 
 
 def test_shape_violations_by_path():
@@ -107,7 +97,7 @@ def test_shape_violations_by_path():
         frozenset((p, p[::-1]))
         for length in (3, 4)
         for a in cells
-        for p in king_paths((a,), length)
+        for p in king_paths((a,), length, cells)
         if legal_separating(p)
     }
     pruned = {
@@ -136,7 +126,7 @@ def test_random_candidate_paths():
         frozenset((p, p[::-1]))
         for length in (3, 4)
         for a in cells6
-        for p in king_paths6((a,), length)
+        for p in king_paths((a,), length, cells6)
         if legal6(p)
     }
     pruned6 = {

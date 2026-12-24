@@ -43,7 +43,7 @@ def on_numbers(net):
     return sum(1 for r, c in cells if r < 0 or c < 0)
 
 
-def test_at_least_the_hunt_exits_0():
+def test_hunt_verify_climb_and_classify_apply_the_number_circles_condition():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     WANT = {net for net in brute.hybrid_grids(4, 4) if on_numbers(net) >= MOST}

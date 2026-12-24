@@ -22,9 +22,7 @@ TOY_STATEFUL_FINDER = HERE / "toy_stateful_finder.py"
 def test_exit_code_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
-        result = run_cli(
-            str(TOY_FINDER), "--out", str(out), "--seeds", "0:200", "--no-verify"
-        )
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "0:200", "--no-verify")
         assert result.returncode == 0, f"exit code 0 (stderr: {result.stderr[-500:]})"
 
         examples = read_jsonl(out / "examples.jsonl")
@@ -36,7 +34,7 @@ def test_exit_code_0_stderr():
             "examples.jsonl"
         )
 
-        verify_result = run_cli(str(TOY_FINDER), "verify", str(out))
+        verify_result = run_cli(TOY_FINDER, "verify", out)
         assert verify_result.returncode == 0, (
             f"hunt verify exits 0 (stderr: {verify_result.stderr[-500:]})"
         )
@@ -68,9 +66,7 @@ def test_exit_code_0_stderr():
         # these verdicts beside a different search's examples.jsonl.
         (out / "does-not-exist").mkdir()
         (out / "does-not-exist" / "verified.jsonl").write_text('{"ok": true}\n')
-        refused = run_cli(
-            str(TOY_FINDER), "--out", str(out / "does-not-exist"), "--seeds", "0:5"
-        )
+        refused = run_cli(TOY_FINDER, "--out", out / "does-not-exist", "--seeds", "0:5")
         check_refusal(
             "a fresh --out already holding verified.jsonl refuses",
             refused,
@@ -79,7 +75,7 @@ def test_exit_code_0_stderr():
 
         with (out / "examples.jsonl").open("a") as f:
             f.write('{"grid": [0, 0')
-        corrupted_verify = run_cli(str(TOY_FINDER), "verify", str(out))
+        corrupted_verify = run_cli(TOY_FINDER, "verify", out)
         assert corrupted_verify.returncode == 0, (
             f"hunt verify tolerates a half-written trailing line (stderr: "
             f"{corrupted_verify.stderr[-500:]})"
@@ -109,9 +105,9 @@ def test_the_inherited_verify_hook_runs_on_a_stateful_finder():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         result = run_cli(
-            str(TOY_STATEFUL_FINDER),
+            TOY_STATEFUL_FINDER,
             "--out",
-            str(out),
+            out,
             "--seeds",
             "0:50",
             "--no-verify",
@@ -119,7 +115,7 @@ def test_the_inherited_verify_hook_runs_on_a_stateful_finder():
         assert result.returncode == 0, (
             f"stateful finder --no-verify exits 0 (stderr: {result.stderr[-500:]})"
         )
-        verify_result = run_cli(str(TOY_STATEFUL_FINDER), "verify", str(out))
+        verify_result = run_cli(TOY_STATEFUL_FINDER, "verify", out)
         assert verify_result.returncode == 0, (
             "hunt verify on a finder inheriting candidate_from_record exits 0 "
             f"(stderr: {verify_result.stderr[-500:]})"
@@ -160,13 +156,13 @@ class WrappedRecordFinder:
 sys.exit(run(WrappedRecordFinder(), sys.argv[1:]))
 """
         seed_result = run_cli(
-            "-c", wrapped_finder_script, "--out", str(out), "--seeds", "0:5"
+            "-c", wrapped_finder_script, "--out", out, "--seeds", "0:5"
         )
         assert seed_result.returncode == 0, (
             f"seeding the no-candidate_from_record fixture exits 0 (stderr: "
             f"{seed_result.stderr[-300:]})"
         )
-        verify_result = run_cli("-c", wrapped_finder_script, "verify", str(out))
+        verify_result = run_cli("-c", wrapped_finder_script, "verify", out)
         check_refusal(
             "hunt verify on a finder without candidate_from_record refuses",
             verify_result,
@@ -195,7 +191,7 @@ def test_a_mid_file_verify_failure_still_refuses():
         # Each example is confirmed by a progress event, as a hunt writes them: a
         # directory without progress.jsonl is refused before any record verifies.
         write_example_progress(out, 3)
-        verify_result = run_cli(str(TOY_FINDER), "verify", str(out))
+        verify_result = run_cli(TOY_FINDER, "verify", out)
         check_refusal(
             "a mid-file verify failure still refuses",
             verify_result,
@@ -211,15 +207,13 @@ def test_a_mid_file_verify_failure_still_refuses():
 def test_a_failed_retry_keeps_a_complete_verified_jsonl():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
-        result = run_cli(
-            str(TOY_FINDER), "--out", str(out), "--seeds", "0:20", "--no-verify"
-        )
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "0:20", "--no-verify")
         assert result.returncode == 0, (
             f"seeding for the retry-after-success test exits 0 (stderr: "
             f"{result.stderr[-300:]})"
         )
 
-        first_verify = run_cli(str(TOY_FINDER), "verify", str(out))
+        first_verify = run_cli(TOY_FINDER, "verify", out)
         assert first_verify.returncode == 0, (
             f"first (complete) verify exits 0 (stderr: {first_verify.stderr[-500:]})"
         )
@@ -234,7 +228,7 @@ def test_a_failed_retry_keeps_a_complete_verified_jsonl():
                 + "\n"
             )
 
-        retry_verify = run_cli(str(TOY_FINDER), "verify", str(out))
+        retry_verify = run_cli(TOY_FINDER, "verify", out)
         check_refusal(
             "a retry that fails on the new record refuses",
             retry_verify,
@@ -255,7 +249,7 @@ def test_verify_refuses_a_locked_hunt():
         # publish a verified.jsonl missing what the hunt appends after the read.
         # Holding the lock file ourselves simulates a hunt.
         out = Path(tmp) / "hunt-out"
-        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "0:5")
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "0:5")
         assert result.returncode == 0, (
             f"seeding for the lock test exits 0 (stderr: {result.stderr[-300:]})"
         )
@@ -263,7 +257,7 @@ def test_verify_refuses_a_locked_hunt():
         lock_fd = os.open(out / ".lock", os.O_CREAT | os.O_RDWR)
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         try:
-            blocked = run_cli(str(TOY_FINDER), "verify", str(out))
+            blocked = run_cli(TOY_FINDER, "verify", out)
             check_refusal(
                 "hunt verify refuses while out/.lock is held", blocked, "is locked"
             )
@@ -274,7 +268,7 @@ def test_verify_refuses_a_locked_hunt():
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
             os.close(lock_fd)
 
-        unblocked = run_cli(str(TOY_FINDER), "verify", str(out))
+        unblocked = run_cli(TOY_FINDER, "verify", out)
         assert unblocked.returncode == 0, (
             f"hunt verify succeeds once the lock is released (stderr: "
             f"{unblocked.stderr[-300:]})"
@@ -289,7 +283,7 @@ def test_hunt_on_a_missing_dir_refuses():
     ):
         with tempfile.TemporaryDirectory() as tmp:
             missing = Path(tmp) / "no-such-dir"
-            result = run_cli(str(finder_script), subcommand, str(missing))
+            result = run_cli(finder_script, subcommand, missing)
             check_refusal(
                 f"hunt {subcommand} on a missing DIR refuses",
                 result,

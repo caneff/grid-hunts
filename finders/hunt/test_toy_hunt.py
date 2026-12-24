@@ -22,7 +22,7 @@ SLOW_FINDER = HERE / "toy_slow_finder.py"
 def test_a_basic_hunt_writes_its_files_verifies_and_dedupes():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
-        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "0:200")
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "0:200")
         assert result.returncode == 0, f"exit code 0 (stderr: {result.stderr[-500:]})"
 
         for name in ("examples.jsonl", "summary.json", "progress.jsonl", "run.json"):
@@ -60,7 +60,7 @@ def test_an_out_holding_examples_jsonl_but_no_run_json_is():
         out.mkdir()
         occupant = out / "examples.jsonl"
         occupant.write_text('{"grid": [9]}\n')
-        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "0:5")
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "0:5")
         assert result.returncode == 2 and "examples.jsonl" in result.stderr, (
             f"an --out holding examples.jsonl but no run.json is refused, naming "
             f"the file (exit {result.returncode}, stderr: {result.stderr[-300:]})"
@@ -100,11 +100,7 @@ def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
         finally:
             first.kill()
             first.communicate()
-        seeds_logged = [
-            json.loads(line)["seed"]
-            for line in (out / "progress.jsonl").read_text().splitlines()
-            if line
-        ]
+        seeds_logged = [e["seed"] for e in read_jsonl(out / "progress.jsonl")]
         assert (
             seeds_logged
             and seeds_logged == sorted(set(seeds_logged))
@@ -112,10 +108,10 @@ def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
         ), "the refused hunt wrote nothing: each seed appears once, in order"
 
 
-def test_empty_range_exits_0_stderr():
+def test_an_empty_seed_range_still_writes_the_hunt_files():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
-        result = run_cli(str(TOY_FINDER), "--out", str(out), "--seeds", "5:5")
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "5:5")
         assert result.returncode == 0, (
             f"empty range exits 0 (stderr: {result.stderr[-500:]})"
         )
@@ -156,7 +152,7 @@ class PartialGroupFinder:
 
 sys.exit(run(PartialGroupFinder(), sys.argv[1:]))
 """
-        result = run_cli("-c", bad_finder_script, "--out", str(out), "--seeds", "0:5")
+        result = run_cli("-c", bad_finder_script, "--out", out, "--seeds", "0:5")
         check_refusal(
             "a finder with a partial symmetry group refuses",
             result,
@@ -191,7 +187,7 @@ class TypoSymmetryFinder:
 
 sys.exit(run(TypoSymmetryFinder(), sys.argv[1:]))
 """
-        result = run_cli("-c", typo_finder_script, "--out", str(out), "--seeds", "0:5")
+        result = run_cli("-c", typo_finder_script, "--out", out, "--seeds", "0:5")
         check_refusal(
             "a typo'd string symmetry refuses", result, "invalid symmetry group"
         )
@@ -227,9 +223,7 @@ class MismatchedLengthFinder:
 
 sys.exit(run(MismatchedLengthFinder(), sys.argv[1:]))
 """
-        result = run_cli(
-            "-c", mismatched_length_script, "--out", str(out), "--seeds", "0:5"
-        )
+        result = run_cli("-c", mismatched_length_script, "--out", out, "--seeds", "0:5")
         check_refusal(
             "a symmetry group whose map length doesn't match key() refuses",
             result,
@@ -273,7 +267,7 @@ class GeneratorSymmetryFinder:
 sys.exit(run(GeneratorSymmetryFinder(), sys.argv[1:]))
 """
         result = run_cli(
-            "-c", generator_symmetry_script, "--out", str(out), "--seeds", "0:5"
+            "-c", generator_symmetry_script, "--out", out, "--seeds", "0:5"
         )
         check_refusal(
             "a generator-typed symmetry group refuses", result, "invalid symmetry group"
@@ -311,7 +305,7 @@ class FinderOwnBugFinder:
 
 sys.exit(run(FinderOwnBugFinder(), sys.argv[1:]))
 """
-        result = run_cli("-c", finder_bug_script, "--out", str(out), "--seeds", "0:5")
+        result = run_cli("-c", finder_bug_script, "--out", out, "--seeds", "0:5")
         assert "invalid symmetry group" not in result.stderr, (
             "a finder's own ValueError from key() is not relabelled an invalid "
             f"symmetry group (stderr: {result.stderr[-300:]})"
@@ -348,7 +342,7 @@ class NonSquareD4Finder:
 
 sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
 """
-        result = run_cli("-c", d4_mismatch_script, "--out", str(out), "--seeds", "0:5")
+        result = run_cli("-c", d4_mismatch_script, "--out", out, "--seeds", "0:5")
         assert "invalid symmetry group" not in result.stderr, (
             "a non-square grid under the built-in D4 group is not relabelled "
             f"an invalid symmetry group (stderr: {result.stderr[-300:]})"
@@ -362,9 +356,7 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
         out.mkdir()
         sentinel = out / "notes.txt"
         sentinel.write_text("unrelated content the driver never wrote\n")
-        result = run_cli(
-            "-c", mismatched_length_script, "--out", str(out), "--seeds", "0:5"
-        )
+        result = run_cli("-c", mismatched_length_script, "--out", out, "--seeds", "0:5")
         check_refusal(
             "a mismatched-length refusal into a --out holding unrelated content still refuses",
             result,
@@ -459,7 +451,7 @@ class ValidGroupFinder:
 
 sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
 """
-        base = run_cli("-c", valid_script, "--out", str(out), "--seeds", "0:1")
+        base = run_cli("-c", valid_script, "--out", out, "--seeds", "0:1")
         assert base.returncode == 0, (
             f"base hunt for the byte-for-byte-unchanged test exits 0 (stderr: "
             f"{base.stderr[-300:]})"
@@ -473,7 +465,7 @@ sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
         }
 
         resumed = run_cli(
-            "-c", mismatched_length_script, "--out", str(out), "--seeds", "0:1"
+            "-c", mismatched_length_script, "--out", out, "--seeds", "0:1"
         )
         check_refusal(
             "resuming an orphan-example hunt into a symmetry mismatch still refuses",
@@ -660,16 +652,14 @@ class LiveReferenceStateFinder:
 
 sys.exit(run(LiveReferenceStateFinder(), sys.argv[1:]))
 """
-        base = run_cli("-c", live_reference_script, "--out", str(out), "--seeds", "0:1")
+        base = run_cli("-c", live_reference_script, "--out", out, "--seeds", "0:1")
         assert base.returncode == 0, (
             f"base hunt for the live-reference-state test exits 0 (stderr: "
             f"{base.stderr[-500:]})"
         )
         (out / "state.json").write_text(json.dumps({"seed": None, "state": []}))
 
-        resumed = run_cli(
-            "-c", live_reference_script, "--out", str(out), "--seeds", "0:1"
-        )
+        resumed = run_cli("-c", live_reference_script, "--out", out, "--seeds", "0:1")
         assert resumed.returncode == 0, (
             f"resume with a live-reference save_state and a fresh state.json exits "
             f"0 (stderr: {resumed.stderr[-500:]})"

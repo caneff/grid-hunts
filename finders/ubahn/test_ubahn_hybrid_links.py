@@ -90,7 +90,7 @@ def circles_of(decoded):
     return {i: v for i, v in decoded.symbol.items() if v[1] == "circle_L"}
 
 
-def test_the_hunt_found_examples():
+def test_links_draws_the_asked_circles_and_numbers_and_refuses_bad_ones():
     with tempfile.TemporaryDirectory() as tmp:
         out = hunt(tmp, "plain")
         records = read_jsonl(out / "examples.jsonl")
@@ -305,7 +305,7 @@ def test_the_hunt_found_examples():
         )
 
 
-def test_the_hunt_s_one_grid_has_the_checkerboard_windows_r1():
+def test_links_draws_battenberg_markings_only_when_asked():
     with tempfile.TemporaryDirectory() as tmp:
         out = hunt(tmp, "marked", "--engine", "pysat-lazy", "--battenberg", "r1c3")
         (seed,) = [

@@ -82,7 +82,7 @@ cache_test="uv run pytest tests/test_pants_cache.py -q"
 outside_pants() {
   printf '%b\n' \
     'finders/counting_shaded/test_counting_shaded.py\tits build directory `target/` holds a tracked `.gitignore` of `*`, which Pants ignores with the directory' \
-    'finders/hunt/test_spec_118_e2e.py\treads `archive/` and runs `tests/all.sh --list`, neither of which Pants puts in a sandbox' \
+    'finders/hunt/test_spec_118_e2e.py\treads `archive/`, which Pants does not put in a sandbox' \
     'finders/penpa_bridge/test_bridge_server.py\tcopies the checkout, `node_modules` and the Playwright browser, which Pants ignores' \
     'finders/penpa_bridge/test_card.py\tcalls `git` on the checkout and loads `node_modules`, neither in a sandbox'
 }

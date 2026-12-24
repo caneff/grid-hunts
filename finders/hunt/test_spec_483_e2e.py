@@ -136,7 +136,7 @@ def test_the_whole_protocol_end_to_end():
         assert not (out / "renders").exists(), (
             "the hunt and its resume drew no pictures"
         )
-        r = run_cli(__file__, AS_FINDER, "render", str(out))
+        r = run_cli(__file__, AS_FINDER, "render", out)
         assert r.returncode == 0, f"hunt render exits 0 ({r.stderr[-300:]})"
         pngs = sorted(p.stem for p in (out / "renders").glob("*.png"))
         assert len(pngs) == len(examples) and len(pngs) > 0, "one PNG per example"
@@ -163,7 +163,7 @@ def test_the_whole_protocol_end_to_end():
         assert any(sum(e["grid"]) % 2 for e in raw), (
             "--no-verify lets a rejected candidate through"
         )
-        r = run_cli(__file__, AS_FINDER, "verify", str(deferred))
+        r = run_cli(__file__, AS_FINDER, "verify", deferred)
         assert r.returncode == 0, f"hunt verify exits 0 ({r.stderr[-300:]})"
         stamp, *verdicts = read_jsonl(deferred / "verified.jsonl")
         assert stamp == {"verified_examples": len(raw)} and [

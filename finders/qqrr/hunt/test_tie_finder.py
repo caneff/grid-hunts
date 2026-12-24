@@ -36,7 +36,7 @@ def record(grid, **over):
     return rec
 
 
-def test_hunt_verify_exits_0():
+def test_verify_says_why_each_bad_record_fails():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d)
         cases = [
@@ -102,7 +102,7 @@ def test_hunt_verify_exits_0():
                 assert part in v.get("reason", ""), f"verify: {name} says why ({part})"
 
 
-def test_a_hunt_capped_at_5_s_exits_0():
+def test_a_timed_out_seed_is_empty_and_another_timeout_refuses_the_resume():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         args = ["--out", str(out), "--seeds=0:1", "--workers", "1"]
@@ -158,7 +158,7 @@ def test_a_hunt_with_a_window_off_the_board_refuses_exit_2():
         assert not (out / "run.json").exists(), "the refused hunt wrote no run.json"
 
 
-def test_the_first_run_over_the_source_with_the_lower_grid_exits():
+def test_warm_from_drops_a_cut_last_line_and_refuses_a_bad_source():
     with tempfile.TemporaryDirectory() as d:
         flags = ["--hunt", "r1c5", "--ten", "r7c7", "--corner", "bl", "--timeout", "1"]
         flags += ["--seeds=0:1", "--q34"]

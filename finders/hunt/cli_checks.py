@@ -45,9 +45,9 @@ def seed_done(out):
     ]
 
 
-def kill_partway(out, script, *args, min_done=3, deadline=20):
+def kill_partway(out, script, *args, min_done=3):
     """Start `script args` (which names `--out out`), SIGKILL it once `min_done`
-    seeds are done, and return the dead process. The finder must sleep per seed
+    seeds are done, or after 20 s. The finder must sleep per seed
     (toy_slow_finder.py) or the hunt can finish before the kill lands."""
     proc = subprocess.Popen(
         [sys.executable, str(script), *map(str, args)],
@@ -55,14 +55,13 @@ def kill_partway(out, script, *args, min_done=3, deadline=20):
         stderr=subprocess.PIPE,
         env=success_env(),
     )
-    stop = time.time() + deadline
+    stop = time.time() + 20
     while time.time() < stop and proc.poll() is None:
         if len(seed_done(out)) >= min_done:
             break
         time.sleep(0.005)
     proc.kill()
     proc.wait(timeout=10)
-    return proc
 
 
 def write_example_progress(out, count=1):

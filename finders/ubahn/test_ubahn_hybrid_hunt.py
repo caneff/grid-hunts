@@ -111,7 +111,7 @@ def accounted(name, summary, seeds=40):
 pytestmark = pytest.mark.slow
 
 
-def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
+def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
     grids = brute.hybrid_grids(4, 4)
     # Number cells are above and on the left only, so the board's one symmetry
     # is the reflection in the main diagonal. A left-right mirror image moves
