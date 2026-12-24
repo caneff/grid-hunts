@@ -77,8 +77,8 @@ def test_fixed_target():
 def test_no_legal_set():
     out = pack(N, [], POOL, DIAG, SEVERAL, overlap="any", time_limit=60)
     assert out.status == "none", out
-    # The target passes the saturation check (above): here the drawing rules
-    # alone block every set, shared cells under `none` and the three-cell cap.
+    # This target is unique with every holding line on, so here the drawing
+    # rules alone block every set, shared cells under `none` and the three-cell cap.
     out = pack(N, [], POOL, DIAG, UNIQUE, overlap="none", time_limit=60)
     assert out.status == "none", out
     out = pack(N, [], POOL, DIAG, UNIQUE, max_short=0, time_limit=60)
