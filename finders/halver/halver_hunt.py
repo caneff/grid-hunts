@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hunt"))
 
 # isort: split
 import halver_query
+import hunt_files
 from dedupe import IDENTITY
 from driver import run
 from halver_rules import Line, Solution, cell_name, line_name, parse_cell
@@ -282,7 +283,7 @@ class TargetLoopFinder:
 
     def finish(self, out):
         stamp = {"end": datetime.now(UTC).isoformat()}
-        (out / ENDED).write_text(json.dumps(stamp) + "\n")
+        hunt_files.write_json_atomic(out / ENDED, stamp)
 
     def summary_lines(self, out):
         """The summary of the hunt in `out`, as lines of text."""
@@ -294,7 +295,7 @@ class TargetLoopFinder:
             if not (out / ENDED).exists():
                 return ", wall clock not recorded"
             started = datetime.fromisoformat(run_json["start_time"])
-            ended = datetime.fromisoformat(json.loads((out / ENDED).read_text())["end"])
+            ended = datetime.fromisoformat(hunt_files.read_json(out / ENDED)["end"])
             return f", wall clock {(ended - started).total_seconds():.0f} s"
 
         def outcomes(events):

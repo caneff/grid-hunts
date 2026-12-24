@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hunt_files
-from driver import _parse_args as driver_args
+from hunt_args import parse_args
 
 
 def read_verified(path):
@@ -40,7 +40,7 @@ def example_verdicts(out, run_argv, examples):
     does not cover exactly this examples.jsonl."""
     path = out / "verified.jsonl"
     if not path.exists():
-        hit = not driver_args(run_argv).no_verify
+        hit = not parse_args(run_argv).no_verify
         return ["hit" if hit else "unchecked"] * len(examples)
     stamp, verdicts = read_verified(path)
     if stamp["verified_examples"] != len(examples):

@@ -390,7 +390,7 @@ def run(hunt, out, config, search, *, rounds_estimate=None, audit_seconds=SECOND
             budget.announce()
             return search(log, budget) or 0
     except (PreflightRefused, hunt_files.HuntFileError, BudgetExceeded) as error:
-        return _say(str(error).removeprefix("hunt: refusing to run -- "))
+        return _say(str(error))
 
 
 __all__ = [

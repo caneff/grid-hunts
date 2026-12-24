@@ -157,8 +157,7 @@ def test_a_log_from_before_the_run_log_is_refused():
             message = str(e)
         assert (
             message is not None
-            and "predates the run log" in message
-            and "new --out" in message
+            and "not a run log" in message
             and (out / "climb.jsonl").read_text() == old_log
         ), (
             f"climb: a log from before the run log is refused, naming the cause "

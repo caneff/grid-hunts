@@ -39,7 +39,7 @@ def acquire_lock(out, name=LOCK_NAME):
     fd = os.open(out / name, os.O_CREAT | os.O_RDWR)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
+    except BlockingIOError:
         os.close(fd)
         return None
     return fd
@@ -103,19 +103,21 @@ def _confirmed(events):
     return sum(1 for e in events if e.get("outcome") == "example")
 
 
-def read_logs(out, stateful=False):
-    """`(events, examples)` of the hunt in `out` as a resume reads them, torn
-    tails dropped: trailing events whose example line is missing, an example
-    past the last "example" event, and, for a stateful finder, every event past
-    the seed state.json last saved (all of them before its first save). A
-    state.json marks the hunt stateful; `stateful=True` covers a kill before
-    the first save."""
+def read_trimmed(out, missing_ok=False):
+    """`(event_lines, events, example_lines, examples)` of the hunt in `out`
+    as a resume reads them, torn tails dropped: trailing events whose example
+    line is missing, an example past the last "example" event, and, once a
+    state.json exists, every event past the seed it last saved (all of them
+    while it holds no seed yet). A stateful hunt writes state.json when it
+    starts, so its presence is the one mark of a stateful hunt. A missing log is
+    refused (HuntFileError) unless `missing_ok`, a resume's, which reads a hunt
+    killed before its first line as empty."""
     out = Path(out)
-    _, examples = read_log(out / "examples.jsonl")
-    _, events = read_log(out / "progress.jsonl")
+    example_lines, examples = read_log(out / "examples.jsonl", missing_ok)
+    event_lines, events = read_log(out / "progress.jsonl", missing_ok)
     state_path = out / "state.json"
-    stateful = stateful or state_path.exists()
-    state_seed = read_json(state_path).get("seed") if state_path.exists() else None
+    stateful = state_path.exists()
+    state_seed = read_json(state_path).get("seed") if stateful else None
     while events and (
         _confirmed(events) > len(examples)
         or (
@@ -126,14 +128,22 @@ def read_logs(out, stateful=False):
         )
     ):
         events.pop()
-    return events, examples[: _confirmed(events)]
+        event_lines.pop()
+    kept = _confirmed(events)
+    return event_lines, events, example_lines[:kept], examples[:kept]
 
 
-def read_examples(out, stateful=False):
-    """`[(seed, record)]` for every example of the hunt in `out` (`read_logs`,
-    which `stateful` is passed to), the k-th "example" event paired with the
-    k-th record. Raises HuntFileError, naming the file, on a missing log."""
-    events, examples = read_logs(out, stateful=stateful)
+def read_logs(out):
+    """`(events, examples)` of `read_trimmed`."""
+    _, events, _, examples = read_trimmed(out)
+    return events, examples
+
+
+def read_examples(out):
+    """`[(seed, record)]` for every example of the hunt in `out` (`read_logs`),
+    the k-th "example" event paired with the k-th record. Raises
+    HuntFileError, naming the file, on a missing log."""
+    events, examples = read_logs(out)
     seeds = [e["seed"] for e in events if e.get("outcome") == "example"]
     return list(zip(seeds, examples, strict=True))
 

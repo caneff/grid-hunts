@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hunt_files
 from dedupe import D4
 from driver import run
 from protocol import Empty, Verdict
@@ -102,7 +103,7 @@ class ToySummaryFinder:
         return f"hit, {sum(record['grid'])} shaded: {record['grid']}"
 
     def finish(self, out):
-        (Path(out) / FINISHED).write_text("done\n")
+        hunt_files.write_text_atomic(Path(out) / FINISHED, "done\n")
 
 
 if __name__ == "__main__":
