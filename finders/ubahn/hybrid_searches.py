@@ -4,7 +4,6 @@ so a test can call them with a fake engine (spec #117, #133). The command line
 is `hybrid_finder.py`."""
 
 import itertools
-import json
 import multiprocessing
 import sys
 import time
@@ -42,7 +41,7 @@ def _step(finder, seed, out):
     # One preflight for the whole search, not one per step's directory (#224).
     if run(finder, argv, preflight_dir=out.parent):
         raise ValueError(f"the hunt in {out} was refused")
-    event = json.loads((out / "progress.jsonl").read_text().splitlines()[-1])
+    event = hunt_files.read_logs(out)[0][-1]
     if event["outcome"] == "example":
         ((_, record),) = hunt_files.read_examples(out)
         return "found", len(record["number_cell_circles"])
@@ -54,16 +53,13 @@ def _step(finder, seed, out):
     return status, None
 
 
-def _steps_on_file(out, steps, asked, start):
-    """The steps a climb wrote to `out/climb.jsonl`, checked as a chain: each
-    is this climb's (`asked`), the first at `start` when one is given, each
-    later one at one more than the count before it, and only the last may be
+def _steps_on_file(out, steps, start):
+    """The steps a climb wrote to `out/climb.jsonl`, checked as a chain: the
+    first at `start` when one is given, each later one at one more than the count before it, and only the last may be
     other than "found". Raises ValueError, naming the step: two climbs wrote
     the log, or it was edited."""
     for i, step in enumerate(steps):
         k = step["at_least"]
-        if step["config"] != asked:
-            raise ValueError(f"{out} holds a climb under {step['config']}")
         if i == 0 and start not in (None, k):
             raise ValueError(f"{out} holds a climb from {k}: --from {start} is another")
         if i and (steps[i - 1]["status"] != "found" or k != steps[i - 1]["count"] + 1):
@@ -74,39 +70,15 @@ def _steps_on_file(out, steps, asked, start):
     return steps
 
 
-def _refuse_pre_run_log(path):
-    """Raise ValueError when `path` is a log from before the run log (#134):
-    its first line is a step or a set's line carrying a `config`, not the
-    run log's `run_config` heading. Such a log is not migrated, and
-    `hunt_files.run_log` would call it "not a run log"."""
-    path = Path(path)
-    if not path.is_file():
-        return
-    with path.open() as f:
-        first = f.readline()
-    try:
-        head = json.loads(first)
-    except ValueError:
-        return
-    if (
-        isinstance(head, dict)
-        and "config" in head
-        and hunt_files.CONFIG_KEY not in head
-    ):
-        raise ValueError(
-            f"{path} predates the run log (it has no {hunt_files.CONFIG_KEY} "
-            f"heading): rerun into a new --out"
-        )
-
-
 def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
     """Raise K in "at least K valid circles on number cells" from `start` (0
     when None) until no grid reaches it or a step reaches the time limit. Each
     step is a hunt of seed `CLIMB_SEED` in `out/at-least-K` and a line of
     `out/climb.jsonl`; a rerun goes on from the last line written. One climb at
     a time holds `out`. Raises ValueError on a step `_step` refuses, when
-    another run holds `out`, when its log is from before the run log, or when
-    it is not this climb's (`_steps_on_file`)."""
+    another run holds `out`, when its log is not this climb's or from before
+    the run log (`hunt_files.run_log`), or when its steps are no chain
+    (`_steps_on_file`)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     with preflight_gate(out):
@@ -130,11 +102,10 @@ def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
             )
             print(f"at least {k}: {status}, {what}, {took}", flush=True)
 
-        _refuse_pre_run_log(out / "climb.jsonl")
         # The lock is on the log, held until the answer is printed: two climbs
         # in one directory would each write steps the other then reads as its own.
         with hunt_files.run_log(out / "climb.jsonl", asked) as log:
-            steps = _steps_on_file(out, list(log.lines), asked, start)
+            steps = _steps_on_file(out, list(log.lines), start)
             for step in steps:
                 say(step)
             while not steps or steps[-1]["status"] == "found":
@@ -142,9 +113,9 @@ def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
                 step_dir = out / f"at-least-{k}"
                 # A hunt directory that already holds its seed's answer is read
                 # back, not solved again, so its time is not this run's to state.
-                read_back = (step_dir / "summary.json").is_file() and json.loads(
-                    (step_dir / "summary.json").read_text()
-                ).get("seeds_done")
+                read_back = (step_dir / "summary.json").is_file() and (
+                    hunt_files.read_json(step_dir / "summary.json").get("seeds_done")
+                )
                 began = time.monotonic()
                 finder = HybridFinder(
                     conditions.asking(number_circles=k), engine, timeout, engines
@@ -300,7 +271,6 @@ def fewest_markings(
         timed, unique, size = [], [], 0
         # A worker appends to the file itself (`hunt_files.open_log`), so what the
         # run reads after one is the file, not `log.lines`.
-        _refuse_pre_run_log(path)
         with hunt_files.run_log(path, asked):
             for size in range(max_size + 1):
                 sets = list(itertools.combinations(windows, size))

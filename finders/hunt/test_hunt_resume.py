@@ -158,6 +158,65 @@ def test_the_kill_left_a_genuine_partial_stateful_hunt():
         )
 
 
+def test_a_stateful_hunt_writes_state_json_before_its_first_seed():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "no-seeds"
+        result = seeded_hunt(STATEFUL_FINDER, out, "0:0")
+        assert result.returncode == 0, f"an empty seed range exits 0 ({result.stderr})"
+        assert json.loads((out / "state.json").read_text()) == {
+            "seed": None,
+            "state": {"seeds_seen": 0},
+        }, "state.json holds the start state with no seed done"
+
+
+def _kill_after_the_first_event(out):
+    """The directory a kill leaves between a stateful hunt's first event and
+    its first state save: one event, state.json as the hunt began it."""
+    progress = read_jsonl(out / "progress.jsonl")[:1]
+    examples = read_jsonl(out / "examples.jsonl")[: progress[0]["outcome"] == "example"]
+    (out / "progress.jsonl").write_text("".join(json.dumps(e) + "\n" for e in progress))
+    (out / "examples.jsonl").write_text("".join(json.dumps(e) + "\n" for e in examples))
+    (out / "state.json").write_text(
+        json.dumps({"seed": None, "state": {"seeds_seen": 0}})
+    )
+
+
+def test_a_hunt_killed_before_its_first_state_save_reads_the_same_everywhere():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "killed"
+        assert seeded_hunt(STATEFUL_FINDER, out, "0:3").returncode == 0
+        _kill_after_the_first_event(out)
+
+        verified = run_verify(STATEFUL_FINDER, out)
+        assert verified.returncode == 0, f"verify exits 0 ({verified.stderr})"
+        stamp = read_jsonl(out / "verified.jsonl")[0]
+        assert stamp == {"verified_examples": 0}, "verify sees no example"
+        summary = run_cli(STATEFUL_FINDER, "summary", out)
+        assert summary.returncode == 0, f"summary exits 0 ({summary.stderr})"
+
+        resumed = seeded_hunt(STATEFUL_FINDER, out, "0:3")
+        assert resumed.returncode == 0, f"the resume exits 0 ({resumed.stderr})"
+        seeds = [e["seed"] for e in read_jsonl(out / "progress.jsonl")]
+        assert seeds == [0, 1, 2], "the resume reran seed 0, the event the readers drop"
+        assert json.loads((out / "state.json").read_text())["state"] == {
+            "seeds_seen": 3
+        }, "the state counts each seed once"
+
+
+def test_a_stateless_finders_leftover_state_json_trims_resume_and_readers_alike():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "leftover"
+        assert seeded_hunt(TOY_FINDER, out, "0:3").returncode == 0
+        (out / "state.json").write_text(json.dumps({"seed": 0, "state": None}))
+
+        assert run_verify(TOY_FINDER, out).returncode == 0
+        assert run_cli(TOY_FINDER, "summary", out).returncode == 0
+        resumed = seeded_hunt(TOY_FINDER, out, "0:3")
+        assert resumed.returncode == 0, f"the resume exits 0 ({resumed.stderr})"
+        seeds = [e["seed"] for e in read_jsonl(out / "progress.jsonl")]
+        assert sorted(seeds) == [0, 1, 2], "each seed is done once after the resume"
+
+
 def test_base_stateful_hunt_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
         # A kill between a seed's progress.jsonl event and its state.json save leaves
@@ -206,9 +265,10 @@ def test_base_stateful_hunt_exits_0_stderr():
 
 def test_base_negative_seed_stateful_hunt_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # Removing state.json simulates a kill between seed -3's progress event and
-        # its state save. The event survives either way, so the witness is whether
-        # state.json comes back.
+        # Putting back the state.json a fresh hunt starts with (no seed done)
+        # simulates a kill between seed -3's progress event and its state save.
+        # The event survives either way, so the witness is whether state.json
+        # comes back with seed -3.
         out = Path(tmp) / "negative-seed-no-state"
         result = seeded_hunt(STATEFUL_FINDER, out, "-3:-2")
         assert result.returncode == 0, (
@@ -219,7 +279,7 @@ def test_base_negative_seed_stateful_hunt_exits_0_stderr():
         assert real_state.get("seed") == -3, (
             "the base hunt's state.json reflects the negative seed"
         )
-        state_path.unlink()
+        state_path.write_text(json.dumps({"seed": None, "state": {"seeds_seen": 0}}))
 
         rerun = seeded_hunt(STATEFUL_FINDER, out, "-3:-2")
         assert rerun.returncode == 0, (

@@ -27,8 +27,11 @@ Every accepted example carries a driver-owned `__dedupe_key__` (the double
 underscores keep clear of a finder's own fields), so the dedupe set can be
 rebuilt from examples.jsonl on resume. progress.jsonl's per-seed `outcome`
 (empty/rejected/duplicate/example) lets summary.json's counts rebuild without
-trusting a snapshot a kill may have left stale. `_reconcile` states the
-write order and what a kill can leave.
+trusting a snapshot a kill may have left stale. The write order is
+examples.jsonl, progress.jsonl, then state.json (a stateful hunt writes it
+before its first seed), so a kill leaves only the tail of progress.jsonl ahead
+of the others; `hunt_files.read_trimmed` drops those events, so their seeds
+rerun.
 """
 
 import argparse
@@ -46,9 +49,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hunt_args
+import hunt_dir
 import hunt_files
 from dedupe import D4, IDENTITY, canonical_key, validate_group
-from protocol import DEFAULT_WORKERS, Empty, Verdict
+from protocol import Empty, Verdict
+from verified_io import example_verdicts
 
 OUTPUT_FILES = (
     "examples.jsonl",
@@ -67,6 +73,18 @@ _OUTCOME_COUNT_KEY = {
     "duplicate": "duplicates",
     "example": "examples",
 }
+
+
+def _tally(events):
+    """summary.json's counts for the seed_done `events` of a hunt."""
+    counts = dict.fromkeys(("seeds_done", *_OUTCOME_COUNT_KEY.values()), 0)
+    for e in events:
+        counts["seeds_done"] += 1
+        key = _OUTCOME_COUNT_KEY.get(e.get("outcome"))
+        if key:
+            counts[key] += 1
+    return counts
+
 
 _DEDUPE_KEY_FIELD = "__dedupe_key__"
 
@@ -122,14 +140,15 @@ def _has_preflight(out):
 
 def _preflight_message(out, why):
     return (
-        f"hunt: {why} -- answer the preflight (docs/agents/grid-finder-lessons.md) "
+        f"{why} -- answer the preflight (docs/agents/grid-finder-lessons.md) "
         f"in {out / _PREFLIGHT}, then run the same command again; "
         "it resumes"
     )
 
 
 class PreflightRefused(ValueError):
-    """`preflight_gate` will not let the run start; the message says why."""
+    """`preflight_gate` will not let the run start; the message says why, with
+    no "refusing to run" prefix."""
 
 
 # Directories a gate in this process is already timing: a search's own gate
@@ -149,8 +168,7 @@ def _preflight_seconds():
         value = math.nan
     if not math.isfinite(value) or value <= 0:
         raise PreflightRefused(
-            f"hunt: refusing to run -- HUNT_PREFLIGHT_SECONDS={override!r} is "
-            "not a positive number of seconds"
+            f"HUNT_PREFLIGHT_SECONDS={override!r} is not a positive number of seconds"
         )
     return value
 
@@ -169,7 +187,7 @@ def preflight_gate(directory):
         yield
         return
     if (directory / _PREFLIGHT_NEEDED).exists():
-        why = "refusing to run -- a long run here already stopped"
+        why = "a long run here already stopped"
         raise PreflightRefused(_preflight_message(directory, why))
     limit = _preflight_seconds()
     print(
@@ -187,7 +205,9 @@ def preflight_gate(directory):
         directory.mkdir(parents=True, exist_ok=True)
         (directory / _PREFLIGHT_NEEDED).touch()
         why = f"stopped -- the run passed {limit:g} s with no preflight"
-        print(_preflight_message(directory, why), file=sys.stderr, flush=True)
+        print(
+            f"hunt: {_preflight_message(directory, why)}", file=sys.stderr, flush=True
+        )
         sys.stdout.flush()
         os._exit(2)  # an exception here would end only the timer thread
 
@@ -201,42 +221,6 @@ def preflight_gate(directory):
         timer.cancel()
         timer.join()  # a stop under way ends the process here (#280)
         _gated.discard(directory)
-
-
-def _parse_seeds(text):
-    start, _, end = text.partition(":")
-    if not _:
-        raise argparse.ArgumentTypeError(f"--seeds wants START:END, got {text!r}")
-    return int(start), int(end)
-
-
-def _merge_seeds_token(argv):
-    """Merge a bare `--seeds VALUE` pair into one `--seeds=VALUE` token before
-    argparse sees it. `--seeds` accepts a negative start ("-3:-2"), and the
-    two-token form parses only on Python 3.14+ (3.11-3.13 raise "expected one
-    argument"), while `--seeds=-3:-2` parses everywhere. Returns a new list:
-    the caller's argv is used verbatim for run.json's recorded-run comparison.
-    """
-    merged = []
-    i = 0
-    while i < len(argv):
-        if argv[i] == "--seeds" and i + 1 < len(argv):
-            merged.append(f"--seeds={argv[i + 1]}")
-            i += 2
-            continue
-        merged.append(argv[i])
-        i += 1
-    return merged
-
-
-def _parse_args(argv):
-    parser = argparse.ArgumentParser(prog="hunt")
-    parser.add_argument("--out", required=True)
-    parser.add_argument("--seeds", required=True, type=_parse_seeds)
-    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
-    parser.add_argument("--force-load", action="store_true")
-    parser.add_argument("--no-verify", action="store_true")
-    return parser.parse_args(_merge_seeds_token(argv))
 
 
 def _parse_dir_args(prog, argv):
@@ -295,7 +279,7 @@ def _resume_key(argv):
     `--no-verify` (#527: a verify-mode change mixes verified and unverified
     examples). `--workers` and `--force-load` are left out so the load gate's
     "use --force-load" advice is never refused."""
-    args = _parse_args(argv)
+    args = hunt_args.parse_args(argv)
     return (args.out, args.seeds, args.no_verify)
 
 
@@ -365,57 +349,6 @@ def _validate_symmetry(finder):
 def _truncate_to_valid(path, valid_lines):
     if path.exists():
         hunt_files.rewrite_log(path, valid_lines)
-
-
-def _state_seed(finder, out):
-    """None when there is no saved state: `--seeds` accepts negatives, so no
-    numeric sentinel is safe (#516)."""
-    if not _is_stateful(finder):
-        return None
-    state_path = out / "state.json"
-    if not state_path.exists():
-        return None
-    return hunt_files.read_json(state_path).get("seed")
-
-
-def _reconcile(
-    finder, out, progress_lines, progress_events, examples_lines, examples_records
-):
-    """Trim progress.jsonl's tail until it is not ahead of examples.jsonl or
-    state.json, so a seed a kill left half-durable reruns.
-
-    Write order is examples.jsonl, progress.jsonl, then state.json, so only
-    progress.jsonl's tail can be ahead:
-
-    - of examples.jsonl: the example's own line was lost;
-    - of state.json: the seed's contribution to the finder's state was never
-      saved, and since a done seed never reruns it would be lost with no error.
-
-    Each dropped event makes its seed un-done, so it reruns.
-    """
-    state_seed = _state_seed(finder, out)
-    tracks_state = _is_stateful(finder)
-    while progress_events:
-        example_confirmed = sum(
-            1 for e in progress_events if e.get("outcome") == "example"
-        )
-        examples_ok = example_confirmed <= len(examples_records)
-        # Missing "seed" reads as ahead of any state so it reruns; a numeric
-        # default could collide with a real negative seed (#516).
-        last_seed = progress_events[-1].get("seed", float("inf"))
-        state_ok = not tracks_state or (
-            state_seed is not None and last_seed <= state_seed
-        )
-        if examples_ok and state_ok:
-            break
-        del progress_events[-1]
-        del progress_lines[-1]
-
-    example_confirmed = sum(1 for e in progress_events if e.get("outcome") == "example")
-    if len(examples_records) > example_confirmed:
-        examples_records = examples_records[:example_confirmed]
-        examples_lines = examples_lines[:example_confirmed]
-    return progress_lines, progress_events, examples_lines, examples_records
 
 
 def _state_hooks(finder):
@@ -572,14 +505,9 @@ def _fresh(finder, argv, args, out):
         },
     )
 
-    counts = {
-        "seeds_done": 0,
-        "examples": 0,
-        "rejected": 0,
-        "duplicates": 0,
-        "empty": 0,
-    }
+    counts = _tally([])
     hunt_files.write_json_atomic(out / "summary.json", dict(counts))
+    _save_state(finder, out, None)  # no seed done yet: every event is past it
 
     _hunt_loop(
         finder, out, seed_start, seed_end, set(), counts, no_verify=args.no_verify
@@ -632,19 +560,11 @@ def _resume(finder, argv, args, out, prior):
 
     seed_start, seed_end = args.seeds
 
-    progress_lines, progress_events = hunt_files.read_log(
-        out / "progress.jsonl", missing_ok=True
+    progress_lines, progress_events, examples_lines, examples_records = (
+        hunt_files.read_trimmed(out, missing_ok=True)
     )
-    examples_lines, examples_records = hunt_files.read_log(
-        out / "examples.jsonl", missing_ok=True
-    )
-
-    raw_examples_count = len(examples_lines)
-
-    # Reconciliation only edits these lists; every write waits until the
-    # symmetry check below passes (#525).
-    progress_lines, progress_events, examples_lines, examples_records = _reconcile(
-        finder, out, progress_lines, progress_events, examples_lines, examples_records
+    raw_examples_count = len(
+        hunt_files.read_log(out / "examples.jsonl", missing_ok=True)[0]
     )
 
     done_seeds = {e["seed"] for e in progress_events if e.get("event") == "seed_done"}
@@ -672,18 +592,7 @@ def _resume(finder, argv, args, out, prior):
     _truncate_to_valid(out / "progress.jsonl", progress_lines)
     _truncate_to_valid(out / "examples.jsonl", examples_lines)
 
-    counts = {
-        "seeds_done": 0,
-        "examples": 0,
-        "rejected": 0,
-        "duplicates": 0,
-        "empty": 0,
-    }
-    for e in progress_events:
-        counts["seeds_done"] += 1
-        count_key = _OUTCOME_COUNT_KEY.get(e.get("outcome"))
-        if count_key:
-            counts[count_key] += 1
+    counts = _tally(progress_events)
     hunt_files.write_json_atomic(out / "summary.json", dict(counts))
 
     _hunt_loop(
@@ -721,7 +630,7 @@ def _run_verify(finder, argv):
             return 2
         to_candidate = _candidate_builder(finder)
         try:
-            _, records = hunt_files.read_logs(out, stateful=_is_stateful(finder))
+            _, records = hunt_files.read_logs(out)
         except hunt_files.HuntFileError as error:
             print(f"hunt verify: refusing -- {error}", file=sys.stderr)
             return 2
@@ -775,7 +684,7 @@ def _run_render(finder, argv):
         if not held:
             return 2
         try:
-            seeded = hunt_files.read_examples(out, stateful=_is_stateful(finder))
+            seeded = hunt_files.read_examples(out)
         except hunt_files.HuntFileError as error:
             print(f"hunt render: refusing -- {error}", file=sys.stderr)
             return 2
@@ -810,8 +719,6 @@ def _run_render(finder, argv):
 
 
 def _run_summary(finder, argv):
-    import hunt_dir  # hunt_dir -> verified_io -> driver: imported late
-
     describe = getattr(finder, "describe_hit", None)
     own = getattr(finder, "summary_lines", None)
     return hunt_dir.summary_command(
@@ -832,10 +739,8 @@ def _link_maker(finder):
 
 
 def _link_hits(finder, out):
-    from verified_io import example_verdicts
-
     run_json = hunt_files.read_json(out / "run.json")
-    seeded = hunt_files.read_examples(out, stateful=_is_stateful(finder))
+    seeded = hunt_files.read_examples(out)
     verdicts = example_verdicts(out, run_json["argv"], [r for _, r in seeded])
     to_candidate = _candidate_builder(finder)
     hits = []
@@ -850,8 +755,6 @@ def _link_hits(finder, out):
 
 
 def _mint_links(make, out, hits):
-    import hunt_dir
-
     hunt_dir.ensure_links(out)
     minted = kept = 0
     for seed, candidate in hits:
@@ -881,8 +784,6 @@ def _run_links(finder, argv):
     gets none: run `verify DIR` first. Returns 0, or 2 on a refusal naming the
     seed (a finder with neither hook, DIR locked or holding no hunt, a hit that
     does not rebuild or link)."""
-    import hunt_dir
-
     args = _parse_dir_args("hunt links", argv)
     out = Path(args.dir)
     make, mints = _link_maker(finder)
@@ -949,7 +850,7 @@ def run(finder, argv, preflight_dir=None):
     if argv and argv[0] == "links":
         return _run_links(finder, argv[1:])
 
-    args = _parse_args(argv)
+    args = hunt_args.parse_args(argv)
     if args.workers < 1:
         print(
             f"hunt: refusing to run -- --workers must be at least 1, got {args.workers}",
@@ -1012,7 +913,7 @@ def run(finder, argv, preflight_dir=None):
         print(f"hunt: refusing to resume -- {e}", file=sys.stderr)
         return 2
     except PreflightRefused as e:
-        print(e, file=sys.stderr)
+        print(f"hunt: refusing to run -- {e}", file=sys.stderr)
         return 2
     except SymmetryMismatch as e:
         # A fresh hunt's output is only this attempt's, so tear it down; a

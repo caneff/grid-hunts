@@ -354,9 +354,7 @@ def test_the_fewest_markings_search():
         )
         assert (
             r.returncode == 2
-            and "predates the run log" in r.stderr
-            and "new --out" in r.stderr
-            and "not a run log" not in r.stderr
+            and "not a run log" in r.stderr
             and not r.stdout
             and (old_log / "sets.jsonl").read_text() == old_head + "".join(whole[1:])
         ), (

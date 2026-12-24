@@ -209,12 +209,8 @@ def test_at_least_the_hunt_exits_0():
             f"({r2.stderr.strip()[-40:]!r})"
         )
 
-        other = {**steps[-1], "config": {**steps[-1]["config"], "rows": 5, "cols": 5}}
         gap = {**steps[-1], "at_least": steps[-1]["at_least"] + 1}
-        for name, last in (
-            ("another board's step", other),
-            ("a step out of order", gap),
-        ):
+        for name, last in (("a step out of order", gap),):
             mixed = Path(d) / f"climb mixed {name}"
             mixed.mkdir()
             write_log(mixed, [*steps[:-1], last], steps[0]["config"])

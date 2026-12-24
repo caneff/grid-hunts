@@ -765,7 +765,7 @@ def test_base_hunt_for_the_live_reference_state_test_exits_0():
         # The probe's save_state()/load_state() round-trip must deep-copy: here
         # save_state returns a live list that propose appends to.
         #
-        # state.json is deleted after the base hunt, so reconciliation un-dones the
+        # state.json is reset to a fresh hunt's after the base hunt, so a resume un-dones the
         # seed and the probe starts from an empty log, where a live-reference bug
         # is not masked.
         out = Path(tmp) / "hunt-out"
@@ -819,7 +819,7 @@ sys.exit(run(LiveReferenceStateFinder(), sys.argv[1:]))
             f"base hunt for the live-reference-state test exits 0 (stderr: "
             f"{base.stderr[-500:]})"
         )
-        (out / "state.json").unlink()
+        (out / "state.json").write_text(json.dumps({"seed": None, "state": []}))
 
         resumed = subprocess.run(
             [
@@ -835,7 +835,7 @@ sys.exit(run(LiveReferenceStateFinder(), sys.argv[1:]))
             text=True,
         )
         assert resumed.returncode == 0, (
-            f"resume with a live-reference save_state and no state.json exits "
+            f"resume with a live-reference save_state and a fresh state.json exits "
             f"0 (stderr: {resumed.stderr[-500:]})"
         )
         examples = [

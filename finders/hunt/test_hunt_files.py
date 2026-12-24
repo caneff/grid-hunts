@@ -187,8 +187,8 @@ def test_the_hunt_files_lock_and_records():
         assert [e["seed"] for e in events] == [3, 4] and len(examples) == 1, (
             "events past state.json's seed are dropped, with the example they confirm"
         )
-        (hunt / "state.json").unlink()
-        assert hunt_files.read_logs(hunt, stateful=True) == ([], []), (
+        (hunt / "state.json").write_text('{"seed": null, "state": null}')
+        assert hunt_files.read_logs(hunt) == ([], []), (
             "a stateful hunt killed before its first save keeps no event"
         )
 
