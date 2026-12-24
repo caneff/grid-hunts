@@ -91,7 +91,7 @@ def default_counts(events):
         1
         for e in events
         if e["outcome"] == "empty"
-        and e.get("empty_reason", "").split(":")[0] == "timeout"
+        and e.get("empty_reason", "").startswith("timeout")
     )
     return (
         f"found {outcome['example']}, empty {outcome['empty'] - timed_out}, "

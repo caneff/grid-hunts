@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hunt_dir import HuntRead, Wording, summary_layout
+from hunt_dir import HuntRead, Wording, default_counts, summary_layout
 
 
 def events(*pairs):
@@ -19,6 +19,26 @@ def events(*pairs):
 
 HIT = {"id": 1}
 BAD = {"id": 2}
+
+
+def test_default_counts_timeouts_with_or_without_a_colon():
+    found = [
+        {
+            "event": "seed_done",
+            "seed": i,
+            "outcome": "empty",
+            "empty_reason": reason,
+        }
+        for i, reason in enumerate(
+            [
+                "timeout: sat",
+                "timeout sampling a network",
+                "timeout proving uniqueness",
+                "no grid",
+            ]
+        )
+    ]
+    assert default_counts(found).startswith("found 0, empty 1, timed out 3,")
 
 
 def test_default_counts():
