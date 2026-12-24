@@ -23,7 +23,7 @@
 #
 # `--list` prints the suites the run would cover, one per line, and runs none.
 # `--group <group>` runs one group: `lint`, `test`, or `slow` (outside the
-# gate, run by hand through `just test-slow`).
+# gate, run nightly by CI and by hand through `just test-slow`).
 #
 # `--jobs <n>` runs n suites at once (default $GATE_JOBS when set, else 1: CI
 # sets the variable, so a local run stays one suite at a time on the shared
