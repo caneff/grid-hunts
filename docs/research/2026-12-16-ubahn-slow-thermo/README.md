@@ -221,24 +221,48 @@ reads "using the light-blue marks: 64 cells, 0 lines".
 
 ## Slow-bahn (2026-12-22)
 
-A 7x7 whose only clue is one slow thermometer through 32 outside cells: no
-givens, one network (Chris's puzzle, found by editing a hunted board and
-adding c3 branches and c7 branches to its thermometer).
+A 7x7 with one slow thermometer through 32 outside cells and, since
+2026-12-24, one given: c2 turns = 0, off the thermometer. One network
+(Chris's puzzle, found by editing a hunted board and adding c3 branches and
+c7 branches to its thermometer).
+
+**The given (Chris, 2026-12-24).** The puzzle was already unique without it;
+the 0 is there to ease the start in columns 1 and 2. A scratch scorer rated
+each board by its hardest single step (how many number, cell and line changes
+it makes, one row or column at a time, before one assumption fails; not always
+the fewest possible):
+
+| Board | Hardest step |
+| --- | --- |
+| no given | 56, in column 2 |
+| c3 crosses = 3 given | 38 |
+| **c2 turns = 0 given** | **29** |
+| c1 branches = 3 given | 11, too much given away |
+
+Neighbours with no given did not help: of 787 saved unique boards with a 4
+on the thermometer (the 2026-12-22 searches) the best scored 50, and so did
+the best of 1,006 reroutes on the same network. The scorer did not finish 118
+of the first and 910 of the second. No thermometer over 32 cells fits this
+network without crossing itself, holding to the column crosses 2 to 6, the row
+7 turns and a 4 at the tip. The score is a stand-in for how a step feels.
 
 - Record: `slow-bahn.json` (the thermometer from the bulb, its numbers, the
-  network). `thermo_solve.py` on clingo finds one network and rules out a
-  second; no second engine has checked it.
-- Penpa+: `slow-bahn-penpa.txt` (solve link with the answer check; the full
-  answer passes it and the answer less one line does not) and
+  given, the network). `thermo_solve.py` on clingo finds one network and rules
+  out a second, with the given and without it; no second engine has checked it.
+- Penpa+: `slow-bahn-penpa.txt` (solve link with the answer check; on the
+  board without the given, the full answer passed it and the answer less one
+  line did not, and the answer is unchanged) and
   `slow-bahn-penpa-edit.txt` (edit link). Title "Slow-bahn", author ChinStrap.
   Both rules open "Draw a non empty and connected loop network" (Chris,
   2026-12-22; it was "totally connected"): without it a blank grid fits every
   clue (each count 0, the thermometer all 0), and `network.lp` assumes it (at
   least one edge).
-- Penpa+ short link: https://tinyurl.com/26ucz54g (made 2026-12-22 with the
-  non-empty wording; its redirect checked equal to the link in
-  `slow-bahn-penpa.txt`). The earlier https://tinyurl.com/2y94bcj3 holds the
-  "totally connected" rules.
-- SudokuPad: sudokupad-art `puzzles/slow_bahn/` (v5: the thermometer on a
-  white halo above cell colours, and the non-empty wording).
-  Short link: https://sudokupad.app/mpwdf9zqyx?setting-nogrid=true
+- Penpa+ short link: none for the board with the given. The earlier
+  https://tinyurl.com/26ucz54g (2026-12-22) holds the board without it, and
+  on 2026-12-24 TinyURL sent it to a `preview/deprecated` page of its own, not
+  to the puzzle. https://tinyurl.com/2y94bcj3 holds the "totally connected"
+  rules.
+- SudokuPad: sudokupad-art `puzzles/slow_bahn/` (v6: v5 with the
+  given; the thermometer on a white halo above cell colours, and the non-empty
+  wording). Short link: https://sudokupad.app/vc6vnonpek?setting-nogrid=true
+  (v5, no given: https://sudokupad.app/mpwdf9zqyx?setting-nogrid=true)
