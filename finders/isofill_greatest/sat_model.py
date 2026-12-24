@@ -70,8 +70,9 @@ def _nbrs(n, r, c):
 
 
 class _Connectivity(Propagator):
-    """Each digit's cells connected, n of them per component: see the module
-    docstring. Per digit, two n*n-bit masks of the cells whose `x` literal
+    """Each digit's cells connected, n of them per component: a component short
+    of n cells, or two that both hold set cells, is refused by a clause
+    (`_refuse`). Per digit, two n*n-bit masks of the cells whose `x` literal
     is true and false; each decision level keeps the variables assigned on
     it, to clear on backtrack."""
 

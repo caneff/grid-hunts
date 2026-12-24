@@ -34,8 +34,8 @@ def king_paths(prefix, length):
             yield from king_paths((*prefix, q), length)
 
 
-# The walk's value range only prunes, so a wrong range can still find the same
-# lines: the range is pinned separately, from what the walk passes `extend`.
+# A 6x6 board: stub solutions with doubled values 1..12 give exactly the lines
+# a naive walk finds.
 
 
 class Stub:

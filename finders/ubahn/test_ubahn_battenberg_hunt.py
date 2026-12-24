@@ -317,7 +317,8 @@ def test_the_hunt_exits_0_stderr():
 
 
 def test_retired_engines_are_refused_exit_2_naming_the_two_left():
-    """`cpsat` and `pysat-propagator` were retired in #245."""
+    """Every subcommand that takes `--engine` refuses the retired `cpsat` and
+    `pysat-propagator` (#245), naming the engines left."""
     with tempfile.TemporaryDirectory() as d:
         for retired in ("cpsat", "pysat-propagator"):
             for i, command in enumerate(

@@ -161,7 +161,7 @@ def _test():
             "shape"
         ]
     )
-    # The pre-connectivity hit is disconnected, so the filter now rejects it.
+    # The hit is disconnected, so the filter rejects it.
     require_eight(False)
     pins()
     assert count(hit, 2) == -1, "a disconnected shape must be rejected"

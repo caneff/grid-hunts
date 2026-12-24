@@ -3,8 +3,8 @@ spec #52 #56): add lines to a board until it has exactly one (digits,
 halvers) solution, then re-read the hit with the backtracking check.
 
 One seed is the target-grid loop (`finders/hunt/target_loop.py`, #130). It
-ends `Empty` when no line of at most `--max-cells` cells separates the two
-solutions, on a `--time-limit` timeout, or when `--max-lines` or
+ends `Empty` when no line of at most `--max-cells` cells separates the target
+from the second solution, on a `--time-limit` timeout, or when `--max-lines` or
 `--max-seconds` runs out. No `Empty` reason is a proof that no finish exists.
 
 Ranking: a candidate scores the solutions it breaks, in a pool of up to
@@ -21,9 +21,9 @@ shares no code with the CP-SAT model: exactly one solution, the hit's own,
 and every added line a legal shape. It stops at `--verify-seconds` and then
 refuses the hit with no verdict, never passes it. `record` writes the line
 table and the solution, never the link: `links DIR` mints it, and `summary DIR`
-reads it. `summary DIR` prints the
-verified hits, or "none found" with the seeds, the wall clock ("not
-recorded" without `ended.json`) and each seed's reason.
+reads it. `summary DIR` prints the verified hits, or "none found" with the
+seeds, the wall clock ("not recorded" without `ended.json`) and each seed's
+reason.
 
 Every CP-SAT call runs on one worker and the seeds run one after another, so
 `--workers` other than 1 is refused: a hunt on more cores is several hunt.py
