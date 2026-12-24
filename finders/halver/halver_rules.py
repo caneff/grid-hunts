@@ -1,27 +1,15 @@
 """The shared halver layer's CP-SAT side (spec #52): the halver board model,
 for any line type, and the results of the questions asked of it.
 
-`HalverModel(post, lines)` builds the board once: digits, one halver boolean
-per cell and a doubled value per cell. Each row, column and box has exactly
-one halver, the halver digits all differ, and a cell's doubled value is its
-digit on a halver and twice its digit elsewhere. A line type plugs in through
-`post(model, dv, line, index)`, which puts one of its lines on the model as
-constraints on the doubled values `dv` (`index` counts the lines already
-posted, for naming variables). `add_line` posts one more line on the same
-model, so a caller that adds lines one at a time never rebuilds the board.
-`sample` draws one solution, steered by random digit hints, and `hint` makes
-a given solution the one a later uniqueness check tries first. The model asks
-no other question itself: `variables` names its digits and halvers and
-`solution` reads a {name: value} back as a `Solution`, and
-`halver_query.uniqueness` and `halver_query.holds` put the board-question
-driver's `unique` and `forced` on it (spec #65, #98). `RuleCheck` and
-`MarkCheck` are what those two return.
+Each row, column and box has exactly one halver, the halver digits all
+differ, and a cell's doubled value is its digit on a halver and twice its
+digit elsewhere. A line type plugs in through `post(model, dv, line, index)`,
+which constrains the doubled values `dv` (`index` counts the lines already
+posted, for naming variables). The model asks no question itself:
+`halver_query.uniqueness` and `halver_query.holds` do (spec #65, #98).
 
 A line is a `Line`: two ends and its body cells in path order. Cells are
-(row, column) from 0; `cell_name` and `parse_cell` convert to and from the
-rNcM form the specs and the reports use. `lines_from_doc` reads one line
-type's lines from a decoded SudokuMaker document, and `lines_alone` reads
-them from a board that holds nothing else, refusing one that does.
+(row, column) from 0; reports use the rNcM form.
 """
 
 import sys
@@ -139,10 +127,9 @@ def lines_from_doc(doc, constraint_type, kind):
 
 def lines_alone(doc, constraint_type, kind):
     """The lines of `lines_from_doc` from a 9x9 document that holds nothing
-    else: beside the given-digits and regions elements (types 0 and 1), any
-    other constraint, or a cell marked `"given": true`, raises a ValueError
-    naming it, so a board is refused rather than left partly unchecked.
-    Digits entered in cells, never given, are not read."""
+    else: any constraint beside types 0 and 1 (given digits, regions), or a cell
+    marked `"given": true`, raises a ValueError naming it, so no board is left
+    partly unchecked. Digits entered in cells, never given, are not read."""
     cells = len(doc["puzzle"]["cells"])
     if cells != 81:
         raise ValueError(f"{cells} cells, and only 9x9 is checked")
@@ -208,7 +195,6 @@ class HalverModel:
         return names
 
     def solution(self, values):
-        """`values`, a {name: value} over `variables`, as a `Solution`."""
         n = self.n
         grid = tuple(
             tuple(values[cell_name((r, c))] for c in range(n)) for r in range(n)
@@ -258,7 +244,6 @@ def _all_halvers_with_digit(mark):
     )
 
 
-# The one table of mark kinds: a new kind is one entry here.
 MARK_KINDS = {
     "digit": MarkKind(
         lambda m: f"{m['cell']} = {m['digit']}",
@@ -284,7 +269,6 @@ MARK_KINDS = {
 
 
 def mark_kind(mark):
-    """The `MARK_KINDS` entry of `mark`; a ValueError naming an unknown kind."""
     kind = mark["kind"]
     if kind not in MARK_KINDS:
         raise ValueError(f"unknown mark kind {kind!r}: {mark}")

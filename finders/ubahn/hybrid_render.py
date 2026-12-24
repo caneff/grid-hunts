@@ -1,20 +1,11 @@
 """A hybrid grid as a picture (#791): the board in the puzzle's layout, with
 its regions coloured and a ring on every circle that is a condition.
 
-`Picture(net, rows, cols, circles, blank_strip, battenberg).image` is a PIL
-image. The
-strips of number cells lie above the grid and to its left with every outside
-number filled in, the icon cells at the head of each strip, and the network
-runs through the grid cells. A chocolate is one colour; each banana has a
-tint of its own, so separate bananas can be told apart and counted, and a
-heavy line runs wherever cells of different parity meet. A heavy ring in a
-second colour marks every circle that is one of the grid's conditions; a
-valid circle that is no condition, a cell whose value is the size of its
-region, has no ring (Chris's ruling of 2026-10-12, #31). A small
-checkerboard symbol sits at the centre of every checkerboard window, the
-corner its four cells share, on the grid, in the strips or across them: a
-heavier one in the second colour when the window is a Battenberg marking of
-the grid's conditions (spec #20).
+A chocolate is one colour; each banana has a tint of its own, so separate
+bananas can be told apart and counted. A valid circle that is no condition has
+no ring (Chris's ruling of 2026-10-12, #31). A small checkerboard symbol sits
+at the centre of every checkerboard window, heavier and in the second colour
+when the window is a Battenberg marking of the grid's conditions (spec #20).
 Everything the picture says about values, regions, circles and windows is
 `hybrid.py`'s, the solver-free rule reader; no model is asked.
 
@@ -68,11 +59,10 @@ def _tint(i):
 
 
 class Picture(GridCanvas):
-    """The picture of one hybrid grid. `battenberg` are the windows that
-    carry a Battenberg marking, each by its top-left cell. Raises ValueError,
-    saying why, when the edges, circles and markings are not a hybrid grid on
-    the board drawn: a region coloured as a chocolate is then a rectangle,
-    and the picture never shows a grid the rules refuse."""
+    """The picture of one hybrid grid. `battenberg` are the marked windows,
+    each by its top-left cell. Raises ValueError, saying why, when the edges,
+    circles and markings are not a hybrid grid on the board drawn: the picture
+    never shows a grid the rules refuse."""
 
     def __init__(self, net, rows, cols, circles=(), blank_strip=False, battenberg=()):
         why = hybrid.why_not_hybrid(
@@ -97,7 +87,6 @@ class Picture(GridCanvas):
         self._frames()
         for r, c in circles:
             self.circle(r + self.depth, c + self.depth, GIVEN_RING, 7, radius_frac=0.41)
-        # Drawn after the rings, so the network sits on top of them.
         for first, second in net:
             self._arm(first, 1 if first[0] == second[0] else 2, NETWORK, 4, CELL)
         marked = set(battenberg)
@@ -105,8 +94,7 @@ class Picture(GridCanvas):
             self._symbol(window, window in marked)
 
     def box(self, cell):
-        """The (x0, y0, x1, y1) pixel box of a cell of the board, or of an
-        icon cell."""
+        """The (x0, y0, x1, y1) pixel box of a board cell or an icon cell."""
         r, c = cell
         return self._cell_box(r + self.depth, c + self.depth)
 

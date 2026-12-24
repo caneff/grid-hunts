@@ -1,13 +1,9 @@
-// What the card's buttons do, and what it says about each. view.mjs draws the
-// card.
 import { clearMarks, clearPreview, drawPreview, isMark, readMarks, solveLink, writeAnswer } from './marks.mjs'
 
-// The receiver's actions, by the name of their button.
 export const ACTIONS = { find_all: 'Find all + candidates', check: 'Check', show_one: 'Show one network' }
 
 const marksUsed = (cells, lines) => cells || lines ? `${cells} cells, ${lines} lines` : 'none'
 
-// The verdict of an answer with a network: the headline and its lines.
 const verdicts = {
   find_all (r) {
     const plus = r.count_status === 'exact' ? '' : '+'
@@ -35,7 +31,6 @@ const verdicts = {
   show_one: () => ['One network', ['drawn in grey, not held; the next action or Clear marks removes it']]
 }
 
-// An answer as the card shows it: the headline in large and the lines under it.
 export function report (r, action = 'find_all', summary = () => '') {
   const marks = marksUsed(r.marks, r.mark_lines)
   const tail = [[summary(r), `${r.seconds}s`].filter(Boolean).join(', '), ...r.warnings]
@@ -51,7 +46,6 @@ export function report (r, action = 'find_all', summary = () => '') {
   return show(...verdicts[action](r))
 }
 
-// "Clear marks": the light-blue marks as one undo step, and the grey preview.
 export function clear (pu) {
   clearPreview(pu)
   const { cells, lines } = clearMarks(pu)
@@ -59,7 +53,6 @@ export function clear (pu) {
   return { headline: 'Marks cleared', lines: [`removed: ${cells} cells, ${lines} lines`] }
 }
 
-// The network of a unique answer, or nothing: what a solve link can carry.
 function uniqueNetwork (result, action, genre) {
   if (action === 'show_one' || result.status !== 'found') return
   if (result.count !== 1 || result.count_status !== 'exact') return
@@ -68,7 +61,6 @@ function uniqueNetwork (result, action, genre) {
   if (edges.length) return edges
 }
 
-// "Solve link": the link for the board `solved` answered, or why there is none.
 export function linkFor ({ getPu, genre, solved, boxes }) {
   const pu = getPu()
   if (pu !== solved.pu || JSON.stringify(genre.read(pu, isMark)) !== solved.puzzle) {
@@ -77,8 +69,6 @@ export function linkFor ({ getPu, genre, solved, boxes }) {
   return { link: solveLink(pu, solved.edges, boxes) }
 }
 
-// "Stop": the receiver cuts the solve in hand, whose run then answers what it
-// found.
 export async function stop ({ base, fetch }) {
   const response = await fetch(new URL('stop', base), { method: 'POST' })
   if (!response.ok) throw new Error(`the receiver answered ${response.status}`)
@@ -92,15 +82,12 @@ export async function ping ({ base, fetch }) {
   }
 }
 
-// Ping until the receiver answers, `pause()` between tries.
 export async function waitForServer ({ base, fetch, pause }) {
   while (!await ping({ base, fetch })) await pause()
 }
 
-// One button's run: post the board with the settings' limits, draw the answer,
-// return the run for the card and its log. With `clearFirst`, find all and
-// check start from the puzzle alone, and the marks' removal and the answer are
-// one undo step.
+// With `clearFirst`, find all and check start from the puzzle alone, and the marks'
+// removal and the answer are one undo step.
 export async function send ({ action, getPu, genre, name, base, fetch, limits: { cap, seconds }, clearFirst }) {
   const started = Date.now()
   const pu = getPu()

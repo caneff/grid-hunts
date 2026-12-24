@@ -2,15 +2,9 @@
 walk on the shared drawing rules (`finders/halver/halver_shapes.py`), which
 this module re-exports, so the hunt reads them all from here.
 
-`shape_violation(path, lines)` is the shared shape check, its refusals
-naming a line's ends as circles.
-
-`separating_paths(target, second, lines, max_cells)` lists every path of at
-most `max_cells` cells that `shape_violation` accepts, that holds in `target`
-and that fails in `second`, shortest first, each line once (a path and its
-reverse are one line). It walks out from each circle and keeps a body only
-while its target doubled values all sit on one side of that circle, so it never
-builds a path the target already breaks.
+The walk keeps a body only while its target doubled values all sit on one
+side of the first circle, so it never builds a path the target already
+breaks.
 """
 
 from functools import partial
@@ -47,7 +41,7 @@ def _closes(start, v, state):
 def _extend(start, v, state, lowest, highest):
     low, high = min(state[0], v), max(state[1], v)
     if not (high < start or low > start):
-        return None  # body doubled values straddle the first circle
+        return None
     if low <= lowest or high >= highest:
         return None  # no circle's doubled value lies beyond this body
     return low, high
@@ -55,7 +49,7 @@ def _extend(start, v, state, lowest, highest):
 
 def separating_paths(target, second, lines, max_cells):
     """Every line of at most `max_cells` cells that holds in `target` and fails
-    in `second`, shortest first; see the module docstring."""
+    in `second`, shortest first (`halver_shapes.separating_paths`)."""
     return halver_shapes.separating_paths(
         target,
         second,

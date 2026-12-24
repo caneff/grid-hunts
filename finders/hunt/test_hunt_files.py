@@ -1,10 +1,5 @@
-"""hunt_files owns every file a hunt writes (spec #115): the lock, the
-append-only logs and their torn-tail read, the atomic writes, the swap of a
-directory, the paired example read and `run_log`. Each case goes through the
-module's interface, not a whole hunt.
-
-    uv run pytest finders/hunt/test_hunt_files.py
-"""
+"""hunt_files owns every file a hunt writes (spec #115). Each case goes through
+the module's interface, not a whole hunt."""
 
 import json
 import sys
@@ -20,7 +15,6 @@ BAD = "(a bad line)"
 
 
 def refused(call, *needles):
-    """True when `call` raises HuntFileError whose text holds every needle."""
     try:
         call()
     except hunt_files.HuntFileError as error:
@@ -32,7 +26,6 @@ def test_the_hunt_files_lock_and_records():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
 
-        # lock
         held = root / "locked"
         first = hunt_files.acquire_lock(held)
         assert first is not None, "the first holder gets the lock"
@@ -42,7 +35,6 @@ def test_the_hunt_files_lock_and_records():
         assert again is not None, "a released lock can be taken again"
         hunt_files.release_lock(again)
 
-        # log: append, read, torn tail, bad middle
         log = root / "log.jsonl"
         with hunt_files.open_log(log) as append:
             append({"a": 1})
@@ -79,7 +71,6 @@ def test_the_hunt_files_lock_and_records():
             "blank lines and a last line with no newline are kept"
         )
 
-        # atomic writes
         target = root / "out.json"
         hunt_files.write_json_atomic(target, {"x": 1})
         assert json.loads(target.read_text()) == {"x": 1}, "write_json_atomic writes"
@@ -117,7 +108,6 @@ def test_the_hunt_files_lock_and_records():
         hunt_files.write_text_atomic(root / "t.txt", "hi\n")
         assert (root / "t.txt").read_text() == "hi\n", "write_text_atomic writes"
 
-        # swap_dir
         swapped = root / "set"
         hunt_files.swap_dir(swapped, lambda d: (d / "1.txt").write_text("one"))
         hunt_files.swap_dir(swapped, lambda d: (d / "2.txt").write_text("two"))
@@ -144,7 +134,6 @@ def test_the_hunt_files_lock_and_records():
             "a swap sweeps the scratch a kill left"
         )
 
-        # paired examples
         hunt = root / "hunt"
         hunt.mkdir()
         with (
@@ -190,7 +179,6 @@ def test_the_hunt_files_lock_and_records():
             and len(hunt_files.read_examples(hunt)) == 3
         ), "an example past the last event is dropped, the event before it now paired"
 
-        # a stateful hunt: events past state.json's seed rerun on resume
         assert len(hunt_files.read_logs(hunt)[0]) == 4, (
             "without a state.json every event stands"
         )
@@ -204,14 +192,12 @@ def test_the_hunt_files_lock_and_records():
             "a stateful hunt killed before its first save keeps no event"
         )
 
-        # a picture is a PNG whatever its suffix
         for name in ("pic", "pic.jpg"):
             hunt_files.write_image_atomic(root / name, Image.new("RGB", (2, 2)))
             assert (root / name).read_bytes()[:4] == b"\x89PNG", (
                 f"write_image_atomic writes a PNG to {name}"
             )
 
-        # run_log
         path = root / "runs" / "sets.jsonl"
         config = {"side": 9, "limit": 5}
         with hunt_files.run_log(path, config) as run:

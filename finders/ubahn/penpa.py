@@ -1,24 +1,17 @@
 """A found U-Bahn network as a Penpa+ link (#774), standard library only.
 
-The wire format and the layout of three published U-Bahn links:
-docs/research/2026-10-10-u-bahn-penpa-link.md (§ numbers below are its).
-The board is the grid with `k` rows of outside numbers above and `k` columns
-of them to its left, ordinary cells of the table, with one row and one column
-of icons beside the grid; the top-left `(k-1)` square is left out of the cell
-list. The `k` kinds run from the outside in: [blank,] cross, branch,
-straight, turn (Chris's ruling on #774); the blank number is the option's
-fifth. The link opens in the Line tool and carries a lines-only answer check
-(`sol_loopline`, § 3).
+The wire format and the layout: docs/research/2026-10-10-u-bahn-penpa-link.md
+(§ numbers below are its). The `k` kinds run from the outside in: [blank,]
+cross, branch, straight, turn (Chris's ruling on #774). The top-left `(k-1)`
+square is left out of the cell list. The link opens in the Line tool and
+carries a lines-only answer check (`sol_loopline`, § 3).
 
-The hybrid link (#795) is the same board with chosen circles and chosen
-numbers: `Hybrid(circles, numbers)` names them in `hybrid.py`'s cells, `(r, c)`
-for a grid cell, `(r, -k)` and `(-k, c)` for a number cell in strip k (1 the
+The hybrid link (#795) names its circles, numbers and `battenberg` windows
+(spec #20, #24, each by its top-left cell) in `hybrid.py`'s cells: `(r, c)` for
+a grid cell, `(r, -k)` and `(-k, c)` for a number cell in strip k (1 the
 innermost). Every number cell not named is drawn empty, the grid is dotted and
-the rules text is the combined puzzle's; the answer check is the plain link's.
-Its `battenberg` are the windows that carry a Battenberg marking (spec #20,
-#24), each named by its top-left cell: Penpa+'s checkerboard symbol on the
-vertex at the window's centre (§ 10), with a sentence of rules for it, and a
-second when `battenberg_only` says every checkerboard window is marked.
+the rules text is the combined puzzle's, with a sentence for the markings and a
+second when `battenberg_only` is set; the answer check is the plain link's.
 
 `link` returns the URL as one string. A link is a 10 KB blob: write it to a
 file, never to chat.
@@ -117,8 +110,6 @@ _LAYER_EMPTY = {
     "nobulbthermo": [],
 }
 
-# The answer check's flags: the "all constraints" checkbox ids, all twenty,
-# of which a link switches on one, `sol_loopline` (§ 3).
 CHECK_FLAGS = (
     "sol_surface_exact",
     "sol_surface",
@@ -329,8 +320,7 @@ class _Table(NamedTuple):
         return self.size + self.cell(x, y)
 
     def board_cell(self, cell):
-        """A cell in `hybrid.py`'s scheme. Raises ValueError on a cell this
-        table does not hold."""
+        """The table index of a cell in `hybrid.py`'s scheme."""
         r, c = cell
         rows, cols = self.ny - self.strips, self.nx - self.strips
         in_grid = 0 <= r < rows and 0 <= c < cols
@@ -342,8 +332,6 @@ class _Table(NamedTuple):
         return self.cell(g + c, g + r)
 
     def window_centre(self, window):
-        """Raises ValueError when one of the window's four cells is off the
-        board, giving the window and that cell as (r, c)."""
         r, c = window
         board = set()
         for cell in window_cells(window):
@@ -359,8 +347,6 @@ class _Table(NamedTuple):
         return self.vertex(g + c, g + r)
 
     def number_cell(self, cell):
-        """Raises ValueError on a grid cell or a cell this table does not
-        hold."""
         if min(cell) >= 0:
             raise ValueError(f"cell {cell} is a grid cell, not a number cell")
         return self.board_cell(cell)

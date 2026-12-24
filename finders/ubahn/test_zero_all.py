@@ -2,8 +2,8 @@
 
 The loop is `finders/hunt/cegar.py`, which will not start until each cut rule
 has matched `brute.zero_given_classes` on a 4x4 board. A cut that bans one
-answer too many (`a6dd931`'s cut also banned the puzzles whose answer is N')
-is planted here, in the same family, and must be refused by name. The hunt's classes are compared with the research script's
+answer too many is planted here (`superset_cut`) and must be refused by name.
+The hunt's classes are compared with the research script's
 (`docs/research/2026-12-13-ubahn-zero-all-given/zero_all.py`), which stays as
 it was.
 """

@@ -1,10 +1,7 @@
 /* The shared halver layer's backtracking search in C (#59), loaded through
-   ctypes by halver_brute_c.py, which states its contract. The same search as
-   halver_brute.py with `probe_ends`: the same narrowing steps, the same
-   probing of line ends and the same branching order. A line's narrowing is a
-   table of the end pairs it allows, each with the doubled values its body
-   cells may take, so a line type's own code never runs here. It shares no
-   code with the CP-SAT model. */
+   ctypes by halver_brute_c.py, which states its contract. A line's narrowing
+   is a table of the end pairs it allows, each with the doubled values its
+   body cells may take, so a line type's own code never runs here. */
 #include <stdint.h>
 #include <string.h>
 #include <time.h>

@@ -1,48 +1,26 @@
 """The isofill board with greatest lines on PySAT with CaDiCaL, after the
 U-Bahn finder's PySAT engine (`finders/ubahn/sat_model.py`). On Chris's
-drawn 10x10 board (`fixtures/`, 2026-11-29) a full uniqueness answer took
-5.2 s on one core, where CP-SAT's flow model found no grid in 300 s.
+drawn 10x10 board (`fixtures/`, 2026-11-29) CP-SAT's flow model found no
+grid in 300 s (`docs/research/2026-11-28-isofill-greatest-decision-log.md`).
 
-Variables: `x[p, d]`, cell p holds digit d, exactly one per cell; and the
-order encoding `o[p, v]`, cell p holds at least v (v = 1..n-1), channelled
-from `x`. Each digit is on exactly n cells (a cardinality constraint).
-
-A greatest line has one literal per cell, exactly one true; under it, the
-cell is above the sum of every pair of other cells: for each pair (a, b) and
-values va, vb, the cell is at least va + vb + 1 when a is at least va and b
-at least vb, and no such pair reaches n - 1 or more.
+Variables: `x[p, d]`, cell p holds digit d; and the order encoding `o[p, v]`,
+cell p holds at least v (v = 1..n-1).
 
 Three redundant clause families, each kept by every isofill grid: a cell
 shares its digit with an orthogonal neighbour; two regions never take the
 two diagonals of a 2x2; and two cells n or more steps apart never share a
 digit, since a region of n connected cells spans at most n - 1 steps.
 
-Connectivity by a propagator in CaDiCaL (IPASIR-UP, PySAT's
-`connect_propagator`), after U-Bahn's `_Watcher` (`finders/ubahn/hybrid_sat.py`).
-It watches every `x` literal; on each `propagate`, for each digit whose
-literals changed, `connectivity.c` grows a component from each cell set to
-the digit through the cells not ruled out for it. A component short of n
-cells, or two components that both hold set cells, is refused by a clause:
-not that set cell (or not both), or some cell next to the component takes
-the digit. The propagator forces no literals: forcing them was 2.6 times
-slower over 12 boards. On those boards (10 grids each, one core) the run took
-59.5 s in total, against 304.6 s for a distance encoding (every cell of a
-digit within n - 1 steps of the digit's first cell) and 10.6 s for no
-connectivity at all. Both connectivity encodings count every 4x4 and 5x5
-grid, 2,808 and 480,720.
+Connectivity is a propagator in CaDiCaL (IPASIR-UP), after U-Bahn's `_Watcher`
+(`archive/finders/ubahn-hybrid-engines/hybrid_sat_propagator.py`). It forces
+no literals: forcing them was 2.6 times slower over 12 boards. On those
+boards (10 grids each, one core) the run took 59.5 s in total, against
+304.6 s for a distance encoding and 10.6 s for no connectivity at all. Both
+connectivity encodings count every 4x4 and 5x5 grid, 2,808 and 480,720. Lazy
+cuts stay as a safety net; with the propagator none fires.
 
-Lazy cuts stay as a safety net: each full assignment is flood filled per
-digit, and a component C of digit d short of n cells gets a cut, not all
-of C is d or some cell next to C is d. With the propagator none fires.
-
-`connectivity.c` is built with the system `gcc` on first import, or when it
-is newer than the build, into the git-ignored `target/` beside this file
-(`finders/hunt/c_library.py`). Boards up to 11x11 (cells as bits of a
-128-bit mask).
-
-The solver is incremental, so learned clauses stay for the next solve.
-`second_to(target)` is the uniqueness answer for a known grid: one solve with
-that grid forbidden.
+Boards up to 11x11 (cells as bits of a 128-bit mask). `second_to(target)` is
+the uniqueness answer for a known grid: one solve with that grid forbidden.
 """
 
 import ctypes
@@ -143,7 +121,6 @@ class _Connectivity(Propagator):
                     self.dirty.add(d)
 
     def _wall(self, comp, d):
-        """The literals `x[q, d]` of the cells next to `comp`."""
         n = self.n
         around = (
             ((comp << 1) & self.not_left)
@@ -209,7 +186,6 @@ class SatIsofill:
             for d, e in itertools.combinations(range(n), 2):
                 add([-x[p, d], -x[p, e]])
             for v in range(1, n):
-                # o[p, v] <-> some digit >= v
                 add([-o[p, v], *[x[p, d] for d in range(v, n)]])
                 for d in range(v, n):
                     add([-x[p, d], o[p, v]])
@@ -231,12 +207,10 @@ class SatIsofill:
                     for f in range(n):
                         if e != f:
                             add([-x[a, e], -x[dd, e], -x[b, f], -x[cc, f]])
-        # A region of n connected cells spans at most n - 1 steps.
         for p, q in itertools.combinations(cells, 2):
             if abs(p[0] - q[0]) + abs(p[1] - q[1]) >= n:
                 for d in range(n):
                     add([-x[p, d], -x[q, d]])
-        # Connectivity in full: the propagator, watching every `x`.
         self.connectivity = _Connectivity(n, x)
         self.solver.connect_propagator(self.connectivity)
         for v in x.values():
@@ -252,7 +226,6 @@ class SatIsofill:
             self.add_line(line)
 
     def _at_least(self, p, v):
-        """The literal `cell p >= v`, or None for v <= 0 (always true)."""
         return None if v <= 0 else self.o[p, v]
 
     def add_line(self, line, switch=None):

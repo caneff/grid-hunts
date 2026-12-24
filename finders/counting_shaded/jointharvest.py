@@ -1,4 +1,4 @@
-"""counting shaded, all visible and connected: enumerate joint seeds, keep the unique ones.
+"""counting shaded, all visible and connected: draw joint seeds, keep the unique ones.
 
     uv run finders/counting_shaded/jointharvest.py --seconds 1800 --min-shaded 20 --out DIR
 
@@ -9,11 +9,11 @@ is the joint one -- digits, shaded cells, the all-visible link, flow connectivit
 so every shape it returns is connected, admissible and solvable by
 construction. `joint.py --maximize` proves the ceiling is 26 shaded cells.
 
-Each shape is checked with the counter, then forbidden exactly so the next
-solve returns a different one. A non-unique shape is also handed to the C climb
-(which enforces connectivity itself) as a local-search start, since the first
-optimal shape found came in at 2 solutions -- near misses are common and cheap
-to repair.
+Each solve gets fresh random weights, so it returns a different shape; nothing
+is forbidden. Every shape is also handed to the C climb (which enforces
+connectivity itself) as a local-search start unless --no-climb, since the
+first optimal shape found came in at 2 solutions -- near misses are common and
+cheap to repair.
 """
 
 import argparse

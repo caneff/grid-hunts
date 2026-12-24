@@ -1,12 +1,6 @@
-"""The U-Bahn baseline measurement (#777), black-box on a 4x4 board.
-
-`measure` must account for every seed exactly once, agree seed by seed with
-the finder's own `propose` (so the measured step is the finder's step, not a
-copy of it), and dedupe the way the hunt driver does. `report` must label a
-count a timeout stopped as capped. A few seconds in all.
-
-    uv run pytest finders/ubahn/test_ubahn_measure.py
-"""
+"""The U-Bahn baseline measurement (#777), black-box on a 4x4 board. `measure`
+must agree seed by seed with the finder's own `propose`, so the measured step
+is the finder's step, not a copy of it."""
 
 import contextlib
 import io
@@ -26,7 +20,6 @@ from ubahn_finder import UbahnFinder
 # and one not unique.
 SEEDS = range(60)
 
-# A tally, not a measurement: the report's own words.
 Outcome = measure_baseline.Outcome
 
 

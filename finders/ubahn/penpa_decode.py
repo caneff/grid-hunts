@@ -1,10 +1,6 @@
 """A Penpa+ link read back, for the tests of `penpa.py` (#774, #795, #24).
-
 Written from the note's § 1.2 (docs/research/2026-10-10-u-bahn-penpa-link.md)
-and sharing no code with `penpa.py`: it inflates a link, undoes the
-abbreviation table in reverse order and reads the layers. Standard library
-only; no check runs on import.
-"""
+and sharing no code with `penpa.py`."""
 
 import base64
 import json

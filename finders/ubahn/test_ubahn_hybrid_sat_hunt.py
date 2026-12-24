@@ -1,14 +1,6 @@
-"""The hybrid finder's CLI on its PySAT engine (#784, #785), black-box.
-
-`test_ubahn_hybrid_hunt.py` is the CLI's own test, on this same engine. This
-one runs the hunt and `classify` again with `--engine pysat-lazy`: every example must be one of the brute force's valid hybrid grids for
-its conditions and pass the hunt's own `verify`, which is the solver-free
-rule reader, and `classify` must give the decision log's words for five
-conditions of its table, § Hybrid (`test_ubahn_hybrid_sat.py` holds the rest).
-One CaDiCaL thread; about eight seconds an engine.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_sat_hunt.py
-"""
+"""The hybrid finder's CLI on its PySAT engine (#784, #785), black-box: the
+hunt and `classify` with `--engine pysat-lazy`, on five conditions of the
+decision log's table, § Hybrid (`test_ubahn_hybrid_sat.py` holds the rest)."""
 
 import json
 import sys
@@ -129,8 +121,8 @@ def test_the_hunt_exits_0_stderr():
             f"infeasible ({reasons})"
         )
 
-    # Five rows only; every circle condition on both engines is held in
-    # `test_ubahn_hybrid_sat.py`'s table.
+    # Five rows only; `test_ubahn_hybrid_sat.py`'s table holds every circle
+    # condition.
     for flags, word, said in (
         ([], "not_unique", "more than one grid"),
         (["--circles", "c1:turn r2c4"], "unique", "exactly one grid"),

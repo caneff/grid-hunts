@@ -1,10 +1,9 @@
 """The one loader for a C helper a finder compiles at run time (#144).
 
-`load(src, so)` returns a `ctypes.CDLL` for `so`, first building it with the
-system `gcc` when it is missing or older than `src`. Suites run side by side,
-so a build goes to its own temp file beside `so` and is renamed into place:
-`os.replace` is atomic, and no process loads a half-written library. No `gcc`,
-or a build that fails, raises `CBuildError` naming gcc and its stderr."""
+`load(src, so)` returns a `ctypes.CDLL` for `so`, built with the system `gcc`
+when missing or older than `src`. Suites run side by side, so a build goes to
+a temp file beside `so` and is renamed into place: no process loads a
+half-written library. No `gcc`, or a build that fails, raises `CBuildError`."""
 
 import ctypes
 import os
@@ -41,5 +40,4 @@ def _build(src, so, flags, libs):
     except subprocess.CalledProcessError as error:
         raise CBuildError(f"gcc failed building {src.name}:\n{error.stderr}") from error
     finally:
-        # Gone after a successful replace; left behind by a failed build.
         Path(partial).unlink(missing_ok=True)

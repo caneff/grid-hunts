@@ -1,23 +1,13 @@
-"""The hybrid finder's `fewest-markings` (spec #29, #30), black-box on the
-4x4 board, on each engine that takes markings.
+"""The hybrid finder's `fewest-markings` (spec #29, #30), black-box on the 4x4
+board, on each engine that takes markings.
 
-`fewest-markings` classifies every set of Battenberg markings of one size
-under the negative constraint before any set of the next size, and stops at
-the first size with a set that leaves exactly one grid. Under the negative
-constraint a grid meets a set of markings exactly when the set is its
-checkerboard windows, so the brute force's 18 grids give every answer here
-with no solver: the minimum, the unique sets of that size and each size's
-counts. Then the examples it writes, a rerun of a stopped run, a time limit
-reached, the size cap, mirror sets, the workers and the refusals.
+Under the negative constraint a grid meets a set of markings exactly when the
+set is its checkerboard windows, so the brute force's 18 grids give every
+answer here with no solver: the minimum, the unique sets of that size and each
+size's counts. The two-worker run is the only witness `--workers` has.
 
-One CaDiCaL thread a process, two processes in the two-worker run, which
-is the only witness `--workers` has.
-
-A slow test, outside the gate: `just test-slow` runs it (its `slow`
-mark). Its time on one core is in
-`docs/research/2026-10-22-ubahn-suite-times.md`.
-
-    uv run pytest finders/ubahn/test_ubahn_fewest_markings.py
+A slow test, outside the gate: `just test-slow` runs it (its `slow` mark). Its
+time on one core is in `docs/research/2026-10-22-ubahn-suite-times.md`.
 """
 
 import json
@@ -42,8 +32,6 @@ from verified_io import read_verified
 
 FINDER = HERE / "hybrid_finder.py"
 BOARD = ["--rows", "4", "--cols", "4", "--timeout", "20"]
-# A 4x4 board's windows (decision log, § Hybrid: Battenberg markings, the 4x4
-# answers).
 WINDOWS = 33
 WORDS = ("unique", "not_unique", "infeasible", "timeout")
 
@@ -282,7 +270,6 @@ def test_the_fewest_markings_search():
                 f"and no set is solved twice ({len(after) - kept} lines added)"
             )
             if label == "before a mirror's line":
-                # The lost mirror is an untried set: solved on its own, one solve.
                 lost = json.loads(whole[paired])
                 (again_line,) = [
                     line for line in tried if line["windows"] == lost["windows"]
@@ -358,8 +345,6 @@ def test_the_fewest_markings_search():
                 f"{label}: refused, exit 2, naming the file and the line "
                 f"({r.stderr.strip()[-70:]!r})"
             )
-        # A log from before the run log (#134) opens with {"config": ...}, not
-        # {"run_config": ...}: refused for that cause, not as "not a run log".
         old_log = Path(d) / "pre-134"
         old_log.mkdir()
         old_head = json.dumps({"config": json.loads(whole[0])["run_config"]}) + "\n"

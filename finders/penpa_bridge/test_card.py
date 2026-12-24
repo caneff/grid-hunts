@@ -1,11 +1,7 @@
-"""The card in real Penpa+ under Playwright (#255): serves the `docs/` of the
-two pinned penpa-edit commits from `node_modules` (with the desk's `addCard`
-and, `-floating`, without), starts the receiver and runs `card.browser.mjs`. A
-worktree with no `node_modules` uses the primary checkout's. It downloads
-nothing; a missing or stale install fails, naming the one-time command.
-
-    uv run pytest finders/penpa_bridge/test_card.py
-"""
+"""The card in real Penpa+ under Playwright (#255), on the `docs/` of the two
+pinned penpa-edit commits in `node_modules`. A worktree with no `node_modules`
+uses the primary checkout's. It downloads nothing; a missing or stale install
+fails, naming the one-time command."""
 
 import json
 import os
@@ -25,7 +21,6 @@ from test_bridge_server import start
 
 
 def install_folder():
-    """The folder whose install the test uses: this checkout's, else the primary's."""
     if (HERE / "node_modules").exists():
         return HERE
     git_dir = subprocess.run(
@@ -47,7 +42,6 @@ PINS = ("penpa-edit", "penpa-edit-floating")
 
 
 def installed():
-    """Whether node_modules holds what package.json pins."""
     wanted = json.loads((HERE / "package.json").read_text())["devDependencies"]
     try:
         have = json.loads((MODULES / ".package-lock.json").read_text())["packages"]
@@ -66,7 +60,6 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 def serve(pin):
-    """A server of one pinned commit's page."""
     docs = MODULES / pin / "docs"
     pages = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=docs))
     threading.Thread(target=pages.serve_forever, daemon=True).start()
@@ -78,7 +71,6 @@ def url_of(pages):
 
 
 def free_port():
-    """A port with nothing on it, for the receiver the test starts later."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]

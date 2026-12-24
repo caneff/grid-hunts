@@ -1,23 +1,12 @@
-"""Every file a hunt writes, and every read of one (spec #115).
+"""Every file a hunt writes, and every read of one (spec #115), so a hunt
+killed halfway reads the same way for the driver's resume, `summary DIR`,
+`links DIR` and `verify DIR`. A hunt directory holds append-only JSONL logs
+(`examples.jsonl`, `progress.jsonl`), JSON files written whole (`run.json`,
+`summary.json`, `state.json`), pictures and a lock.
 
-A hunt directory holds append-only JSONL logs (`examples.jsonl`,
-`progress.jsonl`), JSON files written whole (`run.json`, `summary.json`,
-`state.json`), pictures and a lock. This module owns them all so a hunt killed
-halfway reads the same way for the driver's resume, `summary DIR`, `links DIR`
-and `verify DIR`.
-
-- `acquire_lock` / `release_lock`: one non-blocking `flock` on `DIR/.lock`.
-- `open_log`, `read_log`, `rewrite_log`: a kill can only leave the last line of
-  a log half-written, so a read drops an unreadable last line and refuses any
-  other unreadable line, naming the file and the line.
-- `read_logs`, `read_examples`: the progress events and examples as a resume
-  reads them, the k-th "example" event paired with the k-th example.
-- `write_text_atomic`, `write_json_atomic`, `write_image_atomic`: write a
-  temp file and rename it over the target; a failure leaves the old file and
-  removes the temp file.
-- `swap_dir`: write a whole directory beside the target, then swap it in.
-- `run_log(path, config)`: a locked JSONL log for any search, keyed by the
-  config it was started with, that resumes where a kill stopped.
+A kill can only leave the last line of a log half-written, so a read drops an
+unreadable last line and refuses any other, naming the file and the line.
+Files written whole go through a temp file and a rename.
 """
 
 import contextlib
@@ -63,10 +52,9 @@ def release_lock(fd):
 
 def read_log(path, missing_ok=False):
     """`(lines, records)` of the JSONL log at `path`: each line with its
-    newline, and the parsed object. A last line that does not parse is a
-    kill's half-written write and is dropped; any other line that does not
-    parse raises HuntFileError naming the file and the line. A missing file
-    raises it too, unless `missing_ok`, which reads it as empty."""
+    newline, and the parsed object. An unparseable last line is a kill's
+    half-written write and is dropped; any other raises HuntFileError naming
+    the file and the line, as does a missing file unless `missing_ok`."""
     path = Path(path)
     if not path.is_file():
         if missing_ok:
@@ -116,15 +104,12 @@ def _confirmed(events):
 
 
 def read_logs(out, stateful=False):
-    """`(events, examples)` of the hunt in `out` as a resume reads them: the
-    progress events and the example records, torn tails dropped. A kill leaves
-    at most the last events ahead of examples.jsonl, and those seeds rerun, so
-    trailing events whose example line is missing are dropped; an example line
-    past the last "example" event is dropped too, since no event confirms it.
-    A stateful finder's resume also reruns every seed past the one state.json
-    last saved (all of them when it has not saved yet), so those events are
-    dropped too. A state.json marks the hunt stateful; `stateful=True` covers
-    a kill before the first save, when there is none yet."""
+    """`(events, examples)` of the hunt in `out` as a resume reads them, torn
+    tails dropped: trailing events whose example line is missing, an example
+    past the last "example" event, and, for a stateful finder, every event past
+    the seed state.json last saved (all of them before its first save). A
+    state.json marks the hunt stateful; `stateful=True` covers a kill before
+    the first save."""
     out = Path(out)
     _, examples = read_log(out / "examples.jsonl")
     _, events = read_log(out / "progress.jsonl")
@@ -133,7 +118,6 @@ def read_logs(out, stateful=False):
     state_seed = read_json(state_path).get("seed") if state_path.exists() else None
     while events and (
         _confirmed(events) > len(examples)
-        # A missing "seed" reads as ahead of any state, as the resume does.
         or (
             stateful
             and (
@@ -167,8 +151,6 @@ def read_json(path):
 
 
 def _write_atomic(path, write):
-    """`write(temp_path)` then rename it over `path`; a failure removes the
-    temp file and leaves `path` as it was."""
     path = Path(path)
     tmp = path.with_name(path.name + ".tmp")
     try:
@@ -193,15 +175,12 @@ def write_image_atomic(path, image):
 
 
 def swap_dir(target, write):
-    """Replace the directory `target` with the one `write(directory)` fills.
-    It is filled beside `target` first, then swapped in by two renames: the old
-    directory moves to `<target>.old`, the new one to `target`. A kill before
-    the first rename leaves the old set, after the second the new one, and
-    between them neither (the old set sits in `<target>.old`); a rerun
-    converges, sweeping the scratch a kill left, so the old set is then gone
-    and the rerun writes the whole new one. A failure in `write` removes the
-    new directory and leaves `target` as it was; a failed removal of the
-    scratch raises."""
+    """Replace the directory `target` with the one `write(directory)` fills,
+    built beside it and swapped in by two renames through `<target>.old`. A
+    kill between the renames leaves neither set at `target` (the old one sits
+    in `<target>.old`); a rerun sweeps the scratch and writes the whole new
+    set. A failure in `write` leaves `target` as it was; a failed removal of
+    the scratch raises."""
     target = Path(target)
     new = target.with_name(target.name + ".tmp")
     old = target.with_name(target.name + ".old")

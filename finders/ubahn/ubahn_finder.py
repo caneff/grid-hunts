@@ -1,36 +1,27 @@
 """The U-Bahn finder on the shared hunt protocol (#773): pure U-Bahn, every
 outside number given.
 
-One seed samples one network from the flow model, steered by the seed's own
-random order and polarity over the edges, on one worker so a seed gives the
-same network every run. The network's full set of outside numbers is then
-proved to have no other network (solve, forbid, re-solve) on PySAT's CaDiCaL
-(`sat_model.uniqueness`, one thread whatever `--workers` says). A seed whose
-network is not unique is `Empty("not unique")`, a capped solve
-`Empty("timeout ...")`.
+One seed samples one network from the flow model, on one worker so a seed gives
+the same network every run. Its full set of outside numbers is then proved to
+have no other network on PySAT's CaDiCaL (`sat_model.uniqueness`, one thread
+whatever `--workers` says). `verify` re-reads the network with `network.py`,
+which states the rules without the model, and re-proves uniqueness on CP-SAT
+with the spanning-tree encoding (`model.uniqueness`), so every hit is checked
+by two engines.
 
-`verify` re-reads the network with `network.py`, which states the rules
-without the model (dead ends, flood fill, the condition by counting), and
-re-proves uniqueness on CP-SAT with the spanning-tree encoding
-(`model.uniqueness`), so every hit is checked by two engines.
-
-Conditions are finder rules passed as flags. The one so far:
-`--exactly N:KIND:rK` (or `cK`), exactly N of a kind in a row or column;
-KIND is turn, straight, branch, cross, or blank for the cells with no arm.
+Conditions are finder rules passed as flags. The one so far: `--exactly
+N:KIND:rK` (or `cK`), exactly N of a kind in a row or column; KIND is turn,
+straight, branch, cross, or blank for the cells with no arm.
 
     uv run finders/ubahn/ubahn_finder.py --out DIR --seeds 0:50 --workers 1 \\
         --rows 6 --cols 6 --exactly 2:cross:r2 --timeout 60
     uv run finders/ubahn/ubahn_finder.py verify DIR
-
-`links DIR [--blank-number]` is the driver's `links DIR` with this finder's
-`link_text`: a Penpa+ link per verified example, to
-`DIR/links/<seed>.txt` (#774, `penpa.py`), the outside numbers cross, branch,
-straight, turn from the outside in; `--blank-number` adds a fifth, outside the
-cross, for the blank cells. A rerun replaces every link file there.
-
     uv run finders/ubahn/ubahn_finder.py links DIR [--blank-number]
 
-The driver's flags (`--out`, `--seeds`, `--workers`, ...) are its own
+`links` writes a Penpa+ link per verified example to `DIR/links/<seed>.txt`
+(#774, `penpa.py`); `--blank-number` adds a fifth outside number, outside the
+cross, for the blank cells. A rerun replaces every link file there. The
+driver's flags (`--out`, `--seeds`, `--workers`, ...) are its own
 (finders/hunt/driver.py).
 """
 
@@ -65,8 +56,6 @@ class Candidate(NamedTuple):
 
 
 def board_symmetry(rows, cols):
-    """The maps a grid of kinds dedupes under: D4 on a square board, else the
-    four that keep the shape (identity, two reflections, half turn)."""
     if rows == cols:
         return D4
     return [
@@ -82,8 +71,7 @@ def board_symmetry(rows, cols):
 
 
 class UbahnFinder:
-    """The U-Bahn finder: samples a network, proves its outside numbers unique
-    and renders the Penpa+ link; a caller runs it through the hunt driver."""
+    """The U-Bahn finder; a caller runs it through the hunt driver."""
 
     def __init__(
         self,
@@ -188,8 +176,7 @@ class UbahnFinder:
         return network.kind_grid(candidate.network, candidate.rows, candidate.cols)
 
     def link_text(self, candidate):
-        """The Penpa+ link of a hit (`hunt links DIR`, #774), with the fifth
-        outside number when `blank_number` is set."""
+        """The Penpa+ link of a hit (`hunt links DIR`, #774)."""
         rows, cols, found, _ = candidate
         return penpa.link(rows, cols, found, self.blank_number)
 

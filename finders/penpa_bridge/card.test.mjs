@@ -1,5 +1,3 @@
-// The card's one send (card.mjs): the request it posts, what it writes and
-// what it says, with a fake `fetch` and a fake `pu`.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as genre from '../ubahn/thermo_page.mjs'

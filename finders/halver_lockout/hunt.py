@@ -2,15 +2,10 @@
 empty 9x9, no givens and no given halvers, until it has exactly one
 (digits, halvers) solution.
 
-The loop, its ranking, `verify`, `summary` and the CLI are the shared
-target-grid hunt (`finders/halver/halver_hunt.py`, whose docstring states
-them); this module gives it the lockout line type and the empty board.
-`verify` re-reads a hit with `brute.py`, the C backtracking search. `record`
-writes the line table and the solution (digits and halvers); `links DIR`
-mints a SudokuMaker short link (`short_link.mint`) of an empty 9x9 with the hit's
-lines as lockout lines (type 407) with `"solverIgnored": true`, so
-SudokuMaker, which knows nothing about halvers, does not mark the answer
-wrong. Nothing else is entered.
+The loop is the shared target-grid hunt (`finders/halver/halver_hunt.py`,
+whose docstring states it). `verify` re-reads a hit with `brute.py`. `links DIR` mints a record's link: an empty 9x9 with the hit's
+lines as lockout lines (type 407) with `"solverIgnored": true`, so SudokuMaker, which knows nothing about
+halvers, does not mark the answer wrong.
 
     uv run finders/halver_lockout/hunt.py --out DIR --seeds 0:3
     uv run finders/halver_lockout/hunt.py verify DIR

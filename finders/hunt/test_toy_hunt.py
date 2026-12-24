@@ -1,11 +1,4 @@
-"""A fresh toy hunt through the `hunt` CLI, black-box (#484).
-
-Runs finders/hunt/toy_finder.py as a subprocess and checks only what a
-caller of the hunt CLI can see: exit code, the four output files, and their
-contents -- never an internal of driver.py or toy_finder.py.
-
-    uv run pytest finders/hunt/test_toy_hunt.py
-"""
+"""A fresh toy hunt through the `hunt` CLI, black-box (#484)."""
 
 import json
 import subprocess
@@ -63,7 +56,6 @@ def test_exit_code_0_stderr():
             "progress.jsonl has one seed_done event per seed in the range"
         )
 
-        # Recheck toy_finder.py's even-count rule against every line written.
         all_even = all(sum(ex["grid"]) % 2 == 0 for ex in examples)
         assert all_even, "no rejected (odd-count) candidate reached examples.jsonl"
 
@@ -75,10 +67,8 @@ def test_exit_code_0_stderr():
 
 def test_an_out_holding_examples_jsonl_but_no_run_json_is():
     with tempfile.TemporaryDirectory() as tmp:
-        # An --out that holds a hunt's output file but no run.json is not a
-        # hunt this driver can resume, and it is not empty: the hunt refuses
-        # (exit 2, naming the file) and leaves what is there untouched, instead
-        # of appending to someone's examples.jsonl (#669).
+        # Refused, not resumed: the hunt would otherwise append to someone else's
+        # examples.jsonl (#669).
         out = Path(tmp) / "hunt-out"
         out.mkdir()
         occupant = out / "examples.jsonl"
@@ -102,10 +92,8 @@ def test_an_out_holding_examples_jsonl_but_no_run_json_is():
 
 def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
     with tempfile.TemporaryDirectory() as tmp:
-        # A second hunt on an --out whose first hunt is still running must
-        # refuse and leave the first one's output alone. The first is slow and
-        # the second starts only once the first's progress.jsonl exists, so the
-        # overlap is certain.
+        # The first hunt is slow and the second starts only once the first's
+        # progress.jsonl exists, so the overlap is certain.
         out = Path(tmp) / "hunt-out"
         argv = [sys.executable, str(SLOW_FINDER), "--out", str(out), "--seeds", "0:400"]
         first = subprocess.Popen(
@@ -143,8 +131,6 @@ def test_the_refused_hunt_wrote_nothing_each_seed_appears_once():
 
 def test_empty_range_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # An empty seed range is a completed hunt that found nothing, not an
-        # error: all four files exist, summary.json's counts zero.
         out = Path(tmp) / "hunt-out"
         result = subprocess.run(
             [sys.executable, str(TOY_FINDER), "--out", str(out), "--seeds", "5:5"],
@@ -165,11 +151,9 @@ def test_empty_range_exits_0_stderr():
 
 def test_a_finder_with_a_partial_symmetry_group_refuses():
     with tempfile.TemporaryDirectory() as tmp:
-        # A finder whose declared symmetry group isn't closed under composition
-        # ([identity, rotate90] on a 2x2 board is missing rotate180 and
-        # rotate270) must be refused before any output file exists (#508) --
-        # not partway through the seed loop, on the first candidate that
-        # reaches canonical_key.
+        # [identity, rotate90] on a 2x2 board lacks rotate180 and rotate270. The
+        # refusal must come before any output file exists (#508), not on the first
+        # candidate that reaches canonical_key.
         out = Path(tmp) / "hunt-out"
         bad_finder_script = f"""
 import sys
@@ -208,7 +192,6 @@ sys.exit(run(PartialGroupFinder(), sys.argv[1:]))
             text=True,
             env=success_env(),
         )
-        # Exact code 2 and the message: an unrelated crash also exits nonzero.
         check_refusal(
             "a finder with a partial symmetry group refuses",
             result,
@@ -219,9 +202,6 @@ sys.exit(run(PartialGroupFinder(), sys.argv[1:]))
 
 def test_a_typo_d_string_symmetry_refuses():
     with tempfile.TemporaryDirectory() as tmp:
-        # A typo'd string symmetry (e.g. "d4" instead of dedupe.D4) must not
-        # slip past the pre-flight gate and reach `canonical_key` uncaught
-        # mid-loop, after output already exists.
         out = Path(tmp) / "hunt-out"
         typo_finder_script = f"""
 import sys
@@ -268,12 +248,9 @@ sys.exit(run(TypoSymmetryFinder(), sys.argv[1:]))
 
 def test_a_symmetry_group_whose_map_length_doesn_t_match_key():
     with tempfile.TemporaryDirectory() as tmp:
-        # A structurally valid, closed custom group (#511's own checks all pass)
-        # whose maps are simply the wrong length for the finder's real key()
-        # must not reach canonical_key uncaught mid-loop, after run.json and
-        # summary.json already exist (#509). validate_group derives n from the
-        # maps (4) and never sees the 9-cell key, so only canonical_key catches
-        # it.
+        # A valid, closed custom group whose maps are the wrong length for the
+        # finder's real key() (#509). validate_group derives n from the maps (4) and
+        # never sees the 9-cell key, so only canonical_key catches it.
         out = Path(tmp) / "hunt-out"
         mismatched_length_script = f"""
 import sys
@@ -380,10 +357,6 @@ sys.exit(run(GeneratorSymmetryFinder(), sys.argv[1:]))
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # A ValueError raised by the finder's own key() -- nothing to do with
-        # the symmetry group -- must not be relabelled a symmetry failure and
-        # must not have its output silently removed: finder.key() is called
-        # outside the try that catches canonical_key's ValueError.
         out = Path(tmp) / "hunt-out"
         finder_bug_script = f"""
 import sys
@@ -436,9 +409,6 @@ sys.exit(run(FinderOwnBugFinder(), sys.argv[1:]))
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # The built-in D4 group raising on a non-square grid is a separate,
-        # out-of-scope bug (#509 is about custom groups only) -- it must not be
-        # caught and relabelled "invalid symmetry group".
         out = Path(tmp) / "hunt-out"
         d4_mismatch_script = f"""
 import sys
@@ -484,10 +454,6 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # A --out that already holds content this run didn't write (and that
-        # isn't one of the four hunt output files) must survive a symmetry
-        # refusal: cleanup removes only what this run itself may have created,
-        # never a blanket rmtree of the whole directory.
         out = Path(tmp) / "hunt-out"
         out.mkdir()
         sentinel = out / "notes.txt"
@@ -526,15 +492,9 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # A symmetry mismatch that surfaces on a *resume*, not a fresh hunt,
-        # must not delete a prior attempt's genuine completed results -- only
-        # this attempt's own output, if any. Hand-
-        # built the same way test_hunt_resume.py hand-corrupts its resume
-        # fixtures: a completed, confirmed seed 0 (matching progress.jsonl and
-        # examples.jsonl, the way an uninterrupted prior run would leave them)
-        # and an untouched seed 1, so resuming over the same 2-seed range must
-        # reprocess only seed 1 -- with a finder whose key() no longer matches
-        # the declared group.
+        # A symmetry mismatch on a resume must not delete the earlier run's results.
+        # Seed 0 is done and seed 1 is not, so the resume probes only seed 1, with
+        # a finder whose key() does not fit the declared group.
         out = Path(tmp) / "hunt-out"
         out.mkdir()
         argv = ["--out", str(out), "--seeds", "0:2"]
@@ -585,12 +545,10 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # The symmetry check runs ahead of reconciliation and any write (#525),
-        # so a refused resume leaves every hunt file exactly as the base hunt
-        # produced it. A genuine base hunt supplies the files; progress.jsonl is
-        # then truncated to orphan the one example, so reconciliation would
-        # trim examples.jsonl and rewrite summary.json if the symmetry check did
-        # not refuse first.
+        # The symmetry check runs before reconciliation and any write (#525).
+        # progress.jsonl is truncated to orphan the one example, so reconciliation
+        # would trim examples.jsonl and rewrite summary.json if the check did not
+        # refuse first.
         out = Path(tmp) / "hunt-out"
         valid_script = f"""
 import sys
@@ -626,7 +584,7 @@ sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
             f"{base.stderr[-300:]})"
         )
 
-        (out / "progress.jsonl").write_bytes(b"")  # orphan the one example
+        (out / "progress.jsonl").write_bytes(b"")
 
         snapshot = {
             name: (out / name).read_bytes()
@@ -668,10 +626,9 @@ def test_resuming_a_reconcilable_away_done_seed_into_a_symmetry():
         # leave un-done (#525), not a raw read of progress.jsonl. Seed 0 is
         # marked done with an example that examples.jsonl lacks, so
         # reconciliation un-dones it; only its candidate misfits the group. A
-        # probe using the raw done set checks seed 1 and passes. The two
-        # `randint` draws below are `random.Random(0)`/`random.Random(1)`'s
-        # own first draw -- the only way `propose` can tell seeds apart, since
-        # it only ever sees an already-seeded `rng`, never the seed itself.
+        # probe using the raw done set checks seed 1 and passes. `propose` tells
+        # seed 0 by `random.Random(0)`'s first draw: it sees a seeded `rng`, never
+        # the seed.
         out = Path(tmp) / "hunt-out"
         out.mkdir()
         argv = ["--out", str(out), "--seeds", "0:2"]
@@ -806,13 +763,11 @@ sys.exit(run(AllDoneStaleShapeFinder(), sys.argv[1:]))
 def test_base_hunt_for_the_live_reference_state_test_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
         # The probe's save_state()/load_state() round-trip must deep-copy: here
-        # save_state returns a live list that propose appends to, so a shallow
-        # snapshot would see the probe's own extra propose() bleed in.
+        # save_state returns a live list that propose appends to.
         #
-        # A base hunt of one seed completes, then state.json is deleted. A
-        # stateful finder with no state.json cannot prove it caught up, so
-        # reconciliation un-dones the seed and the probe's one candidate starts
-        # from an empty log, where a live-reference bug is not masked.
+        # state.json is deleted after the base hunt, so reconciliation un-dones the
+        # seed and the probe starts from an empty log, where a live-reference bug
+        # is not masked.
         out = Path(tmp) / "hunt-out"
         live_reference_script = f"""
 import sys
@@ -864,7 +819,7 @@ sys.exit(run(LiveReferenceStateFinder(), sys.argv[1:]))
             f"base hunt for the live-reference-state test exits 0 (stderr: "
             f"{base.stderr[-500:]})"
         )
-        (out / "state.json").unlink()  # simulate a kill before the save landed
+        (out / "state.json").unlink()
 
         resumed = subprocess.run(
             [

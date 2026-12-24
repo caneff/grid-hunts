@@ -1,8 +1,8 @@
 # The finders are scripts, not a typed package.
 #
 # Deliberately OUT: the rules that would rewrite the scripts' hand-chosen style
-# rather than catch a bug -- ANN (annotate every function), E501 (line length),
-# E701/E702 (the compact one-liner style), S101 (asserts are fine in a script).
+# rather than catch a bug: ANN, E501, E701/E702 (the compact one-liner style),
+# S101.
 #
 # No `ty`: the scripts load their neighbours through a runtime sys.path.insert
 # ty cannot follow.
@@ -14,8 +14,8 @@ extend-exclude = ["archive"]
 select = ["F", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "PTH", "RUF"]
 
 # finders/qqrr/hunt: the hunt drivers keep their run-time shape, so results
-# stay reproducible; only style rules that would rewrite their file and glob
-# handling are waived, not the pyflakes, import, B905 or RUF059 checks.
+# stay reproducible; only style rules that would rewrite them are waived, not
+# the pyflakes, import, B905 or RUF059 checks.
 [lint.per-file-ignores]
 "finders/qqrr/hunt/*.py" = ["SIM115", "PTH", "PERF401", "RUF001", "RUF005"]
 "tests/pants_prelude.py" = ["F821"]
@@ -30,7 +30,6 @@ select = ["F", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "PTH", "RUF"]
     # the hunt it ran.
     "PTH", "SIM102", "SIM103", "SIM108", "SIM109", "SIM115", "PERF401", "RUF005",
     "C401", "C408", "C416", "UP031",
-    # A glyph printed on purpose.
     "RUF001",
     # `strict=` would add a raise the run never had.
     "B905",

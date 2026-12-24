@@ -1,6 +1,4 @@
-# Pants runs the gate's test files (`pants test`, tests/all.sh) with its result
-# cache on, and chooses a narrowed run's suites (tests/all.sh --changed). A code
-# directory's BUILD file is one `code_dir(...)` call (tests/pants_prelude.py).
+# What Pants does for the gate: docs/pants.md.
 [GLOBAL]
 pants_version = "2.34.0"
 backend_packages = ["pants.backend.python"]

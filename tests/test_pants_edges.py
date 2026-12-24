@@ -155,7 +155,6 @@ def imported(src):
 
 @pytest.fixture(scope="module")
 def pants():
-    """Pants's dependency graph of `finders/` and what it warned of."""
     return graph()
 
 
@@ -174,7 +173,6 @@ def py_files():
 
 @pytest.fixture(scope="module")
 def reached(pants, py_files):
-    """Each owned finder source with the files its Pants closure holds."""
     deps = pants[0]
     owned = ((src, owner(deps, src)) for src in py_files)
     return {src: closure(deps, a) - {src} for src, a in owned if a is not None}

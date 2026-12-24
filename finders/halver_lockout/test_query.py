@@ -1,12 +1,8 @@
-"""The lockout finder on the board-question driver (spec #65, #94): `unique`
-on the unique and not-unique fixtures through `finders/query/query.py`, and
-a board `check.py` refuses is refused here too. Each link is the hunt's
-`link_doc` of the board's lines with the solution entered, whatever else the
-board file carries: a board saved without `"solverIgnored"` still links to
-one SudokuMaker leaves out of its own checking.
-
-    uv run pytest finders/halver_lockout/test_query.py
-"""
+"""The lockout finder on the board-question driver (spec #65, #94). Each link
+is the hunt's `link_doc` of the board's lines with the solution entered,
+whatever else the board file carries: a board saved without
+`"solverIgnored"` still links to one SudokuMaker leaves out of its own
+checking."""
 
 import json
 import subprocess

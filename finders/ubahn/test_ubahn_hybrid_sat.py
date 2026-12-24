@@ -1,22 +1,17 @@
-"""The hybrid's PySAT engine against the exhaustive 4x4 answers (#784,
-#785).
+"""The hybrid's PySAT engine against the exhaustive 4x4 answers (#784, #785).
 
-`test_ubahn_brute.py` pins what the brute force finds on the whole 4x4 board:
-18 valid hybrid grids, 8 with the blank strip, 8 with exactly 2 crosses in r2,
-and the class of seven circle conditions. The engine must list the same
-grids and classify each condition the same way. The class words and counts
-below are the decision log's table, § Hybrid, written out again; the grids
-are the brute force's, judged by the solver-free rule reader. Listing the 18
-is also where connectivity is seen at work: the engine adds connectivity cuts.
+`test_ubahn_brute.py` pins what the brute force finds on the whole 4x4 board.
+The engine must list the same grids and classify each condition the same way.
+The class words and counts below are the decision log's table, § Hybrid,
+written out again; the grids are the brute force's, judged by the solver-free
+rule reader.
 
 No 4x4 grid has a circle in an odd region, so the circle rule is then held to
-the rule reader on larger boards: every 5x5 grid with each cell circled
-alone, and grids the engine found at 7x7 and 10x10, where a number cell can
-be circled in an odd region.
+the rule reader on larger boards: every 5x5 grid with each cell circled alone,
+and grids the engine found at 7x7 and 10x10, where a number cell can be circled
+in an odd region.
 
 One CaDiCaL thread; about seventeen seconds.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_sat.py
 """
 
 import random
@@ -80,8 +75,6 @@ def takes(conditions, net):
         )
 
 
-# The 7x7 and 10x10 grids hold what smaller boards do not: a number cell
-# circled in an odd region (c1:branch in one of 3 cells, r8:straight in one of 5).
 BRANCH_OF_3 = [
     "┌┬┬┬─┐ ",
     "├┘├┼┐├┐",
@@ -258,8 +251,6 @@ def test_4x4_no_condition_the_brute_force_counts_18():
 
 
 def test_5x5_bent_three_the_rule_reader_passes_it_with_r1c2():
-    # A circle in an odd region, which no 4x4 grid has. On this 5x5 grid, r1c2 is
-    # a branch in a bent region of three.
     BENT_THREE = network.from_drawing(["┌┬─┬┐", "├┼┬┤│", "│├┘├┤", "├┴┬┼┘", "└─┴┘ "])
     assert (
         hybrid.failures(
@@ -268,8 +259,7 @@ def test_5x5_bent_three_the_rule_reader_passes_it_with_r1c2():
         == []
     ), "5x5 bent three: the rule reader passes it with r1c2 circled"
     engine = "pysat-lazy"
-    # Every 5x5 grid, which no brute force reaches: the rule reader must pass
-    # each one, and the count is the decision log's (§ Hybrid).
+    # The count is the decision log's (§ Hybrid).
     every = set(agrees_with_reader(engine, "5x5, no condition", 5, 31))
     # A circle only ever rules a grid out, so the rule reader's filter of the
     # 31 is the answer.

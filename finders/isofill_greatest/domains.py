@@ -1,18 +1,13 @@
 """Which digits each cell can hold on a board: one SAT query per (cell,
-digit) on one incremental solver, each grid found marking every (cell,
-digit) it shows as possible so most queries are skipped.
+digit) on one incremental solver.
 
     uv run finders/isofill_greatest/domains.py BOARD OUT.json [--time-limit S]
 
 OUT.json holds `{"board": ..., "domains": {"r1c1": [digits], ...},
 "unknown": [[cell, digit], ...]}`; a pair that timed out is kept as possible
 and listed under `unknown`. `SatIsofill(..., domains=...)` takes the result
-as unit clauses (every digit outside a cell's domain is false), which every
+as unit clauses, which every
 grid of the board keeps.
-
-The hunt's entry points (`joint.py`, `pack.py`, `isofill_finder.py`) run this
-on their board before their first solve (`board_domains`); their
-`--domains OUT.json` reads a saved map instead.
 """
 
 import argparse
@@ -64,7 +59,6 @@ def cell_domains(n, lines, time_limit=60.0, seed=0, log=None):
 
 
 def read_domains(path):
-    """The domains a run of this module wrote, keyed by cell."""
     data = json.loads(Path(path).read_text())
     return {parse_cell(k): set(v) for k, v in data["domains"].items()}
 

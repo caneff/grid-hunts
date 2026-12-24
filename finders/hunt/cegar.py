@@ -1,40 +1,24 @@
 """A shared cut loop that will not run an unproven cut rule (#248).
 
-A hunt that refines a master solve with cuts (counterexample-guided: the
-master proposes a candidate, a checker looks for a counterexample, and cuts
-bar what the counterexample shows cannot be an answer) hands this module its
-master, checker and named cut rules as plain callables behind `Engine`, so
-any solver fits. A cut rule that bans one answer too many is invisible in the
-run, and two U-Bahn results were withdrawn for it; so a run does not start
-until each cut rule has passed a brute-force comparison on a small board.
+A cut rule that bans one answer too many is invisible in the run, and two
+U-Bahn results were withdrawn for it; so a run does not start until each cut
+rule has passed a brute-force comparison on a small board.
 
     run(hunt, out, config, search)   -- the entry a hunt's CLI calls
     drive(engine, ...)               -- the loop itself, one pass of rounds
     audit(hunt, seconds, cache)      -- the comparison alone
 
-`run` takes the preflight gate (`driver.preflight_gate`: a long run with no
-`preflight.md` in `out` is stopped, as the driver stops one), the run lock and
-the resumable JSONL log (`hunt_files.run_log`), then the soundness check, and
-only then hands the log to the hunt's own `search`. The check, on the board
-size and oracle the hunt names, lists every answer of the small board and
-compares it with the oracle: with every cut rule on, and again with each rule
-switched off in turn. A mismatch refuses the run (exit 2), naming the cut
-rule and a board it wrongly bans. A pass is cached in `out/cegar-audit.json`,
-keyed by a hash of the rules' code and the rule set, so an unchanged rule is
-not checked again and any change checks it again. The oracle has a time limit
-(`--audit-seconds`, `SECONDS` by default); one that does not finish in it is
-refused with that reason, never compared on a partial list. A checker that
-times out inside the check is refused the same way.
+The check lists every answer of the small board and compares it with the
+hunt's oracle, with every cut rule on and again with each switched off in
+turn. A mismatch refuses the run (exit 2), naming the cut rule and a board it
+wrongly bans. A pass is cached in `out/cegar-audit.json`, keyed by a hash of
+the rules' code and the rule set. An oracle or checker that does not finish
+in `--audit-seconds` is refused, never compared on a partial list.
 
-A hunt also states how many rounds it expects (`--rounds-estimate`, a required
-positive integer: `run` refuses a launch without it, exit 2) and `search`
-passes the `RoundBudget` it is handed to `drive`. The loop prints the estimate
-at launch and each round's seconds, the cuts it added and the running total,
-and logs one `{"round", "seconds", "cuts", "found"}` record per round. Once
-twice the estimate of rounds have run since the run's start or its last find,
-the run stops (exit 2, naming the estimate and the rounds run). A rerun with a
-raised estimate resumes: the round count and the rounds since the last find
-are read back from the log (the hunt resumes its own search state).
+`--rounds-estimate`, a positive integer, is required (exit 2 without it).
+Each round logs one `{"round", "seconds", "cuts", "found"}` record. Once twice the estimate
+of rounds have run since the start or the last find, the run stops (exit 2).
+A rerun with a raised estimate resumes: the counts are read back from the log.
 """
 
 import contextlib
@@ -67,11 +51,11 @@ class Engine(Protocol):
 
     `propose()`: the next candidate, or None when the master has none left.
     `counter(candidate)`: a counterexample (any non-None value), or None when
-    the candidate is an answer; raises TimeoutError when the checker could not
-    decide in time. `cut(candidate, counter)`: bar from the master what the
-    round shows, on every cut rule that is on (`counter` is None for an
-    answer), and return how many cuts it added. `klass(candidate)`: the answer's class, a hashable that the
-    oracle's list uses too (symmetric answers share one)."""
+    the candidate is an answer; raises TimeoutError when undecided in time.
+    `cut(candidate, counter)`: bar what the round shows on every cut rule that
+    is on (`counter` is None for an answer); returns how many cuts it added.
+    `klass(candidate)`: the answer's class, a hashable the oracle's list uses
+    too (symmetric answers share one)."""
 
     def propose(self): ...
     def counter(self, candidate): ...
@@ -119,9 +103,6 @@ class CutHunt:
 
 @dataclass(frozen=True)
 class Refusal:
-    """The check's mismatch: the rule (or `BASE_RULE`), a board it wrongly
-    bans or wrongly lists, and why."""
-
     rule: str
     board: Hashable
     why: str
@@ -129,8 +110,6 @@ class Refusal:
 
 @dataclass(frozen=True)
 class Pass:
-    """One comparison's run: the classes listed, and the rounds it took."""
-
     classes: frozenset
     rounds: int
 
@@ -154,9 +133,8 @@ class BudgetExceeded(Exception):
 class RoundBudget:
     """The run's round count against its estimate. `check` raises
     `BudgetExceeded` once twice the estimate of rounds have run since the
-    start or the last find; `after_round` prints and logs a round. The count
-    is read back from `log.lines`, so a rerun continues it (and one whose
-    budget is spent stops before it runs a round)."""
+    start or the last find. The count is read back from `log.lines`, so a
+    rerun continues it."""
 
     def __init__(self, estimate, log):
         self.estimate = estimate
@@ -213,9 +191,8 @@ def drive(engine, *, deadline=None, on_found=None, budget=None):
     """Rounds until the master has no candidate left: "done"; or "timeout"
     past `deadline` (a `time.monotonic` value) or when the checker times out.
     Returns `(status, rounds)`. `on_found(candidate)` is called for each
-    answer, after its cut. With a `RoundBudget`, each round (its master solve
-    included) is timed, printed and logged, and `BudgetExceeded` is raised
-    when it is spent, before a round that would run past it."""
+    answer, after its cut. A spent `RoundBudget` raises `BudgetExceeded` before
+    a round that would run past it."""
     rounds = 0
     while True:
         if deadline is not None and time.monotonic() >= deadline:
@@ -247,8 +224,6 @@ def _source(item):
 
 
 def audit_key(hunt):
-    """The hash a pass is cached under: every rule's name and code, the
-    engine's shared code, the rule set, the size and the oracle's code."""
     text = json.dumps(
         {
             "hunt": hunt.name,
@@ -267,13 +242,10 @@ def audit_key(hunt):
 
 
 def _pick(classes):
-    """One class of `classes`, the same one each time."""
     return min(classes, key=repr)
 
 
 def _listed(hunt, off):
-    """The run with the rules in `off` switched off, or None when the checker
-    timed out."""
     found = set()
     engine = hunt.build(hunt.audit.size, off)
     status, rounds = drive(engine, on_found=lambda c: found.add(engine.klass(c)))
@@ -283,7 +255,6 @@ def _listed(hunt, off):
 
 
 def _compare(hunt, wanted, runs):
-    """The first mismatch of `runs` with `wanted`, or None."""
     names = [rule.name for rule in hunt.rules]
     every = runs[None].classes
     missing, extra = wanted - every, every - wanted

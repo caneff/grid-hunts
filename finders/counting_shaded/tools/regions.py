@@ -1,5 +1,5 @@
 """Can a 6x6 Latin square be cut into 6 connected 6-cell regions, each holding 1-6?
-Prints every partition (up to relabelling) with cap."""
+Prints the first 3 partitions (up to relabelling) and writes up to 50 to argv[2]."""
 
 import json
 import sys

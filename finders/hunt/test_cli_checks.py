@@ -1,9 +1,3 @@
-"""Pins `cli_checks`: `run_cli` (str arguments, idle load gate, text output),
-`check_refusal` and `read_jsonl`.
-
-    uv run pytest finders/hunt/test_cli_checks.py
-"""
-
 import sys
 from pathlib import Path
 

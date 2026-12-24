@@ -1,10 +1,6 @@
 """Toy finder with its own --parity config, for test_finder_config.py (#491).
 
-`--parity even|odd` picks which shaded-cell count `verify` accepts; some seeds
-come back `Empty`. The script parses the flag and hands the rest of argv to
-`run`; `config` is what run.json records.
-
-    uv run finders/hunt/toy_config_finder.py --out DIR --seeds START:END --parity odd
+uv run finders/hunt/toy_config_finder.py --out DIR --seeds START:END --parity odd
 """
 
 import argparse

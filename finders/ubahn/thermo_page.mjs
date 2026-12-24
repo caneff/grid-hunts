@@ -2,8 +2,6 @@
 // Python module): what a board reads from Penpa+'s `pu`, and which marks an
 // answer draws. The bridge serves it to the page and owns the rest.
 
-// What the card's genre dropdown and header call it, and the puzzle titles
-// that pick it.
 export const label = 'U-Bahn slow thermometers'
 export const title = 'U-Bahn solver'
 export const matchesTitle = (puzzleTitle) => /u-bahn/i.test(puzzleTitle)
@@ -23,10 +21,8 @@ export function read (pu, isMark) {
   })
 }
 
-// A number counts cells of one kind in a row or column.
 export const maxValue = (pu) => Math.max(pu.nx, pu.ny) - STRIPS
 
-// What the board held, for the line under a verdict.
 export const summary = (result) => `thermos: ${result.thermos}, givens: ${result.givens}`
 
 // The edges of the answer's one network (a show-one answer, or a unique one):

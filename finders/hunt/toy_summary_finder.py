@@ -4,8 +4,8 @@ test_summary_links.py (#121).
 Same rule as toy_finder.py (random 4x4 shadings, even-count verifier), plus
 the three hooks a finder may supply: `link_document` (the SudokuMaker
 document of a verified hit), `describe_hit` (its summary wording) and
-`finish` (stamps `finished.txt` when a hunt completes). Two env knobs drive
-the tests, counting `propose` calls from 1 in a fresh process:
+`finish` (stamps `finished.txt` when a hunt completes). Four env knobs drive
+the tests; the first two count `propose` calls from 1 in a fresh process:
 
 - `TOY_EMPTY=timeout:2,infeasible:4` makes those calls return
   `Empty("<reason>: ...")`;

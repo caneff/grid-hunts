@@ -3,12 +3,10 @@
 picture, and a locked directory refuses.
 
 WHAT A GREEN RUN DOES NOT COVER: any real finder's search, hooks or record
-(toy rule, parity verifier, offline fake mint; the real finders migrate in
-#116 and #117), the SIGKILL landing inside a log write (the torn last line is
-injected by hand into a copy), a hunt long enough for load or timing to
-matter, and how a minted link renders in sudokumaker.app.
-
-    uv run pytest finders/hunt/test_spec_115_e2e.py
+(toy rule, parity verifier, offline fake mint), the SIGKILL landing inside a
+log write (the torn last line is injected by hand into a copy), a hunt long
+enough for load or timing to matter, and how a minted link renders in
+sudokumaker.app.
 """
 
 import fcntl
@@ -142,8 +140,6 @@ def test_reference_hunt_exits_0():
         kill_partway(out)
         assert 0 < len(seed_done(out)) < SEEDS, "the kill left a partial hunt"
 
-        # A kill can cut the last log line short; summary and links read
-        # through it as the driver's own resume does.
         torn = Path(tmp) / "torn"
         shutil.copytree(out, torn)
         for name in ("progress.jsonl", "examples.jsonl"):
@@ -177,7 +173,6 @@ def test_reference_hunt_exits_0():
         assert cli("links", str(out)).returncode == 0, "resumed links exit 0"
         assert links(out) == ref_links, "the resumed links equal the uninterrupted ones"
 
-        # render DIR draws each example's own picture.
         from PIL import Image
 
         r = cli("render", str(out))
@@ -207,7 +202,6 @@ def test_reference_hunt_exits_0():
             "the examples are not all the same picture"
         )
 
-        # A locked directory refuses every post-pass and changes nothing.
         before = links(out)
         lock = os.open(out / ".lock", os.O_RDWR)
         fcntl.flock(lock, fcntl.LOCK_EX)

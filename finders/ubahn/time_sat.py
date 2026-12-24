@@ -52,7 +52,6 @@ def fixture_puzzles():
 
 
 def fastest(check, reps):
-    """Raises if two runs of `check()` give different verdicts."""
     results, times = [], []
     for _ in range(reps):
         started = time.perf_counter()

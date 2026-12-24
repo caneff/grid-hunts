@@ -1,23 +1,11 @@
 """Spec #39 end to end, in the gate, on one recorded hit (`hit_fixture.py`):
-
-- Chris's six lines plus the hit's 11 check `unique` with the CP-SAT rule
-  model, and each of his 23 marks holds in that one solution;
-- every added line keeps Chris's shape rules against the lines before it;
-- `record` writes the line table and a short link (minted offline) whose
-  document is exactly his six lines plus the hit's, in
-  his line style, with every entered digit, colour and pencil mark cleared,
-  and `candidate_from_record` reads the record back to the same hit;
-- `verify` passes the hit (the backtracking check finds one solution, the
-  hit's own), and refuses it with an illegal added line, with a solution
-  that is not the backtracking check's, and when its search has no time.
+Chris's six lines plus the hit's 11, its record and link, and `verify`.
 
 What this seam is blind to. Seam: `just check`. Blind to: the slow
 halver/between hunt test (`just test-slow`), a hunt's own output, and how a
 found grid reads once it is built into a puzzle link. So it is blind to
 whether the hunt still finds hits: that is `test_hunt.py`'s job, a full hunt
 run in `just test-slow`.
-
-    uv run pytest finders/halver_between/test_spec_39_e2e.py
 """
 
 import json

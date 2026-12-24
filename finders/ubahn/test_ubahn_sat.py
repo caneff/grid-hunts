@@ -1,8 +1,4 @@
-"""The PySAT uniqueness check against the CP-SAT one and the brute force
-(#776).
-
-    uv run pytest finders/ubahn/test_ubahn_sat.py
-"""
+"""The PySAT uniqueness check against the CP-SAT one and the brute force (#776)."""
 
 import sys
 from pathlib import Path
@@ -85,8 +81,6 @@ def test_a_fixture_entry_reads_as_the_loop_s_own_outside_numbers():
     )
     assert (status, found) == ("timeout", None), f"no time: timeout (got {status})"
 
-    # A time limit too short to finish is a timeout whatever the solver had found
-    # by then, never "unique": the answer is read off the output, not the clock.
     status, found, cuts = sat_model.uniqueness(
         2, 2, network.outside_numbers(loop, 2, 2), time_limit=1e-9
     )

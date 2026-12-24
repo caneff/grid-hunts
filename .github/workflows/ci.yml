@@ -7,25 +7,16 @@ on:
   schedule:
     - cron: "17 3 * * *"
 
-# A newer push or pull-request update on the same ref cancels the run still
-# going for the older one (#187). The schedule gets a group of its own: its ref
-# is the default branch, the same ref a push to main uses, and a push must never
-# cancel the nightly backstop. Nightly runs are a day apart, so they never
-# overlap each other.
+# A newer push or PR update on the same ref cancels the older run (#187). The
+# schedule gets its own group: its ref is the default branch, and a push to
+# main must never cancel the nightly backstop.
 concurrency:
   group: ci-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # A pull request and a push to main run the narrowed gate
-  # (`tests/all.sh --changed`); the schedule runs the full `just check` nightly
-  # as the backstop. A push to main whose run a newer push cancelled is checked
-  # only by the nightly run: the newer run diffs against that push, not past it.
-  # The Pants launcher runs the test suites (`pants test`), serves the
-  # narrowed run's selection and the edge check (pants.toml, docs/pants.md); a
-  # CI run restores Pants's result store from the Actions cache (#302,
-  # docs/pants.md § CI keeps results between runs), and the nightly run passes
-  # `--force` besides.
+  # A push to main whose run a newer push cancelled is checked only by the
+  # nightly run: the newer run diffs against that push, not past it.
   check:
     runs-on: ubuntu-latest
     # The longest run seen was about 6 minutes; a hung suite should not hold the
@@ -45,9 +36,6 @@ jobs:
       - name: uv sync
         run: uv sync
 
-      # The card suites' tools (finders/penpa_bridge/package.json): Playwright,
-      # its browser and the pinned fork. No suite downloads anything, so this
-      # fetches only when the lock changes.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -72,9 +60,6 @@ jobs:
         with:
           gha-cache-key: v0
           named-caches-hash: ${{ hashFiles('pants.toml') }}
-          # Saves and restores Pants's local store (the suites' results) in
-          # the Actions cache; a miss or a failed restore only means a run
-          # with an empty store.
           cache-lmdb-store: "true"
 
       - name: Gate (check)

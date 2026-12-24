@@ -14,8 +14,9 @@ see 2026-09-15-counting-shaded-all-visible.md):
           all given, ≤ 1 unshaded row per band and column per stack);
           one cut per counterexample; Σ g ≤ bound.
   check   sudoku with the shaded cell digits given and the master grid forbidden,
-          fewest cells changed. A second grid Y cuts every (grid, shape) that
-          Y also satisfies: OR over cells of (g[c] ∧ digit[c] ≠ Y[c]).
+          fewest cells changed. A second grid Y differing on cells D cuts every
+          grid that repeats the master grid's equality pattern on D: it needs a
+          shaded cell in D.
 A unique shape tightens the bound to |shape| - 1; cuts stay valid.
 """
 

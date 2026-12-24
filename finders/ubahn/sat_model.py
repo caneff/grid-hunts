@@ -1,19 +1,16 @@
-"""The U-Bahn uniqueness check on PySAT with CaDiCaL (#776), the plain
-finder's proof (#205).
+"""The U-Bahn uniqueness check on PySAT with CaDiCaL (#776), the plain finder's
+proof (#205); `ubahn_finder.py`'s `verify` re-proves each hit on `model.py`.
 
-`ubahn_finder.py`'s `verify` re-proves each hit on `model.py`. One boolean per
-edge, as there; each cell's kind is channelled from its arms by clauses, and
-the outside numbers are cardinality constraints. Connectivity is not encoded:
-the solver hands each full assignment to `LazyCuts.check_model`, which
-flood fills it and, when the network is in several parts, gives back one
-clause per part. Both solves of a uniqueness check run on one solver, so a
-clause added in the first is still there in the second.
+Connectivity is not encoded: the solver hands each full assignment to
+`LazyCuts.check_model`, which gives back one clause per part when the network
+is in several. Both solves of a uniqueness check run on one solver, so a clause
+added in the first is still there in the second.
 
     docs/research/2026-10-10-u-bahn-optimization-queue.md,
     section "PySAT with lazy connectivity cuts"
 
-`hybrid_sat.py`, the hybrid's PySAT engine, builds on `network_rules`,
-`cut_clauses` and the solve helpers here.
+`hybrid_sat.py` builds on `network_rules`, `cut_clauses` and the solve helpers
+here.
 """
 
 import sys
@@ -59,8 +56,6 @@ class LazyCuts(Propagator):
 
 
 class _Connectivity(LazyCuts):
-    """The lazy connectivity check: it sees full assignments only."""
-
     def __init__(self, edge, blank):
         def cuts_of(true):
             on = {e for e, var in edge.items() if var in true}

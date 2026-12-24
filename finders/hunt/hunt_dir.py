@@ -1,5 +1,5 @@
-"""A hunt directory read back: examples by seed, the `links/` beside them
-(#774, #71), and the seeds and verdicts `summary DIR` reports."""
+"""A hunt directory read back: its examples split by verdict, the lines
+`summary DIR` prints, and the files of `links/` (#774, #71)."""
 
 import json
 import re
@@ -52,7 +52,6 @@ def read_hunt(out):
 
 
 def seed_lines(events):
-    """One line per seed that found nothing or was rejected, with why."""
     lines = []
     for e in events:
         if e["outcome"] == "empty":
@@ -85,7 +84,6 @@ def summary_command(argv, summary):
 
 
 def seed_span(events):
-    """`N seeds (first..last)`, or `0 seeds` with none."""
     seeds = sorted(e["seed"] for e in events)
     return f"{len(seeds)} seeds" + (f" ({seeds[0]}..{seeds[-1]})" if seeds else "")
 
@@ -132,11 +130,11 @@ class Wording(NamedTuple):
 
 
 def summary_layout(hunt, wording):
-    """The lines `summary DIR` prints for a `HuntRead`, in one order for every
-    finder: the headline, the outcome line, the unchecked and rejected
-    counts, each non-finding seed's reason, then the hit, unchecked and
-    rejected records as `wording` words them. The verify hint is the driver's
-    `verify DIR` whoever words the rest."""
+    """The lines `summary DIR` prints for a `HuntRead`: the headline, the
+    outcome line, the unchecked and rejected counts (the outcome line after
+    them with `counts_last`), each non-finding seed's reason, then the hit,
+    unchecked and rejected records as `wording` words them. The verify hint is
+    the driver's `verify DIR` whoever words the rest."""
     run, events, hits, unchecked, rejected = (
         hunt.run,
         hunt.events,

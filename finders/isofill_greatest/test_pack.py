@@ -1,7 +1,5 @@
-"""Stage 2 of the two-stage hunt (`pack.py`) on fixed 5x5 targets: the
-saturation check, and the legal line set that makes a target unique. Each hit
-is proved again on CP-SAT (`model.py`), which shares no code with the SAT
-engine the cut loop runs on."""
+"""Each hit is proved again on CP-SAT (`model.py`), which shares no code with
+the SAT engine the cut loop runs on."""
 
 import json
 import subprocess
@@ -30,9 +28,7 @@ def grid(*rows):
     return tuple(tuple(map(int, row)) for row in rows)
 
 
-# Unique under every line of the pool that holds on it.
 UNIQUE = grid("44442", "14222", "11233", "10003", "10033")
-# Not unique even under every line that holds on it.
 SEVERAL = grid("23311", "23311", "22310", "24000", "44440")
 POOL, DIAG = build_pool(N, [], {3}, {3}, ())
 
@@ -42,13 +38,11 @@ def test_saturation():
     assert saturation(N, [], POOL, SEVERAL, cap=3, time_limit=60) == ("several", 3)
     status, _ = saturation(N, [], POOL, UNIQUE, cap=3, time_limit=0)
     assert status == "timeout", status
-    # A domain map that rules the target out leaves no grid at all.
     shut = {(0, 0): set()}
     assert saturation(N, [], POOL, UNIQUE, cap=3, time_limit=60, domains=shut) == (
         "infeasible",
         0,
     )
-    # One grid counted cannot tell unique from several.
     for cap in (0, 1):
         with pytest.raises(ValueError) as caught:
             saturation(N, [], POOL, SEVERAL, cap=cap, time_limit=60)
@@ -56,8 +50,6 @@ def test_saturation():
 
 
 def check_legal_sharing(lines):
-    """Overlap `ends`: a shared cell is an end of both lines. Diagonal lines
-    end at their path's two ends."""
     seen = {}
     for line in lines:
         line_ends = {line[0], line[-1]} if line in DIAG else ends(line)
@@ -139,7 +131,6 @@ def test_refuses_a_bad_target():
 
 
 def test_two_stages():
-    """Stage 1 (`joint.py --overlap any`) writes the target stage 2 reads."""
     with tempfile.TemporaryDirectory() as tmp:
         board, first, second = (Path(tmp) / n for n in ("b.json", "1.jsonl", "2.jsonl"))
         board.write_text(json.dumps({"size": N, "lines": []}))
@@ -154,9 +145,7 @@ def test_two_stages():
                 timeout=600,
             )
             assert run.returncode == 0, run.stderr
-            # Each stage starts with the board's domain map.
             assert "domains: ruled out " in run.stderr, (command[0], run.stderr)
-            # and says how far it is while the map runs.
             assert "domains: 1/125 " in run.stderr, (
                 command[0],
                 run.stderr,

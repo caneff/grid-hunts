@@ -1,13 +1,6 @@
-"""The report command on Chris's board: its six lines leave more than one
-solution, and every one of his 23 marks (the board switch on #39) holds in
-every solution. A mark that does not hold fails this test and goes to Chris;
-the mark is never edited to pass. Then a marks file with one false mark: the
-report says "NOT HELD" for it, with a solution that breaks it, and exits 1.
-Last, a report given no time checks no mark and exits 1: a timeout on the
-board's status is no verdict.
-
-    uv run pytest finders/halver_between/test_report.py
-"""
+"""The report command on Chris's board and his 23 marks (the board switch on
+#39). A mark that does not hold fails this test and goes to Chris; the mark
+is never edited to pass."""
 
 import json
 import subprocess
@@ -38,8 +31,6 @@ def refused(text, why):
     assert why in done.stderr, (why, done.stderr)
 
 
-# The verdict lines come from halver_report.report_marks: a mark with no verdict in the
-# time limit reads TIMEOUT, never held, and the exit is 1.
 sys.path.insert(0, str(HERE.parent / "halver"))
 
 # isort: split

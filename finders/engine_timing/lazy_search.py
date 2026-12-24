@@ -1,15 +1,8 @@
-"""A PySAT search whose connectivity is kept by lazy cuts (#19).
-
-The shape `finders/ubahn/sat_model.py` uses for the U-Bahn network, with the
-puzzle left to the caller: the caller gives the rules as clauses over one
-variable per (cell, digit) and a `cuts_of` that reads a full assignment and
-returns the clauses it breaks. CaDiCaL hands each full assignment to
-`cuts_of`; a non-empty answer is added and the search goes on. Every grid
-found is ruled out by one clause over those variables, and the cuts stay for
-the next solve, so a uniqueness check runs both of its solves on one solver.
-
-Also the setup the fillomino and isofill engines share: the cells and their
-neighbours, one digit per cell, the givens, and the reading of a grid.
+"""A PySAT search whose connectivity is kept by lazy cuts (#19), after
+`finders/ubahn/sat_model.py`. The caller gives clauses over one variable per
+(cell, digit) and a `cuts_of` that returns the clauses a full assignment
+breaks. Cuts stay for the next solve, so a uniqueness check runs both of its
+solves on one solver.
 """
 
 import sys
@@ -30,8 +23,8 @@ ORTHOGONAL = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 class Proof(NamedTuple):
     """`status` is "unique", "not_unique", "infeasible" or "timeout"; `grid`
-    is the first grid found, if any; `cuts` the cut clauses added (None for
-    an engine that adds none)."""
+    is the first grid found, None on "infeasible" and "timeout"; `cuts` the cut
+    clauses added (None for an engine that adds none)."""
 
     status: str
     grid: tuple | None
@@ -48,9 +41,7 @@ def neighbours(size, cell):
 
 
 class Board(NamedTuple):
-    """A `size` x `size` board of one digit per cell: the variable pool, the
-    cells, the digits, `var[cell, digit]`, the clauses that give each cell
-    one digit and fix the givens, and the reader of a grid."""
+    """A `size` x `size` board of one digit per cell; `var[cell, digit]` is the literal."""
 
     pool: IDPool
     cells: list
@@ -92,11 +83,9 @@ def board(size, digits, givens):
 class LazySearch:
     """Grids that meet `clauses` and pass `cuts_of`, one at a time.
 
-    `cell_vars` is every variable a grid is made of; two grids are the same
-    when the same ones are true. `next` returns the frozenset of those that
-    are true, None when no further grid exists, and raises TimeoutError at
-    the deadline, so a clock that ran out is never read as "no further
-    grid".
+    `next` returns the frozenset of true `cell_vars`, None when no further grid
+    exists, and raises TimeoutError at the deadline, so a clock that ran out is
+    never read as "no further grid".
     """
 
     def __init__(self, clauses, cell_vars, cuts_of):

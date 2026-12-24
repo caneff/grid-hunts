@@ -1,9 +1,4 @@
-"""The bridge's page modules under `node --test` (#255): the shell's marks,
-card, settings, genre pick and tip-drag, and each genre's page module, with a
-fake `pu`, `fetch` and `localStorage`.
-
-    uv run pytest finders/penpa_bridge/test_page_modules.py
-"""
+"""The bridge's page modules under `node --test` (#255)."""
 
 import subprocess
 import sys

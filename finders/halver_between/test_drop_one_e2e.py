@@ -1,18 +1,13 @@
 """Drop-one on a unique halver + between board end to end (spec #65, #97).
 
 Runs `finders/query/query.py halver_between unique_9x9.json drop-one` as a
-subprocess, minting offline (`short_link.fake_mint`), and asserts what lands
-in the output directory: one complete answer per line, in order, then a
-closing answer naming lines 7, 14 and 15 (counted from 0) as droppable, the
-recorded set (#36's prototype gave it, and the spec #65 review re-derived it
-with a uniqueness check per line left out); its picture, named first on the
-last line, draws exactly those lines in the second colour. A tiny time limit gives
-capped answers and calls no line droppable.
+subprocess, minting offline (`short_link.fake_mint`). Lines 7, 14 and 15
+(counted from 0) are the recorded droppable set: #36's prototype gave it,
+and the spec #65 review re-derived it with a uniqueness check per line left
+out.
 
 WHAT A GREEN RUN DOES NOT COVER: whether the picture reads well to Chris,
 and how the link reads once opened in sudokumaker.app.
-
-    uv run pytest finders/halver_between/test_drop_one_e2e.py
 """
 
 import json
@@ -40,7 +35,7 @@ from query import CELL, MARGIN
 from sudoku_kit.link_codec import SHORT_LINK
 
 DROPPABLE = [7, 14, 15]
-STEP = 6  # pixels past a segment's middle
+STEP = 6
 CLEAR = 10  # pixels: twice a line's half width
 
 

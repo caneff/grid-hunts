@@ -43,12 +43,9 @@ def test_a_reference_climb_exits_0():
         ref_steps = steps(ref)
         assert len(ref_steps) > 1, "the climb logged more than one step"
 
-        # Story 1: a kill cuts the last log line short; the rerun drops it
-        # and goes on, ending where the uninterrupted climb ended.
         torn = Path(tmp) / "torn"
         shutil.copytree(ref, torn)
         lines = (ref / "climb.jsonl").read_text().splitlines(keepends=True)
-        # Tear the last step, however many the engine's grids took to reach it.
         last = ref_steps[-1]
         (torn / "climb.jsonl").write_text(
             "".join(lines[:-1]) + f'{{"at_least": {last["at_least"]}, "sta'
@@ -62,14 +59,12 @@ def test_a_reference_climb_exits_0():
             "and finishes with the uninterrupted climb's steps and its maximum"
         )
 
-        # Story 2: --help names the flag and says it counts blanks.
         r = run_cli(FINDER, "--help")
         flag = r.stdout.split("--exactly N:KIND:rK", 1)
         assert r.returncode == 0 and len(flag) == 2 and "blank" in flag[1][:200], (
             "--help names --exactly N:KIND:rK and its blank kind"
         )
 
-        # An off-board circle is refused alike, exit 2, by brute and finder.
         bad = "r9c9"
         said = {}
         for name, r in (
@@ -85,7 +80,6 @@ def test_a_reference_climb_exits_0():
             said["brute.py"] == said["hybrid_finder.py"] and "r9c9" in said["brute.py"]
         ), f"in the same words ({said})"
 
-        # render DIR and links DIR run on a hunt directory the climb wrote.
         hunt = ref / ref_steps[0]["dir"]
         r = run_cli(FINDER, "render", hunt)
         assert r.returncode == 0, f"render exits 0 ({r.stderr[-300:]})"

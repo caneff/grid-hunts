@@ -1,6 +1,6 @@
 """6x6 counting-shaded puzzle search: shown shaded cells + one given digit.
 
-    uv run pinpuzzle.py [--latin] [--both] [--self] --shaded 30,35
+    uv run pinpuzzle.py [--latin] [--both] [--self] --shaded 30,35 --out hits.jsonl
 
 Solutions are (grid, shading) pairs under: sudoku 2x3 (or Latin), shaded
 cells orthogonally connected (and unshaded too with --both), shaded digit =

@@ -2,13 +2,10 @@
 
 `hunt verify DIR` over a hand-written examples.jsonl holding a grid the 34-36
 hunt found (explorer preset "33 at r1c5, r1c4 < 8, QR 10 at r7c7 ... bl #1")
-and three corruptions of it; then a fresh hunt with a solve cap too short to
-find anything, for the config run.json records and the empty seed's reason.
-One CP-SAT worker; about ten seconds in all. Also the `--warm-from` sources the
-finder refuses (a malformed example) or tolerates (a blank line), and a resume
-after the source changed (#643); the warm start's own checks are test_tie_warm.py.
-
-    uv run pytest finders/qqrr/hunt/test_tie_finder.py
+and the records it refuses; then a fresh hunt with a solve cap too short to
+find anything. One CP-SAT worker; about ten seconds in all. Also the
+`--warm-from` sources the finder refuses or tolerates, and a resume after the
+source changed (#643); the warm start's own checks are test_tie_warm.py.
 """
 
 import json

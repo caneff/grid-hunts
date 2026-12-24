@@ -1,10 +1,8 @@
 """Let every finder's tests run in one pytest process.
 
-Each finder folder is a set of scripts that import their neighbours by bare
-name (ADR 0001), and several folders hold a `brute`, `hunt` or `model` of
-their own. A process keeps one module per name, so each folder gets its own
-`sys.modules` entries and `sys.path`, swapped in before its files are imported
-and before its tests run."""
+Finder scripts import neighbours by bare name (ADR 0001) and several folders
+hold a `brute`, `hunt` or `model`, so each folder gets its own `sys.modules`
+entries and `sys.path`, swapped in before import and before its tests run."""
 
 import sys
 from pathlib import Path
@@ -13,12 +11,11 @@ import pytest
 
 FINDERS = Path(__file__).resolve().parent
 BASE_PATH = list(sys.path)
-_saved = {}  # folder -> (its modules, its sys.path)
+_saved = {}
 _current = None
 
 
 def _finder_modules():
-    """The loaded modules that are files under `finders/`."""
     return {
         name: module
         for name, module in sys.modules.items()

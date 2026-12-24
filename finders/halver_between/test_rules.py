@@ -1,15 +1,6 @@
 """The rule check on Chris's board, asked through the board-question driver
-(`halver_query.uniqueness` and `halver_query.holds`, spec #65, #98): its lines
-alone leave more than one solution, a check's timeout is reported as a
-timeout, never as unique, and a mark check's timeout never as held. The
-halver model keeps no question logic of its own: the asserts below pin
-that it has no `check` or `mark_holds` method. A `digit_in` mark holds exactly when
-every solution puts the digit in one of its cells, read on the 4x4 case of
-test_brute.py, whose answer is known. A sample is a solution, None on a
-timeout, and an error on lines with no solution. Workers pinned to 1.
-
-    uv run pytest finders/halver_between/test_rules.py
-"""
+(`halver_query.uniqueness` and `halver_query.holds`, spec #65, #98). Workers
+pinned to 1."""
 
 import random
 import sys
@@ -35,7 +26,6 @@ mark = {"kind": "digit", "cell": "r6c1", "digit": 6}
 def test_the_board_lines_are_named():
     LINES = rules.load_lines(HERE / "board.json")
 
-    # Chris's board switch on #39.
     assert [rules.line_name(line) for line in LINES] == [
         "r4c3 | r4c4 r5c4 r5c5 r4c5 r4c6 r5c6 r6c6 r6c5 r6c4 | r6c3",
         "r8c3 | r7c3 r6c2 | r6c1",
@@ -59,10 +49,8 @@ def test_the_board_lines_are_named():
     rushed_mark = holds(base, mark, time_limit=1e-6)
     assert rushed_mark.status == "timeout", rushed_mark
 
-    # digit_in on the 4x4 case whose one answer has rows 3214 / 4123 / 2341 /
-    # 1432: the 1 of row 1 is at r1c3, so "1 in r1c4 or r1c3 or r1c2" holds (the
-    # 1 in the middle cell, so every listed cell is read) and "1 in r1c1 or r1c2"
-    # does not.
+    # The one answer has rows 3214 / 4123 / 2341 / 1432: the 1 of row 1 is at
+    # r1c3, the middle listed cell, so every listed cell is read.
     small = rules.RuleModel(
         [
             rules.Line((2, 3), ((3, 2), (2, 1)), (1, 0)),
@@ -79,9 +67,8 @@ def test_the_board_lines_are_named():
     assert broken.status == "not_held", broken
     assert broken.counterexample.digits[0][2] == 1, broken
 
-    # A sample is a solution, or None when its solve has no time; lines with no
-    # solution at all raise rather than read as a timeout. The added line's
-    # circles are equal in the 4x4 case's one answer, so no solution is left.
+    # The added line's circles are equal in the 4x4 case's one answer, so no
+    # solution is left: sample raises rather than read that as a timeout.
     rng = random.Random(39)
     drawn = small.sample(rng, time_limit=10)
     assert all(rules.line_holds(drawn, line) for line in small.lines), drawn
@@ -102,7 +89,6 @@ def test_halver_model_has_no_mark_holds():
 
 
 def test_parse_cell_reads_the_last_cell():
-    # parse_cell refuses row or column 0 and anything past the board, by name.
     assert parse_cell("r9c9", 9) == (8, 8)
 
 
@@ -129,8 +115,6 @@ def test_parse_cell_refuses_a_cell_that_is_no_string():
 
 
 def test_a_new_mark_kind_is_one_mark_kinds_entry():
-    # A new mark kind is one MARK_KINDS entry: the name and the board-question
-    # condition both read it, and an unknown kind is refused once, by name.
     halver_rules.MARK_KINDS["not_digit"] = halver_rules.MarkKind(
         lambda m: f"{m['cell']} != {m['digit']}", lambda m: Eq(m["cell"], 0)
     )

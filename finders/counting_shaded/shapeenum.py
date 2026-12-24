@@ -4,10 +4,12 @@
 
 Faster than `pinharvest.py --enumerate` by leaving the digits out of the CP-SAT
 model. The model holds only the shape: counts 1-8 on shaded cells, distinct
-within every row, column and box, flow connectivity, pins, and all eight of
+within every row, column and box, connectivity, pins, and all eight of
 1-8 present. Every shape it returns is then classified by the C counter in
 under a millisecond: 0 sudoku solutions (no grid completes it), 1 (unique), or
-2+. Solve-then-forbid until INFEASIBLE, which exhausts the size.
+2+. --mode native (the default) is one continuous enumeration with
+BFS-distance connectivity; --mode forbid is flow connectivity and
+solve-then-forbid until INFEASIBLE. Either exhausts the size.
 
 The old lesson that a shape-only search "cannot see solvability" still holds;
 it does not need to. The counter is the solvability check, and it is cheaper

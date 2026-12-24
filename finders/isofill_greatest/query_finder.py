@@ -1,11 +1,5 @@
 """The isofill + greatest-line finder's entry for board questions:
-`finders/query/query.py isofill_greatest BOARD QUESTION... --out DIR`.
-
-BOARD is a board file as `board.py` reads it. The clues are its greatest
-lines; variables are the digits, named by cell (`r1c1`). `draw` puts each
-line through its cells' centres in red, a marked line (`drop-one`) in a
-second colour, and the solution's digits with each region tinted.
-"""
+`finders/query/query.py isofill_greatest BOARD QUESTION... --out DIR`."""
 
 import sys
 from pathlib import Path

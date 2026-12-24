@@ -2,19 +2,12 @@
 #96).
 
 Runs `finders/query/query.py halver_between board.json feasible unique`, then
-`enumerate`, as a subprocess, minting offline (`short_link.fake_mint`), with every image viewer
-on PATH replaced by one that records being called, and asserts what lands in
-the output directory: each answer's line and label, two solutions that obey
-every line with the differing cells shaded, the short links rebuilt to the
-board with each solution entered, and no window opened; enumerate's ten
-distinct valid solutions, each with its picture and link, closed by a capped
-`limit` line (the board has over 40). A tiny time limit gives capped
-answers.
+`enumerate`, as a subprocess, minting offline (`short_link.fake_mint`), with
+every image viewer on PATH replaced by one that records being called, so the
+test can assert no window opened.
 
 WHAT A GREEN RUN DOES NOT COVER: how a link reads once opened in
 sudokumaker.app, and whether the picture reads well to Chris.
-
-    uv run pytest finders/halver_between/test_query_e2e.py
 """
 
 import copy
@@ -133,9 +126,6 @@ def links_of(out, answer, fake):
 
 
 def refused_boards(tmp, fake_bin):
-    """A board the between entry cannot read as between lines alone is
-    refused, naming the reason, and nothing is written: a given digit, a
-    second constraint type, a board that is not 9x9."""
     doc = json.loads(BOARD.read_text())
     given = copy.deepcopy(doc)
     given["puzzle"]["cells"][5] = {"value": 5, "given": True}
@@ -206,7 +196,7 @@ def test_the_query_run_answers_the_board():
         r = run(out, "--time-limit", "1e-9", fake_bin=fake_bin)
         assert r.returncode == 0, r.stderr
         capped = answers(out)
-        assert len(capped) == 2, capped  # feasible and unique, one line each
+        assert len(capped) == 2, capped
         for answer in capped:
             assert (answer["status"], answer["label"]) == ("timeout", "capped"), answer
             assert (out / answer["picture"]).is_file(), answer
@@ -238,8 +228,6 @@ def test_the_query_run_answers_the_board():
 
 
 def test_max_over_a_halver_count_matches_its_witness():
-    """`halvers` and `halvers_<d>` are counts of the witness's own halver
-    flags (the digit's, for `halvers_<d>`); the witness holds no count."""
     with tempfile.TemporaryDirectory() as tmp:
         for name, digit in (("halvers", None), ("halvers_5", 5)):
             out = Path(tmp) / name

@@ -1,6 +1,6 @@
 """Seeded full sudoku grids for the tests: the base pattern under band, stack
-and digit shuffles. Every grid is a valid 9x9 sudoku, none comes from a solver,
-and the same seed gives the same grid every run."""
+and digit shuffles. Every seeded grid is a valid 9x9 sudoku, none comes from a
+solver, and the same seed gives the same grid every run."""
 
 import sys
 from pathlib import Path

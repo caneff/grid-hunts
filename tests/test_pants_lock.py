@@ -1,13 +1,8 @@
 """The Pants lock holds the versions uv.lock holds.
 
 `pants test` runs the suites on `3rdparty/python-default.lock`, which Pants
-resolves apart from uv.lock. A package at another version there is a suite run
-on code `uv run` does not run, so the two must agree: every package the Pants
-lock holds is in uv.lock at the same version, and `sudoku-kit` at the same
-commit, and every package uv.lock holds is in the Pants lock, but the dev tools
-that `just pants-lock` leaves out.
-
-    uv run pytest tests/test_pants_lock.py
+resolves apart from uv.lock: a package at another version there is a suite run
+on code `uv run` does not run.
 """
 
 import re
@@ -24,7 +19,6 @@ def norm(name):
 
 
 def versions(lock_text):
-    """`{package: {(version, git commit or None), ...}}` of a uv-format lock."""
     held = {}
     for package in tomllib.loads(lock_text)["package"]:
         if "virtual" in package["source"]:  # the lock's own root, not a package
@@ -63,7 +57,6 @@ def test_the_pants_lock_holds_the_versions_uv_lock_holds():
 
 
 def lock(numpy, commit=None):
-    """A uv-format lock of numpy and, with a commit, of sudoku-kit."""
     text = (
         f'[[package]]\nname = "numpy"\nversion = "{numpy}"\n'
         'source = { registry = "https://pypi.org/simple" }\n'

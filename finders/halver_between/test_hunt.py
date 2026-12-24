@@ -1,18 +1,12 @@
-"""The hunt end to end, through the hunt-protocol driver (spec #39 seam 1):
-a one-seed hunt on Chris's board writes its output directory, its hit's link
-decodes back to exactly his six lines plus the hit's added lines (no entered
-digits, colours or marks), and the hit passed `verify` (the driver writes no
-example that failed it). `verify` refuses the same hit with its last line
-taken away. A hunt whose seed finds nothing records its `Empty` reason and
-is summarised as "none found", never as a proof.
+"""The hunt end to end, through the hunt-protocol driver (spec #39 seam 1): a
+one-seed hunt on Chris's board, its hit's link and `verify`, and a seed that
+finds nothing, summarised as "none found", never as a proof.
 
-A slow test, outside the gate: `just test-slow` runs it (its `slow`
-mark), since a full 9x9 hunt and its backtracking verify depend on
-the box's load. Its time on one core is in the decision log. The gate's
+A slow test, outside the gate: `just test-slow` runs it (its `slow` mark),
+since a full 9x9 hunt and its backtracking verify depend on the box's load.
+Its time on one core is in the decision log. The gate's
 `test_spec_39_e2e.py` covers the same hit's record, link and `verify` on a
 recorded hit, without a hunt.
-
-    uv run pytest finders/halver_between/test_hunt.py
 """
 
 import json

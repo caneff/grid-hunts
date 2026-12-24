@@ -1,18 +1,8 @@
 """The hybrid finder's `links` command (#795), black-box: a hunt's output
 directory in, given circles and given numbers as flags, a Penpa+ link file per
-example out, decoded back to its parts with `penpa_decode.py`.
-
-A short 4x4 hunt (one CP-SAT worker, a few seconds) supplies real hybrid
-grids. For each link the test reads the board size, the circles and the
-printed numbers back, and checks that nothing else is drawn; that the answer
-part is the plain link's for the same network; that a circle which is not
-valid is refused by name; and that the rules text is the one Chris pasted.
-Then Battenberg markings (spec #20, #24) on the one 4x4 grid that has the
-checkerboard window r1c3: `--battenberg "CELLS"` puts a checkerboard symbol
-on the centre of each named window, a vertex of the table, and on no other.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_links.py
-"""
+example out, decoded back to its parts with `penpa_decode.py`. Then Battenberg
+markings (spec #20, #24) on the one 4x4 grid that has the checkerboard window
+r1c3."""
 
 import json
 import sys
@@ -79,7 +69,7 @@ RULES = (
     "banana region that circle lies in."
 )
 
-# Decision log, § Hybrid: Battenberg markings.
+# docs/research/2026-10-10-u-bahn-penpa-link.md, § 10.
 MARKING_RULE = (
     "A checkerboard symbol on the corner shared by four cells, grid cells "
     "or clue cells, indicates that those four cells form a checkerboard of "

@@ -13,40 +13,14 @@ rather than a short one. A line is any (end a, body cells, end b) triple of
 
 A line type plugs in through `narrowing(body, houses, n)`, called once per
 line with its body and every house as cell indices (row * n + column). It
-returns that line's narrowing step, `narrow(end_a, end_b, bodies)`: given
-the doubled values still open at each end and at each body cell, as masks
-with bit v set when the doubled value v is possible, it returns the masks
-kept at end a, at end b and at every body cell, or None when no value of the
-ends fits. The search keeps each line's answers, since the same masks recur
-across branches.
+returns `narrow(end_a, end_b, bodies)`: given masks with bit v set when the
+doubled value v is still possible (a halver's digit, twice a plain cell's),
+it returns the masks kept at end a, end b and every body cell, or None when
+no value of the ends fits. Every step only removes choices, which is what
+lets a round re-read only the houses and lines of the cells it changed.
 
-Every cell keeps a 2n-bit mask of the choices still open: bit d-1 for a
-plain d, bit n+d-1 for a halved d. Cells are compared by doubled value: a
-halver's digit, twice a plain cell's. Before each branch the masks are
-narrowed to a fixpoint:
-
-- a cell down to one choice (once per branch) takes its digit from its houses' other cells,
-  and, as a halver, takes the halver from its houses' other cells and its
-  halved digit from every other cell;
-- a digit with one place left in a house goes there;
-- a house with one cell left that can be its halver gets it, and a house
-  with a cell that can only be a halver clears the halver from the rest;
-- a halved digit with one cell left gets it;
-- each line's narrowing step keeps the doubled values it allows.
-
-Each round re-reads only the houses and lines of the cells it changed. Every
-step only removes choices, so the fixpoint, and with it the search, is the
-one a full sweep reaches.
-
-An empty mask, or a digit or halver with no place left, ends the branch. The
-search then branches on whichever has the fewest options: one cell's
-choices, or the cells left that can be one house's halver.
-
-With `probe_ends`, for a line type whose ends decide its body (#59): at
-every node each choice left at a line end is tried and narrowed to its
-fixpoint, and one that ends the branch is dropped, to a fixpoint; and the
-search branches on the open line end with the fewest choices before any
-other cell. Without it the search is as above.
+`probe_ends`, for a line type whose ends decide its body (#59), tries each
+choice left at a line end at every node and branches on line ends first.
 """
 
 import time

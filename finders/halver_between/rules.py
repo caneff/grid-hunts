@@ -1,14 +1,10 @@
 """The halver + between-line rule check (spec #39): the between line on the
-shared halver layer (`finders/halver/halver_rules.py`, spec #52), which holds
-the board model, its five-status uniqueness check, the per-mark check of a
-forced deduction and cell naming. This module re-exports those names, so a
-caller of the between check reads them all from here.
+shared halver layer (`finders/halver/halver_rules.py`, spec #52), whose names
+this module re-exports. The uniqueness and per-mark questions are asked
+through `halver_query`.
 
-`RuleModel(lines)` builds the board with each line's between rule on top,
-posted by `post_between`. `line_holds` reads one line against one solution in
-plain Python, with no solver, so a caller can test a candidate line against a
-known grid cheaply. `load_lines` and `lines_from_doc` read the between lines
-of a decoded SudokuMaker document.
+`line_holds` reads one line against one solution in plain Python, with no
+solver, so a caller can test a candidate line against a known grid cheaply.
 """
 
 import json

@@ -66,8 +66,9 @@ class Finder(Protocol):
         ...
 
     # Optional pair (#487); a finder with only one is refused at launch (#664).
-    # The driver saves to state.json after every seed and loads once before a
-    # resumed hunt's first seed.
+    # The driver saves to state.json after every seed and loads it before a
+    # resumed hunt's first seed; under a custom symmetry group it also saves and
+    # reloads around a probe, so both must be safe to repeat.
 
     def save_state(self) -> Any:
         """JSON-serialisable state to persist to state.json."""
@@ -97,16 +98,13 @@ class Finder(Protocol):
         ...
 
     # Optional -- what a finder supplies for `summary DIR`, `links DIR` and the
-    # end of a hunt (#121). The driver owns the rest: the seed span, the
-    # found/empty/timed-out/duplicate/rejected counts and the hit list of
-    # `summary DIR` (`hunt_dir.summary_layout`, one layout for every finder; an `Empty` reason starting
-    # `timeout` counts as timed out), and for `links DIR` the choice of
-    # verified hits, the minting (`short_link.mint`) and the swap of
-    # `links/<seed>.txt` (`hunt_dir.write_link`, `prune_links`: each minted link is saved as it is
-    # made, a saved short link is kept and a non-hit's file goes; a `link_text` finder's set is swapped by
-    # `hunt_dir.replace_links`). `links DIR` refuses a
-    # finder with no `link_document`; `summary DIR` works without
-    # `describe_hit`, printing a hit's record as JSON.
+    # end of a hunt (#121). The driver owns the rest: the layout of `summary DIR`
+    # (`hunt_dir.summary_layout`; an `Empty` reason starting `timeout` counts as
+    # timed out), and for `links DIR` the choice of verified hits, the minting
+    # (`short_link.mint`) and the files of `links/` (`_run_links` states what a
+    # rerun keeps). `links DIR` refuses a finder with neither `link_document`
+    # nor `link_text`; `summary DIR` works without `describe_hit`, printing a
+    # hit's record as JSON.
 
     def describe_hit(self, record: dict) -> str:
         """One line of `summary DIR` for a verified hit's record."""

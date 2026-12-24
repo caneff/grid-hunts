@@ -23,7 +23,6 @@ from sudoku_kit.link_codec import (
 )
 
 FAKE_DIR_ENV = "GRID_HUNTS_FAKE_MINT_DIR"
-# Offline only: the Nth `mint` call of the process raises, as an unreachable app does.
 FAKE_FAIL_AT_ENV = "GRID_HUNTS_FAKE_MINT_FAIL_AT"
 _calls = 0
 

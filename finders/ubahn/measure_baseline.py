@@ -5,16 +5,13 @@ on a 4x4 board).
     uv run finders/ubahn/measure_baseline.py --rows 6 --cols 6 \\
         --seeds 0:200 --timeout 60
 
-Runs the finder's own `sample` and `prove` (what `propose` is made of) for
-each seed (a CP-SAT sample on one worker, a PySAT proof), with no `--exactly` condition, and prints a
-Markdown section: the sample size, the share of proposals unique under their
-full outside numbers, the time per sample and per uniqueness proof, and the
-seeds counted by cause. A seed whose network repeats an earlier unique one
-under the board's symmetries is a `duplicate`, keyed as the hunt driver keys
-it; `verify` is not run, so a driver's "rejected" cause has no row here.
-A solve the time limit stopped is a `timeout` cause and its time is the cap,
-so it is left out of the time columns and its count is labelled capped.
-One progress line per seed goes to stderr as it finishes.
+Runs the finder's own `sample` and `prove` (what `propose` is made of) for each
+seed, with no `--exactly` condition, and prints a Markdown section. A seed
+whose network repeats an earlier unique one under the board's symmetries is a
+`duplicate`, keyed as the hunt driver keys it; `verify` is not run, so a
+driver's "rejected" cause has no row here. A solve the time limit stopped is a
+`timeout` cause and its time is the cap, so it is left out of the time columns
+and its count is labelled capped.
 """
 
 import argparse

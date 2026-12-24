@@ -40,10 +40,7 @@
 #     whose diff could change what it reads (`tests/`, `pants.toml`, `3rdparty/`);
 #   - a test suite runs when Pants lists its file among the dependents, at any
 #     distance, of a file the diff changed: one call, `pants dependents
-#     --transitive --closed <files>`. Pants infers the imports; each code
-#     directory's BUILD file declares its data (the BUILD file among it) and
-#     the scripts a file starts, and `docs/research/BUILD` the research folders
-#     a suite reads;
+#     --transitive --closed <files>`;
 #   - a `.md` file outside `docs/research/` and a path under `archive/` change
 #     nothing and are not asked about; a file under `docs/research/` is asked
 #     about, and one that no target owns changes nothing: a suite Pants runs
@@ -58,8 +55,7 @@
 #     research files above, a loose `finders/*.py`, a top-level dotfile); no
 #     `pants` on the PATH; and an answer from Pants that is missing or cannot
 #     be read. A path names itself as the why.
-# `--list --changed <base>` prints that selection. With no `--changed`, the run
-# is the full seam.
+# `--list --changed <base>` prints that selection.
 #
 # One line per suite as it finishes (`PASS <suite>`); a failing suite prints
 # `FAIL <suite>` and its whole output. Of the suites run outside Pants no
@@ -191,8 +187,6 @@ if [ -n "$base" ]; then
     case $f in
       '' | archive/*) ;;
       pyproject.toml | uv.lock | pants.toml | justfile | tests/* | .github/*) widened=${widened:-$f} ;;
-      # A research file a suite reads is in `docs/research/BUILD`; one that is
-      # not changes nothing.
       docs/research/*)
         if [ -e "$f" ] || [ -L "$f" ]; then maybe+=("$f"); else widened=${widened:-$f}; fi ;;
       *.md) ;;
@@ -258,7 +252,6 @@ run_pants() {
     esac
   done <"$out"
   if [ "$rc" -ne 0 ]; then
-    # Above the result lines: each failed suite's output, or Pants's own error.
     grep -v '^[0-9:.]* \[INFO\]' "$out"
     # Pants's own error is a failed run; a Pants that was killed reported nothing.
     [ -s "$state/failed" ] || [ "$rc" -ge 128 ] || echo "pants test" >>"$state/failed"

@@ -2,57 +2,32 @@
 spec #52 #56): add lines to a board until it has exactly one (digits,
 halvers) solution, then re-read the hit with the backtracking check.
 
-One seed is the target-grid loop (`finders/hunt/target_loop.py`, #130) on
-this module's hooks. Sample a target solution of the board's lines (random
-digit hints on a one-worker solve). Then, while the rule check
-(the board-question driver's `unique`, through `halver_query.uniqueness`)
-says `not_unique`, add one line that holds in the target and fails in the
-second solution, from the line type's `separating_paths`. Stop at `unique`,
-a hit. A seed ends `Empty(reason)` when no line of at most `--max-cells`
-cells separates the two, when a solve reaches `--time-limit`, or when the
-seed's budget runs out: `--max-lines` lines added and still not unique (the
-check after the last permitted line runs first, so a finish at the limit is
-a hit), or `--max-seconds` seconds. Every solve of a step gets the smaller
-of `--time-limit` and the seconds the seed has left, so no step runs past
-the budget by more than the walk and the ranking take. None of those Empty
-reasons is a proof that no finish exists.
+One seed is the target-grid loop (`finders/hunt/target_loop.py`, #130). It
+ends `Empty` when no line of at most `--max-cells` cells separates the two
+solutions, on a `--time-limit` timeout, or when `--max-lines` or
+`--max-seconds` runs out. No `Empty` reason is a proof that no finish exists.
 
-Ranking: a pool of up to `--pool` distinct sampled solutions of the current
-lines, plus the second solution. The pool members an added line leaves alive
-stay (they are still solutions), and only as many draws as the line broke
-top it back up. A draw that reaches its time limit is left out of the pool
-and counted in the step log as `pool_timeouts`; a smaller pool ranks less
-well and is never wrong. On between lines cells were the scarce resource
-(halver_between truths note, section 6); the lockout hunt of record did not
-run out of them (its decision log). A candidate scores the pool solutions it breaks
-per new cell it takes: its body cells and any end no line has yet. Ties go
-to a candidate touching a cell whose halver status differs between the
-target and the second solution, then the shortest, then the seed's rng. Once
-the pool holds only the second solution, that score prefers the line that
-takes the fewest new cells. A seed whose target and second solution differ
-only on body cells of lines already drawn ends `Empty("no space: ...")` at
-once.
+Ranking: a candidate scores the solutions it breaks, in a pool of up to
+`--pool` sampled solutions plus the second solution, per new cell it takes.
+Ties go to a candidate touching a cell whose halver status differs between
+the target and the second solution, then the shortest, then the seed's rng.
+A draw that times out is left out of the pool (`pool_timeouts` in the step
+log); a smaller pool ranks less well and is never wrong. On between lines
+cells were the scarce resource (halver_between truths note, section 6); the
+lockout hunt of record did not run out of them (its decision log).
 
 `verify` re-reads a hit with the line type's backtracking check, which
 shares no code with the CP-SAT model: exactly one solution, the hit's own,
-and every added line a legal shape. The backtracking search stops at
-`--verify-seconds` and then refuses the hit with no verdict, never passes
-it. `record` writes the line table and the solution, never the link:
-`links DIR` mints it into `links/<seed>.txt`, which `summary DIR` reads. `summary DIR` (the driver's, worded by `summary_lines`) prints the verified hits, or "none found"
-with the seeds, the wall clock (run.json's start to the end a returning
-hunt records in `ended.json`; "not recorded" without one) and each seed's
-reason; a `--no-verify`
-hunt's candidates are counted as unchecked until `verify DIR` has
-run, and then as hits or as rejected by its verdicts.
+and every added line a legal shape. It stops at `--verify-seconds` and then
+refuses the hit with no verdict, never passes it. `record` writes the line
+table and the solution, never the link: `links DIR` mints it, and `summary DIR`
+reads it. `summary DIR` prints the
+verified hits, or "none found" with the seeds, the wall clock ("not
+recorded" without `ended.json`) and each seed's reason.
 
-A line type's hunt subclasses `TargetLoopFinder`, naming its `rules`,
-`candidates` and `brute` modules, the `board` it starts from, what its
-line ends are called (`end`) and its `link_doc`, and calls `main` with its
-class. The driver's flags (`--out`, `--seeds`, `--no-verify`, ...) are its
-own (finders/hunt/driver.py). Every CP-SAT call here runs on one worker and
-the seeds run one after another, so `--workers` other than 1 is refused: a
-hunt on more cores is several hunt.py processes over disjoint `--seeds`
-ranges.
+Every CP-SAT call runs on one worker and the seeds run one after another, so
+`--workers` other than 1 is refused: a hunt on more cores is several hunt.py
+processes over disjoint `--seeds` ranges.
 """
 
 import argparse
@@ -109,9 +84,6 @@ def best_line(paths, lines, target, second, pool, rng, line_holds, candidates):
 
 
 class _Seed(Hooks):
-    """One seed's hooks for `target_loop`: the board, the lines added and
-    the ranking pool."""
-
     def __init__(self, finder, rng):
         self.finder, self.rng = finder, rng
         self.added = list(finder.start)
@@ -205,10 +177,8 @@ class TargetLoopFinder:
     (the line type's modules), `board` (the lines the hunt starts from),
     `end` (what a line's ends are called in a record) and `link_doc`.
 
-    `start` is lines already added to the board before the loop runs: a test
-    starts the loop near a finish with it. They are part of every hit's added
-    lines, and the `--max-lines` budget counts only the lines the loop adds
-    after them."""
+    `start` is lines added before the loop runs, for tests: they are part of
+    every hit's added lines, but `--max-lines` counts only lines added after them."""
 
     symmetry = IDENTITY
     board = ()
@@ -238,7 +208,6 @@ class TargetLoopFinder:
         return {knob: getattr(self, knob) for knob in KNOBS}
 
     def link_doc(self, added):
-        """The decoded SudokuMaker document for a hit's added lines; a subclass supplies it."""
         raise NotImplementedError
 
     def _note(self, **fields):
@@ -312,7 +281,6 @@ class TargetLoopFinder:
         return self.link_doc(hit.added)
 
     def finish(self, out):
-        """Stamp the hunt's end in `ENDED`, which `summary_lines` reads."""
         stamp = {"end": datetime.now(UTC).isoformat()}
         (out / ENDED).write_text(json.dumps(stamp) + "\n")
 

@@ -1,9 +1,8 @@
 """The zero-given U-Bahn's pattern and symmetry helpers, with no solver.
 
 A network's pattern is the set of (axis, line, kind) whose outside number is
-not 0; its zeros are the rest. A puzzle is a network no other network shares
-a pattern with, listed once per class of the board's 8 symmetries. `brute.py`'s
-oracle and `zero_all.py`'s loop both read these.
+not 0; its zeros are the rest. A puzzle is a network no other network shares a
+pattern with, listed once per class of the board's 8 symmetries.
 """
 
 from dataclasses import asdict, dataclass
@@ -27,7 +26,6 @@ def cell_maps(n):
 
 
 def map_line(f, x, i):
-    """The image of row or column i under the cell map f."""
     r, c = (i, 0) if x == "r" else (0, i)
     r2, c2 = f(r, c)
     r3, _ = f(*((i, 1) if x == "r" else (1, i)))
@@ -84,8 +82,8 @@ def shape_symmetric(net, n):
 @dataclass(frozen=True)
 class Conditions:
     """The answer conditions the zero-given hunt takes, as plain tests on a
-    network: the oracle applies them in Python, the loop's master as ASP
-    facts (`zero_all.py`)."""
+    network: the oracle applies them in Python, the loop's master as ASP facts,
+    but `asymmetric`, which `ZeroAll.propose` tests in Python (`zero_all.py`)."""
 
     all_kinds: bool = False
     asymmetric: bool = False

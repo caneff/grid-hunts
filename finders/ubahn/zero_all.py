@@ -2,7 +2,7 @@
 
 Chris, 2026-12-13: a U-Bahn, only 0 givens, with the added rule that all 0s
 are given, so a number not shown is not 0. A network N is then a puzzle
-exactly when no other network has the same zero pattern (which of the 4n x 4
+exactly when no other network has the same zero pattern (which of the 2n x 4
 piece numbers are 0). This is `docs/research/2026-12-13-ubahn-zero-all-given/
 zero_all.py`'s loop (clingo master and checker over `zero_all.lp`) handed to
 `finders/hunt/cegar.py`, which refuses to start until each cut rule has
@@ -76,12 +76,10 @@ NEAREST_SECONDS = 2.0
 # The check waits this long for the checker's nearest network, so a loaded box
 # never turns a slow call into a refusal.
 AUDIT_NEAREST_SECONDS = 600.0
-# The cut rules `ZeroAll` can switch off, each a `cegar.CutRule` of `make_hunt`.
 SWITCHES = ("flips", "local")
 
 
 def kind_map(net, n):
-    """The cells row by row and their kinds (`network.kind_grid` is flat)."""
     return [(r, c) for r in range(n) for c in range(n)], network.kind_grid(net, n, n)
 
 
@@ -114,9 +112,6 @@ def swap_keeps_connected(net, other, n):
 
 
 class Clingo:
-    """One clingo control over the plain rules; the `master` part (the
-    answer conditions and the cut rules in the program) is optional."""
-
     def __init__(self, n, master_facts=None, nearest_seconds=None):
         self.n = n
         self.ctl = clingo.Control(["--warn=none"])
@@ -161,7 +156,6 @@ class Clingo:
         self.aux = {}
 
     def solve(self, assumptions=()):
-        """The first answer's network, or None."""
         found = []
 
         def keep(model):
@@ -273,8 +267,6 @@ class Clingo:
         return cut or "outside"
 
     def _placed(self, changed, arms, toggles, dr, dc):
-        """The local cut's body with the swap moved by (dr, dc), or None when
-        it cannot occur there (an arm off the board, a kind with no cell)."""
         moved = frozenset((r + dr, c + dc) for r, c in changed)
         body = []
         for ((r, c), (sr, sc)), present in arms.items():
@@ -294,7 +286,7 @@ class Clingo:
 
 
 class ZeroAll:
-    """`cegar.Engine` over a master and a checker `Engine`. `off` names the
+    """`cegar.Engine` over a master and a checker `Clingo`. `off` names the
     cut rules switched off (`flips` leaves the one-edge flip rules out of the
     master's program, `local` skips `Clingo.local_cut`); `extra` maps a name
     to a further cut `apply(master, net, other, n)`, which a test plants."""
@@ -429,7 +421,6 @@ class Enough(Exception):
 
 
 def search(log, budget, a, conditions, extra_cuts):
-    """K from `--from` to `--to` on the real board, resuming from `log`."""
     n = a.n
     t0 = time.monotonic()
     deadline = t0 + 60 * a.minutes

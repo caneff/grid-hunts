@@ -4,20 +4,10 @@ that makes it unique.
     uv run finders/isofill_greatest/joint.py BOARD TARGET.jsonl --overlap any
     uv run finders/isofill_greatest/pack.py BOARD TARGET.jsonl OUT.jsonl
 
-Stage 1 is `joint.py --overlap any`, which finds a target that can be unique
-with the drawing rules relaxed. Stage 2 takes that target (the last `grid`
-record of TARGET.jsonl) and keeps the pool lines that hold on it.
-
-First the saturation check: with every holding line on, count the grids up to
-`--cap`. Lines only remove grids, so a count of 2 or more means no set of
-pool lines makes the target unique, drawing rules aside. It is the cheap test
-of whether a target can be unique at all.
-
-Then `joint.search` with the target fixed: draw a legal set of holding lines
-(`line_pool.legality_clauses`), and for each second grid G it allows, add "some
-holding line that fails on G is on". An unsatisfiable draw means no legal set
-of pool lines makes the target unique. A unique set is minimised by dropping
-each line the target stays unique without.
+The target is the last `grid` record of TARGET.jsonl. The saturation check
+runs first: lines only remove grids, so 2 or more grids with every holding
+line on means no set of pool lines makes the target unique. In the search,
+an unsatisfiable draw means no legal set does.
 """
 
 import argparse
@@ -52,7 +42,6 @@ class Packed(NamedTuple):
 
 
 def holding(pool, grid):
-    """The lines of `pool` that have a greatest cell on `grid`."""
     return [line for line in pool if holds([grid[r][c] for r, c in line])]
 
 

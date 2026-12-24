@@ -2,7 +2,7 @@
 
 Same rule as toy_finder.py, plus a `render` that draws the shading, and the
 `candidate_from_record` that rebuilds a candidate from a record.
-toy_finder.py stays render-less to prove the driver writes no renders/ for it.
+toy_finder.py stays render-less so a test can check that `render DIR` refuses it.
 
     uv run finders/hunt/toy_render_finder.py --out DIR --seeds START:END
     uv run finders/hunt/toy_render_finder.py render DIR
@@ -42,8 +42,6 @@ class ToyRenderFinder:
         return tuple(record["grid"])
 
     def render(self, candidate):
-        # TOY_RENDER_FAIL simulates a render failure for test_render_dir.py's
-        # test that a failed `render DIR` leaves the previous set.
         if os.environ.get("TOY_RENDER_FAIL"):
             raise RuntimeError("simulated transient render failure")
         canvas = GridCanvas(SIDE, SIDE, cell=20, margin=4)

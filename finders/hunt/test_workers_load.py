@@ -1,12 +1,4 @@
-"""Box-safe defaults for the hunt CLI: `--workers` and the load gate (#488).
-
-Black-box through the `hunt` CLI in a subprocess, same style as
-test_toy_hunt.py: exit codes and output files only, never an internal of
-driver.py. A finder that records `self.workers` into its own output is how
-"the finder receives N" is observed from outside. The 1-minute load is
-injected via the `HUNT_FAKE_LOAD1` env var rather than a CLI flag, so
-production argv never carries a test-only knob.
-"""
+"""Box-safe defaults for the hunt CLI: `--workers` and the load gate (#488)."""
 
 import json
 import sys
@@ -96,9 +88,6 @@ def test_no_workers_exits_0_stderr():
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # A box-safety flag added on resume must not read as a differing search
-        # (#487's argv-equality check), or the gate's "use --force-load" advice
-        # is advice resume then refuses to take.
         out = Path(tmp) / "hunt-out"
         first = workers_hunt(out, [])
         assert first.returncode == 0, (
@@ -111,12 +100,9 @@ def test_no_workers_exits_0_stderr():
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # An exported-but-empty HUNT_FAKE_LOAD1 (the ordinary shape of
-        # `export HUNT_FAKE_LOAD1=$X` with X unset) is not an override -- it
-        # must read as "no override", never crash. Empty falls through to the
-        # real box load, so compare against a run with the var unset (`None`
-        # deletes the key, see subprocess_env.success_env), not a fixed exit
-        # code.
+        # An exported-but-empty HUNT_FAKE_LOAD1 (`export HUNT_FAKE_LOAD1=$X`, X unset)
+        # is no override. It falls through to the real box load, so compare against a
+        # run with the var unset (`None` deletes the key), not a fixed exit code.
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": ""})
         ref_out = Path(tmp) / "hunt-out-unset"
@@ -130,8 +116,6 @@ def test_no_workers_exits_0_stderr():
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # A non-numeric override is a broken test setup, not a real load --
-        # refuse cleanly rather than an uncaught traceback.
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "not-a-number"})
         check_refusal(
@@ -163,10 +147,9 @@ def test_no_workers_exits_0_stderr():
         )
 
     with tempfile.TemporaryDirectory() as tmp:
-        # `nan` parses as a float and `nan > LOAD_LIMIT` is False, so the naive
-        # comparison lets a hunt start unconditionally regardless of the real
-        # box load. A negative override is equally
-        # nonsensical and must not silently pass the gate either.
+        # `nan` parses as a float and `nan > LOAD_LIMIT` is False, so a naive
+        # comparison starts the hunt whatever the real load. A negative override must
+        # not pass either.
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "nan"})
         check_refusal(

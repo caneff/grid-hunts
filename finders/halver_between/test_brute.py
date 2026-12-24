@@ -15,8 +15,6 @@ never be a body cell: 0.5 is the smallest value on any board). A's body holds
 a halved 3, 1.5, strictly between 1 and 4. A's larger circle is its second, B's
 its first. A third line E from r3c1 (a halved 2, value 1) to r3c4 (a plain 1)
 has equal circles in the only answer, so adding it leaves no solution.
-
-    uv run pytest finders/halver_between/test_brute.py
 """
 
 import json
@@ -124,11 +122,8 @@ def test_the_two_line_board_has_two_solutions():
 
 
 def test_the_nineteen_line_9x9_is_unique():
-    # A unique 9x9: the five lines of Chris's first board (before the switch on
-    # #39) plus 14 lines, each chosen to hold in one CP-SAT solution and break
-    # the next. A test case only, not a hit: its lines were never checked against
-    # #39's shape rules. The backtracking check must exhaust the tree to call it
-    # unique, in seconds, and agree with CP-SAT.
+    # A test case, not a hit: its lines were never checked against #39's shape
+    # rules. The backtracking check must exhaust the tree to call it unique.
     unique_lines = [
         line(*names) for names in json.loads((HERE / "unique_9x9.json").read_text())
     ]

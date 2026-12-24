@@ -1,19 +1,10 @@
 """The hybrid finder's CLI under Battenberg markings (spec #20, #22),
 black-box, on each engine that takes markings.
 
-`--battenberg "CELLS"` names the windows that carry a marking, each by its
-top-left cell, and `--battenberg-only` turns the negative constraint on. On
-4x4 every example of a hunt must be one of the brute force's grids for its
-conditions and pass the hunt's own `verify`, which is the solver-free rule
-reader, and `classify` must give the word of four rows of the decision log's
-table, § Hybrid: Battenberg markings, the 4x4 answers (the sat suite holds
-every row). Then the record's
-fields, a record older than the condition, the refusals, and on 5x5 the
-symmetry the markings leave.
-
-One CaDiCaL thread; about thirty-five seconds.
-
-    uv run pytest finders/ubahn/test_ubahn_battenberg_hunt.py
+On 4x4 every example of a hunt must be one of the brute force's grids for its
+conditions and pass the hunt's own `verify`, the solver-free rule reader, and
+`classify` must give the word of four rows of the decision log's table, §
+Hybrid: Battenberg markings, the 4x4 answers. About thirty-five seconds.
 """
 
 import json
@@ -52,8 +43,8 @@ def meeting(names, only=False):
     }
 
 
-# Four rows only, one per word and flag; every row on both engines is held in
-# `test_ubahn_battenberg_sat.py`'s TABLE.
+# Four rows only, one per word and flag; `test_ubahn_battenberg_sat.py`'s TABLE
+# holds every row.
 TABLE = (
     ([], "not_unique", "more than one grid"),
     (["--battenberg", "c1:turn"], "unique", "exactly one grid"),
@@ -264,11 +255,11 @@ def test_the_hunt_exits_0_stderr():
                 f"carrying both"
             )
 
-            # The symmetry the markings leave, on 5x5 (the 4x4 grids with a
-            # checkerboard window are too few). r2c2's window is its own image in
-            # the main diagonal, so the reflection is kept and a grid's transpose
-            # is a repeat; c3:straight's image is r3:straight, so a marking there
-            # leaves no symmetry and a grid and its transpose are two examples.
+            # On 5x5 (the 4x4 grids with a checkerboard window are too few).
+            # r2c2's window is its own image in the main diagonal, so the
+            # reflection is kept and a grid's transpose is a repeat;
+            # c3:straight's image is r3:straight, so a marking there leaves no
+            # symmetry and a grid and its transpose are two examples.
             _, nets, _, _ = hunt(d, engine, "5x5 r2c2", "--battenberg", "r2c2", side=5)
             assert len(nets) == 2 and all(
                 transposed(a) != b for a in nets for b in nets if a != b
@@ -326,8 +317,7 @@ def test_the_hunt_exits_0_stderr():
 
 
 def test_retired_engines_are_refused_exit_2_naming_the_two_left():
-    """`cpsat` and `pysat-propagator` were retired (#245): every subcommand
-    that takes `--engine` refuses them, naming the engines left."""
+    """`cpsat` and `pysat-propagator` were retired in #245."""
     with tempfile.TemporaryDirectory() as d:
         for retired in ("cpsat", "pysat-propagator"):
             for i, command in enumerate(
@@ -354,9 +344,7 @@ def test_retired_engines_are_refused_exit_2_naming_the_two_left():
 
 
 def test_a_hunt_recorded_under_a_retired_engine_still_reads():
-    """A hunt directory written when `cpsat` or `pysat-propagator` ran
-    (config and every record say so) still passes `verify` and prints
-    `summary` and `links`: nothing reads the engine back (#245)."""
+    """Nothing reads the engine back (#245)."""
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = run_cli(FINDER, "--rows", "4", "--cols", "4", "--engine", "pysat-lazy",
@@ -376,7 +364,6 @@ def test_a_hunt_recorded_under_a_retired_engine_still_reads():
                     f"{command} on a hunt recorded under {retired}: "
                     f"exit {r.returncode} ({r.stderr[-200:]!r})"
                 )
-            # The next loop's retired name replaces this one.
             for path in out.rglob("*.json*"):
                 path.write_text(path.read_text().replace(retired, "pysat-lazy"))
 
@@ -395,8 +382,6 @@ def test_verify_and_render_refuse_the_battenberg_flags():
 
 
 def test_the_reflection_is_kept_only_for_self_mapping_markings():
-    # The condition's symmetry counts markings: the reflection in the main
-    # diagonal is kept only when the marked windows map onto themselves.
     for names, kept in (
         ("", True),
         ("r2c2", True),

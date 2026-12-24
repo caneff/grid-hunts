@@ -2,12 +2,10 @@
 `finders/query/query.py halver_between BOARD QUESTION... --out DIR`.
 
 BOARD is a decoded SudokuMaker document whose between lines (type 403) are
-the board's clues, as `board.json` is, or a JSON list of lines, each a list
-of cell names from end to end, as `unique_9x9.json` is; a list's links are
-`board.json` with its between lines replaced by the list's. A board that
-holds anything beside its between lines (a given digit, another constraint
-type) or is not 9x9 is refused by name (`halver_rules.lines_alone`), as the
-lockout entry refuses through `check.read_board`. The lines are drawn grey.
+the clues, as `board.json` is, or a JSON list of lines, each a list of cell
+names from end to end, as `unique_9x9.json` is; a list's links are
+`board.json` with its between lines replaced. A board holding anything else,
+or not 9x9, is refused by name (`halver_rules.lines_alone`).
 """
 
 import json

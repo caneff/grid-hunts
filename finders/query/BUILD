@@ -1,6 +1,5 @@
-# query.py loads a finder's query_finder.py by path, and imports `render`
-# through finders/hunt on its sys.path (counting_shaded has a module of the
-# same name); test_query.py starts the toy finder as a subprocess argument.
+# `render` is imported through finders/hunt on query.py's sys.path:
+# counting_shaded has a module of the same name.
 code_dir(
     edges={
         "query.py": [

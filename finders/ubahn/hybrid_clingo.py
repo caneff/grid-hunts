@@ -1,28 +1,22 @@
-"""The hybrid's rules on clingo, an ASP solver (#220, spec #218): the fourth
-engine behind the finder's `--engine` flag.
+"""The hybrid's rules on clingo, an ASP solver (#220, spec #218): an engine
+behind the finder's `--engine` flag.
 
 The rules are `hybrid_clingo.lp`, stated from `hybrid.py`'s reader and the
 spec, not carried over from another engine's clauses, on the network core
-`network.lp` (#247), loaded ahead of it. Connectivity is native
-reachability in that core: every cell with an arm is reached from the first one,
-with no cut loop and no propagator. This module gives the board as facts and
-reads an answer set's `on/4` atoms back into a network, a frozenset of edges
-in the form `network.py` writes them:
+`network.lp` (#247), loaded ahead of it. Connectivity is native reachability in
+that core, with no cut loop and no propagator. This module gives the board as
+facts and reads an answer set's `on/4` atoms back into a network:
 
 - `grid(R,C)`, `cell(R,C)`: each grid cell; each board cell, grid or number.
 - `edge(R,C,R2,C2)`: each edge of the board, the earlier cell first.
 - `kind_value(K,V)`: what a grid cell of kind K is worth.
-- `counts(R,C,K)`, `over(R,C,R2,C2)`: a number cell counts kind K over the
-  grid cells of its row or column.
+- `counts(R,C,K)`, `over(R,C,R2,C2)`: a number cell counts kind K over the grid
+  cells of its row or column.
 - `circle(R,C)`; `exactly(N,K)` with its `exactly_cell(R,C)`.
-- `min_bananas(N)`, `number_circles(N)`: at least N banana regions; at least
-  N valid circles on number cells.
+- `min_bananas(N)`, `number_circles(N)`: at least N banana regions; at least N
+  valid circles on number cells.
 - `marked(R,C)`, `battenberg_only`: a Battenberg marking on the window whose
   top-left cell is (R,C); the negative constraint.
-
-It takes circles, `exactly` and `blank_strip` (#220), `min_bananas` and
-`number_circles` (#221), and the Battenberg markings and the negative
-constraint (#222).
 """
 
 import sys
@@ -36,7 +30,6 @@ import hybrid
 import network
 
 PROGRAM = Path(__file__).with_suffix(".lp")
-# The network core, loaded ahead of PROGRAM (#247).
 NETWORK_PROGRAM = PROGRAM.with_name("network.lp")
 TAKES = frozenset(
     {
@@ -55,9 +48,8 @@ RAND_FREQ = 0.05
 
 
 def facts(conditions):
-    """The board and the conditions as ASP facts. Raises ValueError on a
-    field this engine does not take (`TAKES`), on a circle that is off the
-    board, and on a Battenberg marking whose window is not wholly on it."""
+    """The board and the conditions as ASP facts. Raises ValueError on a field
+    outside `TAKES`, an off-board circle or a marking not wholly on the board."""
     missing = conditions.not_taken(TAKES)
     if missing:
         raise ValueError(
@@ -104,11 +96,9 @@ def _network(model):
 
 def solve(conditions, arguments, cap, time_limit):
     """Up to `cap` networks that meet the conditions, and whether the search
-    ended short of an answer: the time limit reached, or clingo stopping with
-    fewer than `cap` models and the search not exhausted. The deadline starts
-    before grounding, which clingo cannot interrupt, so a ground that runs
-    past it is reported as the limit reached once it ends; the solve is
-    cancelled at the deadline."""
+    ended short of an answer. The deadline starts before grounding, which
+    clingo cannot interrupt: a ground that runs past it is reported as the
+    limit reached once it ends."""
     deadline = time.monotonic() + time_limit
     control = clingo.Control([*arguments, f"--models={cap}"], logger=lambda *_: None)
     control.load(str(NETWORK_PROGRAM))

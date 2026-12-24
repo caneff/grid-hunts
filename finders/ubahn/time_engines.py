@@ -7,35 +7,29 @@ spec #781). Run by hand, one engine at a time; no gate runs it (its test,
         [--timeout 60]
     uv run finders/ubahn/time_engines.py report [--against ENGINE] DIR/*.jsonl
 
-`run` solves every seed of every case on one engine, in one process and on
-one core, and appends one JSON line per solve to the progress file as the
-solve ends, so a kill loses nothing; run again with the same file, it skips
-the seeds the file already holds. `report` reads the progress files and
-prints the Markdown tables. It reads the bar against `cpsat` where the records hold it
-(those of 2026-10-11 do), else `pysat-lazy`, else `clingo`; `--against` names
-another engine to read it against. `cpsat` and `pysat-propagator` were retired (#245): `run`
-refuses them, and `report` still reads their progress files.
+`run` solves every seed of every case on one engine, in one process and on one
+core, and appends one JSON line per solve to the progress file as the solve
+ends, so a kill loses nothing; run again with the same file, it skips the seeds
+the file already holds. `report` reads the bar against `cpsat` where the
+records hold it (those of 2026-10-11 do), else `pysat-lazy`, else `clingo`;
+`--against` names another engine. `cpsat` and `pysat-propagator` were retired
+(#245): `run` refuses them, and `report` still reads their progress files.
 
-The cases are Chris's (spec #781): a grid for a seed with no condition at
-6x6, 7x7, 8x8 and 10x10, and the example condition at 7x7 for a grid and for
-`classify`. `--case` names some of them; all of them run without it.
+The cases are Chris's (spec #781); `--case` names some of them.
 
 What a time is: the engine's own call, `grid` or `classify`, from the
 conditions to the answer, the model or the clauses built inside it. Process
-start and the imports are outside it, and so is the re-read of each found
-grid by the rule reader, which stops the run on a grid that breaks a rule.
+start and the imports are outside it, and so is the re-read of each found grid
+by the rule reader, which stops the run on a grid that breaks a rule.
 
-A solve the time limit stopped is `timeout`: it has its own column, its
-count is labelled capped, and its time is the limit, so it is left out of
-the time columns. An engine whose first 20 seeds of a case all time out
-stops on that case, and the case is labelled capped.
+A solve the time limit stopped is `timeout`: its time is the limit, so it is
+left out of the time columns and its count is labelled capped. An engine whose
+first 20 seeds of a case all time out stops on that case, and the case is
+labelled capped.
 
-Cuts are the PySAT engine's own count (`hybrid_sat.Listing`), added up over a
-case's timed solves. A record of the retired propagator engine also holds its
-conflicts, which `report` still shows.
-
-`classify` takes no seed, so its seeds are repeats of one call. The limit is
-over the whole call.
+Cuts are the PySAT engine's own count (`hybrid_sat.Listing`). `classify` takes
+no seed, so its seeds are repeats of one call, and the limit is over the whole
+call.
 """
 
 import argparse
@@ -60,14 +54,13 @@ from ubahn_finder import DEFAULT_TIMEOUT
 CAP_AFTER = 20
 
 # Chris's bar (spec #781): an engine wins only if it is at least this many
-# times faster than the engine it is read against (read against the first of
-# `BASE_ENGINES` unless `report` is given `--against`, #223) at every one of these cases.
+# times faster than the engine it is read against (#223) at every one of these
+# cases.
 BAR = 2
 # The engines the bar is read against unless `report` is given another, the
 # first one the records hold. `cpsat` is retired and leads: the records of
 # 2026-10-11 hold it, and a new run cannot.
 BASE_ENGINES = ("cpsat", "pysat-lazy", "clingo")
-# Every engine a progress file may name, retired ones included.
 RECORDED_ENGINES = ("cpsat", "pysat-propagator", *ENGINES)
 BAR_CASES = ("8x8", "10x10")
 
@@ -256,8 +249,6 @@ def _bar(rans, against):
 
 
 def _disagreements(rans):
-    """A line per case where one engine found a grid and another proved
-    there is none."""
     lines = []
     for case in dict.fromkeys(ran.case for ran in rans):
         words = {

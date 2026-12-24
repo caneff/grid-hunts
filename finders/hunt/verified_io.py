@@ -33,12 +33,11 @@ def example_records(out, examples):
 
 
 def example_verdicts(out, run_argv, examples):
-    """Per example, "hit" (passed `verify`), "unchecked", or the reason
-    `hunt.py verify` rejected it. verified.jsonl, when there is one, is the
-    verdict, whether or not the hunt verified as it ran: a later `verify`
-    that rejects an example overrules the hunt's own. With none, a hunt
-    without `--no-verify` wrote only examples that passed `verify`. Raises
-    when verified.jsonl does not cover exactly this examples.jsonl."""
+    """Per example, "hit", "unchecked", or the reason `verify` rejected it.
+    verified.jsonl, when there is one, is the verdict: a later `verify` that
+    rejects an example overrules the hunt's own. With none, a hunt without
+    `--no-verify` wrote only examples that passed. Raises when verified.jsonl
+    does not cover exactly this examples.jsonl."""
     path = out / "verified.jsonl"
     if not path.exists():
         hit = not driver_args(run_argv).no_verify

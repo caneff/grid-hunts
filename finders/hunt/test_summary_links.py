@@ -1,12 +1,4 @@
-"""`summary DIR`, `links DIR` and the finish hook of the shared driver (#121).
-
-Black-box on `toy_summary_finder.py`: the seed span, outcome counts and hits
-`summary DIR` prints are checked against progress.jsonl, the link files
-`links DIR` writes against the verified hits, and the finish hook's mark
-against a completed hunt and a SIGKILLed one.
-
-    uv run pytest finders/hunt/test_summary_links.py
-"""
+"""`summary DIR`, `links DIR` and the finish hook of the shared driver (#121)."""
 
 import fcntl
 import os
@@ -44,7 +36,6 @@ def test_the_hunt_completes_stderr():
         outcome = Counter(e["outcome"] for e in events)
         assert outcome["empty"] == 2, "the scripted empties ran"
 
-        # summary: span, counts, hits
         result = run_cli(TOY, "summary", out)
         assert result.returncode == 0, (
             f"summary exits 0 (stderr: {result.stderr[-200:]})"
@@ -63,7 +54,6 @@ def test_the_hunt_completes_stderr():
             )
         assert text.count("hit, ") == len(examples), "summary lists exactly the hits"
 
-        # links: one file per verified hit, minted from the finder's document
         stale = out / "links" / "stale.txt"
         stale.parent.mkdir()
         stale.write_text("old\n")
@@ -85,13 +75,11 @@ def test_the_hunt_completes_stderr():
             == f"minted {len(seeds)}, kept 0 links in {out / 'links'}"
         ), "links says how many it minted and kept"
 
-        # a finder that words its own summary replaces the driver's lines whole
         result = run_cli(TOY, "summary", out, env={"TOY_OWN_SUMMARY": "1"})
         assert result.returncode == 0 and result.stdout == "own wording for hunt\n", (
             f"a summary_lines hook words summary DIR ({result.stdout!r})"
         )
 
-        # a held lock refuses, and links/ stays as it was
         before = sorted(p.name for p in (out / "links").iterdir())
         lock = os.open(out / ".lock", os.O_RDWR)
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -102,7 +90,6 @@ def test_the_hunt_completes_stderr():
             "a refused links changes nothing"
         )
 
-        # a --no-verify hunt has no verified hit: links writes none until `verify`
         raw = Path(tmp) / "raw"
         run_cli(TOY, "--out", raw, "--seeds", "0:12", "--no-verify")
         result = run_cli(TOY, "links", raw)
@@ -115,8 +102,6 @@ def test_the_hunt_completes_stderr():
             "after verify, links writes the hits"
         )
 
-        # a finder with link_text: its own wording is written, nothing is minted,
-        # and a refusal names the seed and leaves links/ as it was
         own = Path(tmp) / "own"
         run_cli(
             TOY, "--out", own, "--seeds", "0:12", env={**EMPTY, "TOY_LINK_TEXT": "1"}
@@ -152,7 +137,6 @@ def test_the_hunt_completes_stderr():
             "seed 5: every cell shaded",
         )
 
-        # refusals
         check_refusal(
             "summary on a directory with no hunt",
             run_cli(TOY, "summary", tmp),
@@ -167,7 +151,6 @@ def test_the_hunt_completes_stderr():
             "a finder without describe_hit still summarises"
         )
 
-        # finish hook: marks a completed hunt, not a killed one
         assert (out / "finished.txt").exists(), "a completed hunt is marked"
         assert not (plain / "finished.txt").exists(), (
             "a plain finder without the hook is unmarked"
@@ -220,12 +203,10 @@ def test_links_reuses_saved_links_and_keeps_them_on_failure():
         out, hits = _links_hunt(tmp)
         env = {short_link.FAKE_FAIL_AT_ENV: "3"}
 
-        # a file of a non-hit is there before the failing run
         (out / "links").mkdir()
         stale = out / "links" / "stale.txt"
         stale.write_text("old\n")
 
-        # the 3rd mint fails: the first two files stay, the message names the seed
         result = run_cli(TOY, "links", out, env=env)
         saved = _link_bytes(out)
         assert stale.exists(), "a failed run leaves the file of a non-hit"
@@ -236,7 +217,6 @@ def test_links_reuses_saved_links_and_keeps_them_on_failure():
         check_refusal(f"links failing at seed {hits[2]}", result, f"seed {hits[2]}")
         assert f"2 of {len(hits)} saved" in result.stderr, result.stderr
 
-        # the rerun mints exactly the rest
         result = run_cli(TOY, "links", out)
         assert result.returncode == 0, result.stderr[-200:]
         assert result.stdout.strip().startswith(f"minted {len(hits) - 2}, kept 2"), (
@@ -248,13 +228,11 @@ def test_links_reuses_saved_links_and_keeps_them_on_failure():
         for name, data in saved.items():
             assert after[name] == data, f"{name} was kept, not minted again"
 
-        # a second run on an unchanged hunt mints nothing and rewrites nothing
         result = run_cli(TOY, "links", out, env={short_link.FAKE_FAIL_AT_ENV: "1"})
         assert result.returncode == 0, "nothing is minted, so the failing mint is idle"
         assert result.stdout.strip().startswith(f"minted 0, kept {len(hits)}")
         assert _link_bytes(out) == after
 
-        # an empty file, or one with no short link, is minted again
         (out / "links" / f"{hits[0]}.txt").write_text("")
         (out / "links" / f"{hits[1]}.txt").write_text("not a link\n")
         (out / "links" / f"{hits[2]}.txt").write_text("https://sudokumaker.app/p/\n")

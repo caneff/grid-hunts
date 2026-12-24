@@ -1,20 +1,11 @@
 """The condition "at least N banana regions" on the hybrid finder (#792).
 
-A banana region is a region of odd values, over grid cells and number cells
-together, as `hybrid.regions` finds them. The pinned 4x4 answers are the
-decision log's, § Hybrid: at least N banana regions: of the 18 valid grids
-16 have one banana region and 2 have two, so N = 2 leaves 2 grids, N = 3
-none, and N = 2 with `r2c4` circled exactly one. The rule reader, the brute
-force, each engine and the CLI must all say so. The condition is held to
-the rule reader with a kind count on 5x5, listed in full, and with the
-blank strip on 6x6, by seed.
+The pinned 4x4 answers are the decision log's, § Hybrid: at least N banana
+regions: of the 18 valid grids 16 have one banana region and 2 have two, so N =
+2 leaves 2 grids, N = 3 none, and N = 2 with `r2c4` circled exactly one.
 
-One worker.
-
-A slow test, outside the gate: `just test-slow` runs it. Its time on one core is in
-`docs/research/2026-10-22-ubahn-suite-times.md`.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_bananas.py
+A slow test, outside the gate: `just test-slow` runs it. Its time on one core
+is in `docs/research/2026-10-22-ubahn-suite-times.md`.
 """
 
 import sys
@@ -40,7 +31,6 @@ pytestmark = pytest.mark.slow
 FINDER = HERE / "hybrid_finder.py"
 BOARD = ["--rows", "4", "--cols", "4", "--timeout", "20"]
 TIME_LIMIT = 20.0
-# The engines that take the condition.
 BANANA_ENGINES = hybrid_engines.taking("min_bananas")
 R2C4 = frozenset({(1, 3)})
 WORDS = ("infeasible", "unique", "not_unique")
@@ -184,11 +174,9 @@ def larger_board(name, exactly, total):
 
 @pytest.mark.parametrize("name", BANANA_ENGINES)
 def test_blank_strip(name):
-    """The condition with the blank strip, where a grid exists: no 5x5 grid
-    has the strip, so 6x6, which is not listed in full. Each seed's grid is
-    held to the rule reader on the board with the strip, and some seed's
-    grid with no condition has fewer banana regions than are asked for
-    here, so the condition is what gave these."""
+    """No 5x5 grid has the blank strip, so 6x6, which is not listed in full.
+    Some seed's grid with no condition has fewer banana regions than are asked
+    for here, so the condition is what gave these."""
     engine = hybrid_engines.ENGINES[name]
     plain = hybrid.Conditions(6, 6, blank_strip=True)
     fewer, passed = 0, 0
@@ -325,8 +313,6 @@ def test_the_command_line_takes_min_bananas(engine, tmp_path):
 
 
 def reason(stderr):
-    """A refusal's last line from the flag's name on, less the program's
-    name and argparse's "error:" in front of it."""
     line = stderr.strip().splitlines()[-1]
     return line[line.index("--min-bananas") :] if "--min-bananas" in line else line
 

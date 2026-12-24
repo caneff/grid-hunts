@@ -7,9 +7,9 @@ search needs no grid variables. A shape is admissible when its counts are
 1-8, distinct within every row, column and box, the shaded cells form one
 orthogonally connected region. An 8 is demanded only when REQUIRE_EIGHT. Each
 admissible shape goes to a bitmask sudoku counter that stops at `cap`
-solutions. Hill climbing toggles shaded cells and keeps a move that leaves the
-shape admissible and does not raise the capped solution count; a count of 1 is
-a hit.
+solutions. The climb anneals: it toggles shaded cells, keeps a move that leaves the
+shape admissible and does not raise the capped solution count, and sometimes
+one that does; a count of 1 is a hit.
 """
 
 import argparse
@@ -206,7 +206,7 @@ def eight_ok(given):
 
 
 def seed_shape(rng, min_shaded):
-    """A random solvable admissible shape: grid and shaded cells together in CP-SAT."""
+    """A random shape with a grid and an 8, from CP-SAT. Neither connectivity nor `pins` is posted, so `givens` may refuse it."""
     m = cp_model.CpModel()
     g = [m.new_bool_var(f"g{i}") for i in range(81)]
     x = [[m.new_bool_var(f"x{i}{d}") for d in range(9)] for i in range(81)]

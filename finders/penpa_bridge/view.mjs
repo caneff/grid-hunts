@@ -1,9 +1,8 @@
-// The card itself: Solve, Log and Settings tabs. Where the fork's desk offers
-// `addCard` it is one of the desk's side cards (#261), and the desk's title
-// bar, drag, fold and close are its own. Elsewhere it floats over the page in
-// the fork's card style, with a header that folds, drags and docks it (#256).
-// The colours are the fork's desk variables, which turn dark with its theme;
-// the fallbacks are the light theme's.
+// Where the fork's desk offers `addCard` the card is one of its side cards (#261), and
+// the title bar, drag, fold and close are the desk's. Elsewhere it floats in the fork's
+// card style, with a header that folds, drags and docks it (#256). The colours are the
+// fork's desk variables, which turn dark with its theme; the fallbacks are the light
+// theme's.
 
 import { hasNativeTipDrag } from './tipdrag.mjs'
 import { ACTIONS } from './card.mjs'
@@ -62,14 +61,10 @@ const CSS = `
 #penpa-bridge-card input[type=checkbox] { width: auto; }
 `
 
-// Build the card. `genres` maps a name to its page module, `picker` is
-// genre_pick.mjs's, `title()` is the puzzle's title, `send(name, action)`
-// resolves to a run, `stop()` cuts that run short, `clear()` removes the marks
-// `linkFor(solved)` gives the solve link of a unique answer, and `reachable()`
-// resolves once the receiver answers (card.mjs). `addCard` is
-// the desk's (penpa-edit docs/ui/desk.js), absent where the card must float.
-// Returns `refresh`, to call when the title or the puzzle may have changed, and
-// `picked`, the genre chosen.
+// `picker` is genre_pick.mjs's; `send(name, action)` resolves to a run and
+// `reachable()` once the receiver answers (card.mjs); `addCard` is the desk's
+// (penpa-edit docs/ui/desk.js), absent where the card must float. Returns `refresh`, to
+// call when the title or the puzzle may have changed, and `picked`, the genre chosen.
 export function mountCard (document, { store, genres, picker, getPu, title, send, stop, clear, linkFor, reachable, addCard }) {
   const window = document.defaultView
   const el = (tag, props = {}, ...children) => {
@@ -78,10 +73,10 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     return node
   }
   const button = (textContent, props) => el('button', { type: 'button', textContent, ...props })
-  const runs = [] // newest first, for this page session
+  const runs = []
   let running = false
-  let down = false // the receiver does not answer
-  let solved // the last run's answer, when it was unique
+  let down = false
+  let solved
   // The desk card's body, its place, fold and closing the desk's to keep.
   const slot = addCard?.({ id: 'penpa-bridge', title: 'Solver' })
 
@@ -110,14 +105,12 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
   const copied = el('div')
   const shown = el('div', { hidden: true }, url, copied)
   const buttons = el('div', {}, find, el('div', { className: 'pb-row' }, check, showOne, wipe), linked, shown)
-  // Takes the buttons' place while a run is going.
   const halt = button('Stop', { className: 'pb-stop', title: 'ends the run; what it found is kept', hidden: true })
   const log = el('div')
-  // Takes the Solve tab while the receiver is not there.
   const offer = el('div', { hidden: true },
     el('div', {}, el('span', { className: 'pb-dot' }), 'The solver is not running.'),
     el('a', { href: START_LINK, className: 'pb-start', textContent: 'Start server' }))
-  const note = el('div') // what a lost run left to say
+  const note = el('div')
   offer.append(note)
 
   const number = (key, valid) => {
@@ -142,7 +135,6 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
       el('label', {}, 'Seconds per run', number('seconds', (v) => v > 0)),
       el('label', {}, 'Clear marks first', toggle('clearFirst')),
-      // Nothing to set on a fork that picks a thermometer up by its tip itself.
       ...(hasNativeTipDrag(getPu()) ? [] : [el('label', {}, 'Thermometer tip-drag', toggle('tipDrag'))]))
   }
   const tabs = el('div')
@@ -213,7 +205,6 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
       running = true
       solved = undefined
       shown.hidden = true
-      // While it runs the card names the action and counts its seconds.
       const started = Date.now()
       const tick = () => say({ headline: ACTIONS[action], lines: [`${Math.floor((Date.now() - started) / 1000)}s`] })
       tick()

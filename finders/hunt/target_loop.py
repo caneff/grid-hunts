@@ -2,10 +2,9 @@
 (`finders/halver/halver_hunt.py`) and the archived Doppelganger rank hunt
 (`archive/finders/doppelganger_rank/hunt.py`) run, each through its own hooks.
 
-One seed: sample a target solution. While the check says `not_unique`, add
-one step (a line, a clue) that holds in the target and fails in the second
-solution. Stop at `unique`, a hit, returned as `Found`. Otherwise the seed
-ends `Empty(reason)`, the reason opening with its class:
+One seed: sample a target, then add one step per `not_unique` check until
+`unique`, a hit, returned as `Found`. Otherwise the seed ends
+`Empty(reason)`, the reason opening with its class:
 
 - `budget:` the seed's `--max-seconds` ran out, or `max_steps` steps were
   added and it is still not unique (the check after the last permitted step
@@ -14,10 +13,8 @@ ends `Empty(reason)`, the reason opening with its class:
 - the hooks' own reasons: a sample that proves the board has no solution,
   no space, no separating step.
 
-`Budget` holds the seed's seconds: every solve gets the smaller of
-`--time-limit` and the seconds the seed has left, and `ran_out` names which
-of the two a solve that reached its limit hit. A hunt that solves again
-after the loop (the Doppelganger minimiser) reads the same `Budget`.
+Every solve gets the smaller of `--time-limit` and the seconds the seed has
+left (`Budget`).
 
 The hooks, one object per seed (`Hooks` gives the optional ones' defaults):
 
@@ -58,12 +55,9 @@ class Budget:
         self.deadline = clock() + max_seconds
 
     def limit(self):
-        """The seconds the next solve gets."""
         return min(self.time_limit, self.deadline - self.clock())
 
     def ran_out(self, limit, what):
-        """The Empty for a solve that reached `limit`: the seed's budget when
-        that was what was left, `--time-limit` otherwise."""
         if limit < self.time_limit:
             return Empty(f"budget: {self.max_seconds:g} s ran out during {what}")
         return Empty(f"timeout: {what} ({self.time_limit:g} s)")

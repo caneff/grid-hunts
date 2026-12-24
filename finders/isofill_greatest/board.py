@@ -107,8 +107,6 @@ def check_sharing(lines):
 
 
 def check_lines(n, lines):
-    """Refuse a line set that breaks the board file's rules (the module
-    docstring), naming the line and what is wrong."""
     for k, line in enumerate(lines):
         label = f"line {k + 1} ({cell_name(line[0])}...)" if line else f"line {k + 1}"
         if len(line) < 3:

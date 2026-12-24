@@ -13,7 +13,7 @@ picture reads to a person. The pictures are checked here for existing and
 decoding only; `test_ubahn_hybrid_render.py` reads pixels at chosen points,
 and nothing but an open of the PNG says the board reads as the puzzle.
 
-One solver thread throughout; about fifteen seconds.
+About fifteen seconds.
 
     uv run pytest finders/ubahn/test_ubahn_hybrid_e2e.py
 """
@@ -33,8 +33,7 @@ from cli_checks import read_jsonl, run_cli
 from verified_io import read_verified
 
 BOARD = ["--rows", "4", "--cols", "4", "--timeout", "10"]
-# The decision log's 4x4 answers (§ Hybrid), brute force's: the condition and
-# the word `classify` must give for it.
+# The decision log's 4x4 answers (§ Hybrid), brute force's.
 ANSWERS = (
     ((), "not_unique"),
     (("--circles", "c1:turn r2c4"), "unique"),

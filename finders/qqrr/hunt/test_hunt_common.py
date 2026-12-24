@@ -11,7 +11,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hunt_common as hc
 
-# q34_accept: a QQRR-35 cell qualifies unless a QR-1 window sits in its zone.
 n = 9
 
 # parse_hits: the grid is found by its marker, however many tie lines precede it.
@@ -28,7 +27,6 @@ BAD_TIES = [
     "  tie r3c2 1|2 = r3c5",
     "  tie r3c2 1|2 = r3c5 3|4, number x, QQRR 12",
 ]
-# logged_grids reads every grid line of a log file
 import tempfile
 
 # tie_line and grid_line are what parse_hits reads back.

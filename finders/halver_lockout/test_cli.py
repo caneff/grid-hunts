@@ -1,17 +1,7 @@
 """hunt.py summary, on hand-written hunt directories built from the recorded
-hit of `hit_fixture.py`, with no hunt run:
-
-- a hunt whose seeds wrote verified examples reports each hit with its link
-  and line table, and its wall clock from run.json's start to the end the
-  hunt recorded in ended.json;
-- a hunt whose seeds all ended Empty reports "none found" with the seeds,
-  the wall clock and each seed's reason, and says it is no proof; with no
-  recorded end (a hunt killed, or a copy that left it out) the wall clock is
-  "not recorded", never read off a file's modification time;
-- a directory with no hunt in it is refused by name.
-
-    uv run pytest finders/halver_lockout/test_cli.py
-"""
+hit of `hit_fixture.py`, with no hunt run. With no recorded end (a hunt
+killed, or a copy that left ended.json out) the wall clock is "not
+recorded", never read off a file's modification time."""
 
 import contextlib
 import io
@@ -31,7 +21,6 @@ import short_link
 
 
 def call(*argv):
-    """(exit status, stdout, stderr) of hunt.py's main, in process."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         status = hunt.main(list(argv))
@@ -42,9 +31,6 @@ def test_the_hunt_command_line():
     START = datetime(2026, 10, 19, 19, 51, 38, tzinfo=UTC)
 
     def hunt_dir(path, records, outcomes, seconds=None):
-        """A hunt directory as the driver leaves one: run.json, one seed_done
-        event per outcome, and examples.jsonl; with `seconds`, the ended.json a
-        hunt that returned writes that long after its start."""
         path.mkdir()
         argv = ["--out", str(path), "--seeds", f"0:{len(outcomes)}"]
         run = {"argv": argv, "start_time": START.isoformat()}

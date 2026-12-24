@@ -2,22 +2,9 @@
 
 Runs `finders/query/query.py halver_between board.json forced` as a
 subprocess, minting offline (`short_link.fake_mint`), and asserts what lands
-in the output directory:
-
-- `--marks marks.json`: all 23 of Chris's marks `held`, complete, the
-  verdicts `report.py` gives;
-- `--marks` of five more marks, one per kind, and a `--condition` file:
-  the marks' verdicts match the recorded list `MORE_MARKS`, and each
-  counterexample breaks its mark read in plain Python, is a valid solution,
-  has the mark's cells ringed in its picture, and its short link rebuilds
-  to the board with the counterexample entered;
-- a tiny time limit: every answer capped, never held;
-- a malformed marks file (not a list, an entry missing a field, not JSON)
-  is refused, naming the file and the reason, and nothing is written.
+in the output directory.
 
 WHAT A GREEN RUN DOES NOT COVER: whether the picture reads well to Chris.
-
-    uv run pytest finders/halver_between/test_forced_e2e.py
 """
 
 import json

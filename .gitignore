@@ -3,23 +3,18 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# local session state and worktrees
 .claude/
 
-# code-review sub-agent report fallback; must never block git worktree remove
+# scratch work, solution paths included: never published, and must never block git worktree remove
 .scratch/
 
-# background job progress logs: working artifacts, never committed
 PROGRESS_*.log
 PROGRESS_*.md
 
-# compiled C helpers, built on first import
 finders/*/target/
 
-# the one-time install of a node package (finders/penpa_bridge)
 node_modules/
 
-# Pants' local work dir, written by every pants run
 .pants.d/
 
 # hunt run state and pictures under docs/research: the hunt record is what is

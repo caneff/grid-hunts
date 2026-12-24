@@ -1,4 +1,4 @@
-"""6x6 shadings with two forced cells: every shape with a grid, sudoku and Latin, rendered.
+"""6x6 shadings of 4-24 cells with two forced cells, sudoku and Latin: counts those with a grid, renders the first eight (uniques first).
 uv run --with pillow pairsheet.py 11,30 out.png"""
 
 import sys

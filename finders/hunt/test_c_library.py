@@ -1,11 +1,3 @@
-"""Pins `c_library.load`: a stale library is rebuilt, concurrent loads of an absent
-library each get a whole file, gcc writes to a temp file that is renamed into place
-(so a build that dies half-way leaves no library behind), and a missing gcc or a
-failed build raises `CBuildError` naming gcc and its stderr.
-
-    uv run pytest finders/hunt/test_c_library.py
-"""
-
 import ctypes
 import os
 import subprocess
@@ -36,7 +28,6 @@ def test_the_c_library_is_built_and_rebuilt_when_stale():
         tmp = Path(tmp)
         src, so = tmp / "lib.c", tmp / "target" / "lib.so"
 
-        # Stale rebuild: absent library builds; a newer source rebuilds into a new file.
         src.write_text(source(1))
         assert answer(c_library.load(src, so)) == 1, "absent library builds"
         first_mtime = so.stat().st_mtime
@@ -59,7 +50,6 @@ def test_the_c_library_is_built_and_rebuilt_when_stale():
         assert so.stat().st_mtime >= first_mtime, "rebuild replaced the file"
         assert [p.name for p in so.parent.iterdir()] == ["lib.so"], "no temp file left"
 
-        # Eight concurrent loads of an absent library: every process gets a working one.
         so.unlink()
         procs = [
             subprocess.Popen(
@@ -78,7 +68,6 @@ def test_the_c_library_is_built_and_rebuilt_when_stale():
             "no temp file left after the race"
         )
 
-        # Flags and libs reach gcc.
         src.write_text(
             "#include <math.h>\nint answer(void) { return (int)sqrt(16.0); }\n"
         )
@@ -87,7 +76,6 @@ def test_the_c_library_is_built_and_rebuilt_when_stale():
             "libs link"
         )
 
-        # Failed build: named error with gcc's stderr.
         bad = tmp / "bad.c"
         bad.write_text("this is not C\n")
         with pytest.raises(c_library.CBuildError) as caught:
@@ -101,9 +89,8 @@ def test_the_c_library_is_built_and_rebuilt_when_stale():
             and [p.name for p in so.parent.iterdir() if p.name.startswith("bad")] == []
         ), "failed build leaves no file"
 
-        # A gcc that writes half a library and dies: gcc was handed a temp file beside the
-        # library, not the library's own path, and nothing is left at the library's path.
-        # A build straight into the final path would leave the half-written file there.
+        # gcc writes half a library and dies: a build straight into the final path
+        # would leave the half-written file there.
         fake = tmp / "fake-bin"
         fake.mkdir()
         seen = tmp / "gcc-output-arg"
@@ -135,7 +122,6 @@ def test_the_c_library_is_built_and_rebuilt_when_stale():
         assert not halfway.exists(), "a build that dies half-way leaves no library"
         assert not output.exists(), "... and no temp file"
 
-        # Missing gcc: named error, a RuntimeError subclass.
         empty = tmp / "empty-path"
         empty.mkdir()
         saved = os.environ["PATH"]

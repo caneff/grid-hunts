@@ -1,7 +1,4 @@
-"""Helpers for the finder tests that start a CLI (#8).
-
-`run_cli` runs a finder under `success_env` so the load gate reads idle.
-Not named `test_*`: it holds no test."""
+"""Helpers for the finder tests that start a CLI (#8)."""
 
 import json
 import subprocess

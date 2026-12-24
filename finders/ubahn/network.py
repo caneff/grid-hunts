@@ -1,12 +1,9 @@
 """The U-Bahn rules read straight off a network, with no solver (#773).
 
-A network is a frozenset of edges. An edge joins the centres of two
-orthogonally adjacent cells and is written `((r, c), (r2, c2))`, the earlier
-cell first. A cell's arms are the edges at it that are in the network; the
-arms give its kind: one of the four pieces, or blank for no arm.
-`why_not_network` is the rule check `verify` and the brute-force test run.
-`model.py` takes the board's geometry (`all_edges`, `arms_on_board`) and the
-kinds' numbering from here and states the rules itself.
+A network is a frozenset of edges. An edge joins two orthogonally adjacent
+cells and is written `((r, c), (r2, c2))`, the earlier cell first. `model.py`
+takes the board's geometry and the kinds' numbering from here and states the
+rules itself.
 
 The rules and their sources: docs/research/2026-10-10-u-bahn-cpsat-finder.md.
 """
@@ -174,8 +171,8 @@ class Exactly(NamedTuple):
         return f"condition {self.text()} is off the {rows}x{cols} board"
 
     def why_not(self, network, rows, cols):
-        """Why the network does not meet the condition, or "" when it does:
-        the one wording of both refusals, for every finder's verify."""
+        """Why the network does not meet the condition, or "" when it does: the
+        one wording of both refusals, for every finder's verify."""
         return self.why_off_board(rows, cols) or (
             ""
             if self.holds(network, rows, cols)
@@ -183,22 +180,19 @@ class Exactly(NamedTuple):
         )
 
     def cells(self, rows, cols):
-        """The cells of the row or column the condition names."""
         if self.axis == "r":
             return [(self.index, c) for c in range(cols)]
         return [(r, self.index) for r in range(rows)]
 
     def holds(self, network, rows, cols):
-        """Whether the network meets the condition, by counting its cells.
-        Only for a condition that is on the board."""
+        """Only for a condition that is on the board."""
         held = [kind_of(arms(network, cell)) for cell in self.cells(rows, cols)]
         return held.count(self.kind) == self.count
 
     @classmethod
     def parse(cls, text):
         """The condition written `N:KIND:rK` or `N:KIND:cK`, as in
-        `2:cross:r2` or `3:blank:c1`. Raises ValueError, naming what is
-        wrong."""
+        `2:cross:r2`. Raises ValueError, naming what is wrong."""
         match = re.fullmatch(r"([0-9]+):([a-z]+):([rc])([1-9][0-9]*)", text)
         if not match:
             raise ValueError(f"a condition is N:KIND:rK or N:KIND:cK, got {text!r}")
@@ -211,9 +205,8 @@ class Exactly(NamedTuple):
 
     @classmethod
     def parse_on(cls, text, rows, cols):
-        """`parse`, then the board check: the condition `text` names on a
-        `rows`x`cols` board. Raises ValueError, naming what is wrong: the one
-        refusal of a bad `--exactly`, for every finder."""
+        """`parse`, then the board check: the one refusal of a bad `--exactly`,
+        for every finder."""
         exactly = cls.parse(text)
         why = exactly.why_off_board(rows, cols)
         if why:

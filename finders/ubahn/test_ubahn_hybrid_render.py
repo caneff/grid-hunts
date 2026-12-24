@@ -1,15 +1,10 @@
 """The hybrid grid's picture (#791), read back by pixel.
 
-The grid is the decision log's one 4x4 grid with `c1:turn` and `r2c4`
-circled (§ Hybrid), drawn above `GRID` below with its regions worked out by
-hand. Then the `render` command, black-box, over a hunt directory written
-here by hand. The same grid has three checkerboard windows, so it is also
-where the checkerboard symbol is read back (spec #20, #23). A ring is drawn
-on a circle that is a condition and on no other valid circle (#31). No solver
-runs;
-about six seconds, a dozen and a half subprocess starts.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_render.py
+The grid is the decision log's one 4x4 grid with `c1:turn` and `r2c4` circled
+(§ Hybrid), its regions worked out by hand at `GRID` below. It has three
+checkerboard windows, so it is also where the checkerboard symbol is read back
+(spec #20, #23). A ring is drawn on a circle that is a condition and on no
+other valid circle (#31). No solver runs.
 """
 
 import json
@@ -78,12 +73,10 @@ def ringed(picture):
     )
 
 
-# Checkerboard windows (#23), by hand from the board above: c1:turn is 2 1
-# over 1 2, c2:turn is 1 0 over 2 1, both across the turn strip and the
-# grid, and r3c1 is 1 4 over 0 3, on the grid. Each has a small checkerboard
-# symbol at its centre, the corner its four cells share: the symbol's
-# top-left and bottom-right quarters in the symbol's colour, the other two
-# white.
+# Checkerboard windows (#23), by hand from the board drawn in the first test:
+# c1:turn is 2 1 over 1 2, c2:turn is 1 0 over 2 3, both across the turn strip
+# and the grid, and r3c1 is 1 4 over 0 1, on the grid. The symbol's top-left
+# and bottom-right quarters are in its colour, the other two white.
 WINDOWS = ["c1:turn", "c2:turn", "r3c1"]
 
 

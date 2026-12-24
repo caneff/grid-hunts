@@ -1,19 +1,9 @@
 """Fillomino uniqueness on PySAT with CaDiCaL and lazy cuts (#19).
 
 The second engine against `examples/fillomino/generate.py`'s CP-SAT flow in
-`caneff/sudokumaker-custom-constraints`. Rule, as there: every orthogonally
-connected blob of one digit has as many cells as that digit; the digits run
-1..cap. One boolean per (cell, digit). The rule is not encoded whole: the
-clauses carry what each cell can say about its four neighbours, and a full
-assignment is read by flood fill, which adds one clause per blob that has
-the wrong size:
-
-- a blob bigger than its digit: some `digit + 1` cells of it cannot all hold
-  the digit;
-- a blob smaller than its digit: its cells do not all hold the digit unless
-  a cell beside the blob holds it too.
-
-Both clauses are true of every valid grid, so a cut never removes one.
+`caneff/sudokumaker-custom-constraints`. Rule: every orthogonally connected
+blob of one digit has as many cells as that digit; the digits run 1..cap.
+Each lazy cut is true of every valid grid, so a cut never removes one.
 """
 
 from itertools import combinations

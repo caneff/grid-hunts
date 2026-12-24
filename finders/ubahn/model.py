@@ -1,16 +1,10 @@
 """The CP-SAT model of a U-Bahn network (#773).
 
-One boolean per edge is the decision; everything else is channelled from the
-edges. Per cell, one table over its arms lists the 12 legal arm patterns and
-the kind each one makes (blank for no arm), so a dead end has no row. The
-cells of one kind in a row or column sum to its outside numbers. Connectivity has two encodings: `flow`
-(single-commodity flow, what the finder searches with) and `tree` (a spanning
-tree with level labels, the independent check). Both hang off the same root,
-the first used cell in reading order.
-
-Flows and trees are not unique per network, so the model has many solutions
-for one network: count networks by solve, forbid on the edge variables,
-re-solve (`uniqueness`), never by `enumerate_all_solutions`.
+Connectivity has two encodings: `flow` (what the finder searches with) and
+`tree` (a spanning tree with level labels, the independent check). Neither is
+unique per network, so the model has many solutions for one network: count
+networks by solve, forbid on the edge variables, re-solve (`uniqueness`), never
+by `enumerate_all_solutions`.
 
     docs/research/2026-10-10-u-bahn-cpsat-finder.md, section 4
 """
@@ -38,8 +32,7 @@ from network import (
 )
 from sudoku_kit.uniqueness import check_uniqueness
 
-# The 12 legal (north, east, south, west) arm patterns of a cell and the kind
-# each makes. The 4 patterns with one arm, the dead ends, are left out.
+# (north, east, south, west) arm patterns and the kind each makes.
 PATTERNS = (
     ((0, 0, 0, 0), BLANK),
     ((1, 0, 1, 0), STRAIGHT),
@@ -57,9 +50,6 @@ PATTERNS = (
 
 
 class Built(NamedTuple):
-    """A built model, its edge variables keyed by edge, and its
-    `kind[cell, k]` booleans."""
-
     m: cp_model.CpModel
     edge: dict
     kind: dict

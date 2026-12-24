@@ -1,8 +1,6 @@
-// The light-blue marks, the bridge's one protocol with the page whatever the
-// genre: number style 8 and line style 9 in the Problem layer (`pu_q`), a
-// colour only the bridge uses. A send holds them as truth; an answer
-// overwrites the cells it settles and leaves the rest. Because the marks can
-// be the solution, the guard on Penpa+'s links and the solve link are here too.
+// The light-blue marks, the bridge's one protocol with the page: number style 8 and
+// line style 9 in the Problem layer (`pu_q`), a colour only the bridge uses. A send
+// holds them as truth; an answer overwrites the cells it settles and leaves the rest.
 
 const MARK_NUMBER = 8 // style.js set_font_style
 const MARK_LINE = 9 // style.js set_line_style
@@ -25,7 +23,6 @@ export function markText (values, maxValue) {
   return values.join(commas(maxValue) ? ',' : '')
 }
 
-// The values a mark allows; none for text that is no mark.
 export function markValues (text, maxValue) {
   const range = /^(\d+)-(\d+)$/.exec(text)
   if (range) {
@@ -37,8 +34,6 @@ export function markValues (text, maxValue) {
   return [...text].map(Number)
 }
 
-// The marks as a board carries them: cell index -> values, and the marked
-// lines as pairs of cell indices.
 export function readMarks (pu, maxValue) {
   return {
     marks: Object.fromEntries(Object.entries(pu.pu_q.number)
@@ -69,8 +64,6 @@ function batch (pu, fn, group = ++pu.undoredo_counter) {
   return group
 }
 
-// Remove every light-blue mark, number and line, as one undo step. Returns how
-// many of each went, and the undo group.
 export function clearMarks (pu) {
   const cells = Object.keys(pu.pu_q.number).filter((key) => isMark(pu.pu_q.number[key]))
   const lines = Object.keys(pu.pu_q.line).filter((key) => pu.pu_q.line[key] === MARK_LINE)
@@ -95,11 +88,10 @@ const SOLVE_LINKS = ['maketext_solve', 'maketext_compsolve']
 
 const without = (entries, drop) => Object.fromEntries(Object.entries(entries).filter(([key, value]) => !drop(key, value)))
 
-// Every saved or shared form of a puzzle is written by one of Penpa+'s
-// `maketext*` methods. While one runs it sees a Problem layer without the
-// preview, and a solve link's writer sees one without the marks too: on a
-// unique board either is the solution. The edit link and the duplicate keep
-// the marks, which a send holds as truth.
+// Penpa+'s `maketext*` methods write every saved or shared form of a puzzle. While one
+// runs it sees a Problem layer without the preview, and a solve link's writer one
+// without the marks too: on a unique board either is the solution. The edit link and
+// the duplicate keep the marks, which the next send needs.
 export function guardLinks (pu) {
   if (!pu || pu.linksGuarded) return
   const names = new Set()

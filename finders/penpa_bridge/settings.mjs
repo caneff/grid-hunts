@@ -1,16 +1,14 @@
-// What the card remembers, in one `localStorage` entry: its settings, where
-// it sits, and the genre chosen for each puzzle title.
 
 const KEY = 'penpa-bridge'
 const DEFAULTS = {
-  cap: 50, // networks up to
+  cap: 50,
   seconds: 20, // per solver run
   clearFirst: false,
   tipDrag: true,
   tab: 'solve',
   folded: false,
   docked: false,
-  place: null, // {left, top} once dragged
+  place: null,
   genres: {} // puzzle title -> genre name, '' for none
 }
 
