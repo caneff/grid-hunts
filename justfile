@@ -20,6 +20,6 @@ pants-lock:
 test:
     bash tests/all.sh --group test
 
-[doc("Slow finder tests, by hand.")]
+[doc("Slow finder tests: CI runs them nightly; by hand too.")]
 test-slow:
     bash tests/all.sh --group slow

@@ -99,3 +99,21 @@ jobs:
               else full "no base commit $BEFORE in the clone"; fi ;;
             *) uvx --from rust-just just check ;;
           esac
+
+  # The slow group (`just test-slow`: both halver hunts, the lockout 23-line
+  # board, five U-Bahn suites) runs nightly in a job of its own (#321): its own
+  # 30-minute cap, and it runs even on a night the full check above fails. One
+  # hand run took 1055 s on 2026-12-24 (32-core box, passed); the runner's time
+  # is not measured, so the first scheduled run is that measurement. If it does
+  # not fit, say so on #321; do not raise the cap.
+  slow:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: uvx --from rust-just just test-slow

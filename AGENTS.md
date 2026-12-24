@@ -88,7 +88,7 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
 - **Gate — run before each commit and before opening a PR:** the narrowed
   gate, `bash tests/all.sh --changed origin/main` (see **Narrowed** above); a
   pull request and a push to main run it too. The full seam, `just check`,
-  is the backstop: CI runs it nightly, and a local run is by hand (it needs
+  is the backstop: CI runs it nightly (plus `just test-slow` in its own job), and a local run is by hand (it needs
   the Pants launcher, `docs/pants.md`). Chris's ruling, 2026-11-17
   (agent-skills `docs/research/2026-11-17-pr-test-cost-survey.md`).
 - The solver bridge's card suite needs one install, in the primary checkout
@@ -103,7 +103,7 @@ Retiring a finder is `git mv` to `archive/finders/` plus its README; reviving on
 - CI gate wall clock, before and after the parallel runner:
   `docs/research/2026-10-13-gate-wall-clock.md`.
 - Lint + auto-fix: `just fmt`
-- Tests alone: `just test` — slow tests, by hand: `just test-slow`
+- Tests alone: `just test` — slow tests, nightly in CI and by hand: `just test-slow`
 - Every test file is a pytest module, one suite a file:
   `uv run pytest <file>` (`uv run pytest finders -m "not slow"` runs them in
   one process, which `finders/conftest.py` allows). A test too slow for the
