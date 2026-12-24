@@ -213,6 +213,14 @@ test('with addCard the card is a desk card that moves, folds and closes like one
   assert.equal(await desk.getAttribute('aria-label'), 'Solver')
   assert.equal(await card.getByRole('button', { name: /dock right|fold/ }).count(), 0, "no header of the card's own")
 
+  // The desk lays out its cards after the page loads; a press measured before that lands where the card was. Wait until
+  // the title stops moving between two looks.
+  await page.waitForFunction(() => {
+    const now = JSON.stringify(document.querySelector('.ui-column-right .ui-head h2')?.getBoundingClientRect())
+    const same = window.deskHeadSeen === now
+    window.deskHeadSeen = now
+    return same
+  }, null, { polling: 300 })
   const from = await head.locator('h2').boundingBox()
   const to = await page.locator('.ui-column-left').boundingBox()
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
