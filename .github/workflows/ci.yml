@@ -99,3 +99,14 @@ jobs:
               else full "no base commit $BEFORE in the clone"; fi ;;
             *) uvx --from rust-just just check ;;
           esac
+
+      # The slow group (`just test-slow`: both halver hunts, the lockout
+      # 23-line board, five U-Bahn suites) runs on the schedule only (#321).
+      # A hand run of `just test-slow` took 1055 s serial on 2026-12-24 and
+      # passed; with GATE_JOBS=4 the suites overlap, so it fits the job's
+      # 30-minute cap beside the full check. Pull requests and pushes skip it.
+      - name: Slow suites (nightly only)
+        if: github.event_name == 'schedule'
+        env:
+          GATE_JOBS: 4
+        run: uvx --from rust-just just test-slow
