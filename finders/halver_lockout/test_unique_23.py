@@ -1,12 +1,8 @@
-"""The backtracking check settles the 23-line board of #54's note (#59): the
-target-grid loop's 23 lines, `fixtures/unique_23.json`, the unique fixture
-without the 30 three-cell lines #54 added. Within the lockout hunt's own
-verify budget (`hunt.DEFAULTS["verify_seconds"]`) on one worker it returns
-the one solution the CP-SAT check finds. #54's run did not apply the drawing
-rules (4 of the lines cross an earlier one diagonally), so the board times
-the search; it is not a hit. Slow (about 200 s), so it runs in `just test-slow`, not the gate.
-
-    uv run pytest finders/halver_lockout/test_unique_23.py
+"""The backtracking check settles the 23-line board of #54's note (#59),
+`fixtures/unique_23.json`, within the lockout hunt's own verify budget. #54's
+run did not apply the drawing rules (4 of the lines cross an earlier one
+diagonally), so the board times the search; it is not a hit. Slow (about
+200 s), so it runs in `just test-slow`, not the gate.
 """
 
 import sys

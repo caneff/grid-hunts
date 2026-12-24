@@ -1,5 +1,4 @@
-"""A long hunt needs DIR/preflight.md (#224). Black-box on the toy finder that
-sleeps per seed, with the limit shortened through HUNT_PREFLIGHT_SECONDS."""
+"""A long hunt needs DIR/preflight.md (#224)."""
 
 import subprocess
 import sys
@@ -30,7 +29,6 @@ def seeds_done(out):
     return len(read_jsonl(out / "progress.jsonl", missing_ok=True))
 
 
-# A search of several hunts keeps one preflight, in its own directory.
 STEP = (
     "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; "
     "from driver import run; from toy_slow_finder import SlowToyFinder; "

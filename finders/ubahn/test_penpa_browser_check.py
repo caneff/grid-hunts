@@ -1,11 +1,6 @@
-"""The browser check's Playwright lookup (#189), offline: it reaches its usage
-message with no install, and with none reachable it exits 3 naming the install
-command. A stand-in `playwright` module proves where it looks; the live page is
-never opened. Every run is in a throwaway checkout, so what the box has
-installed changes nothing.
-
-    uv run pytest finders/ubahn/test_penpa_browser_check.py
-"""
+"""The browser check's Playwright lookup (#189), offline. A stand-in
+`playwright` module proves where it looks; the live page is never opened. Every
+run is in a throwaway checkout, so what the box has installed changes nothing."""
 
 import base64
 import json
@@ -26,7 +21,6 @@ def node(script, *args):
 
 
 def checkout(root):
-    """A throwaway git checkout holding only the script and a link file."""
     (root / "finders/ubahn").mkdir(parents=True)
     (root / "finders/penpa_bridge").mkdir(parents=True)
     (root / "finders/penpa_bridge/package.json").write_text(
@@ -50,7 +44,6 @@ def fake_playwright(folder, message="STAND-IN LAUNCH"):
 
 
 def primary_and_worktree(tmp):
-    """A primary checkout with one commit, and a linked worktree of it."""
     primary = Path(tmp).resolve() / "primary"
     _script, link = checkout(primary)
     git = ["git", "-C", str(primary), "-c", "user.email=t@t", "-c", "user.name=t"]

@@ -1,14 +1,5 @@
 """The hybrid finder's two searches (`climb`, `fewest_markings`) called with a
-fake engine (spec #117, #133), and the split of `hybrid_finder.py` into
-engines, searches and a command line that nothing else imports.
-
-The fake engine answers from one grid held in hand, so no solver runs behind
-a search under test: `grid` hands it back while it meets the asked number of
-circles, `classify` calls a set of markings unique when it is exactly the
-grid's checkerboard windows.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_searches.py
-"""
+fake engine (spec #117, #133), so no solver runs behind a search under test."""
 
 import contextlib
 import functools
@@ -52,8 +43,6 @@ def held():
 
 
 class Fake:
-    """An engine with one grid in hand, as `hybrid_engines.ENGINES` holds one."""
-
     def __init__(self):
         self.asked = []
 
@@ -73,7 +62,6 @@ class Fake:
 
 
 def said(call, *args, **kwargs):
-    """What `call` printed."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         call(*args, **kwargs)
@@ -119,8 +107,7 @@ def test_climb_finds_and_proves_the_maximum():
     [(hybrid_searches.climb, ()), (hybrid_searches.fewest_markings, (1, 1))],
 )
 def test_a_stopped_search_is_refused_for_its_directory_s_preflight(search, rest):
-    # A search that was stopped marks its own directory, not a step's (#224):
-    # the rerun is refused, before any solve, until the preflight is there.
+    # The marker is on the search's own directory, not a step's (#224).
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "stopped"
         out.mkdir()
@@ -140,8 +127,6 @@ def test_a_stopped_search_is_refused_for_its_directory_s_preflight(search, rest)
 
 
 def test_a_search_s_preflight_covers_every_step():
-    # Its steps share that preflight: one written in the search's directory
-    # covers a step whose own directory is marked.
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "climb"
         (out / "at-least-0").mkdir(parents=True)
@@ -155,8 +140,6 @@ def test_a_search_s_preflight_covers_every_step():
 
 
 def test_a_log_from_before_the_run_log_is_refused():
-    # A climb log from before the run log (#134) has no heading: its first
-    # line is a step. A rerun refuses it for that cause and leaves it as it is.
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "old"
         out.mkdir()
@@ -231,11 +214,8 @@ def test_nothing_imports_hybrid_finder_the_command_line():
 
 
 def test_mirror_line_copies_a_solved_line_to_its_mirror():
-    """`_mirror_line` copies a solved set's line to its mirror's: the same
-    answer, the windows swapped, and a unique set's grid reflected with it."""
     asked = hybrid.Conditions(4, 4)
     grid = network.from_drawing(["┌┐┌┐", "└┼┤│", "┌┼┤│", "└┘└┘"])
-    # Not a diagonal pair of windows: (0, 1) and its image (1, 0) are two sets.
     windows, image = [(0, 1)], [(1, 0)]
     solved_conditions = asked.asking(battenberg=map(tuple, windows))
     finder = hybrid_engines.HybridFinder(solved_conditions)

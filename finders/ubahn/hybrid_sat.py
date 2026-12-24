@@ -2,42 +2,37 @@
 Choco-Banana laid over the grid cells and the number cells (spec #781).
 
 The `pysat-lazy` engine, behind the finder's `--engine` flag, on the clauses
-`rules` builds. The network's own rules are `sat_model.py`'s clauses. The hybrid's are stated here from the spec and from
-`hybrid.py`'s reader, not carried over from `hybrid_clingo.lp`, so that the
-two engines check each other:
+`rules` builds. The network's own rules are `sat_model.py`'s clauses. The
+hybrid's are stated here from the spec and from `hybrid.py`'s reader, not
+carried over from `hybrid_clingo.lp`, so that the two engines check each other:
 
-- A cell's value: a grid cell's is its kind's, a number cell's is a count
-  of one kind over its row or column, kept in unary by `_at_least`. Each
-  cell has one variable for "its value is odd".
-- Chocolate: no 2x2 window holds exactly three even cells, a cell off the
-  board counting as not even. Three even cells of a window are in one
-  region, and a region is a rectangle exactly when no window holds three of
-  its cells.
-- Banana: one clause per rectangle of board cells forbids "every cell of it
-  odd and every cell beside it even", which is an odd region that is that
+- A cell's value: a grid cell's is its kind's, a number cell's is a count of
+  one kind over its row or column, kept in unary by `_at_least`. Each cell has
+  one variable for "its value is odd".
+- Chocolate: no 2x2 window holds exactly three even cells, a cell off the board
+  counting as not even. Three even cells of a window are in one region, and a
+  region is a rectangle exactly when no window holds three of its cells.
+- Banana: one clause per rectangle of board cells forbids "every cell of it odd
+  and every cell beside it even", which is an odd region that is that
   rectangle.
-- Circle: the cells of the circled cell's region are counted and the count
-  is the cell's value (`_add_circle`). The chocolate and banana clauses
-  shape the region, so a circle lists no rectangle and no bent shape.
-- At least N banana regions (#792): every odd cell takes a label out of N,
-  two odd cells side by side take the same ones, a label needs the label
-  before it on an earlier cell, and every label is taken (`_add_bananas`).
-  Nothing is counted and no full grid is refused for it.
+- Circle: the cells of the circled cell's region are counted and the count is
+  the cell's value (`_add_circle`). The chocolate and banana clauses shape the
+  region, so a circle lists no rectangle and no bent shape.
+- At least N banana regions (#792): ordered labels on the odd cells
+  (`_add_bananas`). Nothing is counted and no full grid is refused for it.
 - At least K valid circles on number cells (#794): every number cell has a
-  variable that, when true, makes the circle rule hold there, and at least K
-  of them are true. A grid cell has none, so it counts for nothing. The
-  variable says nothing when false: a cell may be a valid circle with its
-  variable false, which the count does not need.
-- Battenberg markings (spec #20): a marked window is a checkerboard window,
-  which is three facts on its four parity variables: the top-left cell
-  differs from the cell on its right and from the cell under it, and equals
-  the cell diagonally across. Under the negative constraint every other
-  window of the board takes two clauses, one per checkerboard pattern
-  (`_battenberg`). Nothing is counted.
+  variable that, when true, makes the circle rule hold there, and at least K of
+  them are true. The variable says nothing when false: a cell may be a valid
+  circle with its variable false, which the count does not need.
+- Battenberg markings (spec #20): a marked window is three facts on its four
+  parity variables: the top-left cell differs from the cell on its right and
+  from the cell under it, and equals the cell diagonally across. Under the
+  negative constraint every other window takes two clauses, one per
+  checkerboard pattern (`_battenberg`).
 
-Connectivity is not encoded. `listing` solves, and a full grid whose network
-is in several parts is refused with `sat_model.cut_clauses`, the connectivity
-cut, and the solve goes on, on the same solver, so what it learned is kept.
+Connectivity is not encoded. `listing` solves, and a full grid whose network is
+in several parts is refused with `sat_model.cut_clauses`, the connectivity cut,
+and the solve goes on, on the same solver, so what it learned is kept.
 """
 
 import sys
@@ -56,8 +51,7 @@ from network import BLANK, KINDS
 class Listing(NamedTuple):
     """Grids that meet a set of conditions, in the order found: all of them
     when there are fewer than the cap asked for and `timed_out` is False.
-    `cuts` is how many connectivity cuts the solves added, each a clause for
-    a full grid whose network is in several parts."""
+    `cuts` counts the connectivity cuts the solves added."""
 
     grids: tuple
     timed_out: bool
@@ -141,17 +135,16 @@ def _banana(odd):
 
 
 def _add_circle(pool, clauses, odd, value, circle, true, chosen=None):
-    """The circled cell's value is the number of cells of its region.
-    `value` is that value in unary, with a last entry no value reaches. With
-    `chosen`, a variable, that holds only when `chosen` is true.
+    """The circled cell's value is the number of cells of its region; with
+    `chosen`, a variable, only when `chosen` is true. `value` is in unary, with
+    a last entry no value reaches.
 
-    The region is found in rounds. Round 0 reaches the circled cell alone; a
-    cell is reached in a round when its value has the circled cell's parity
-    and it, or a cell beside it, was reached in the round before. Each round
-    reaches at least one cell more until the whole region is reached, so
-    after as many rounds as the largest value the cells reached number the
-    region's size, or more than any value when the region is larger than
-    that."""
+    The region is reached in rounds: round 0 the circled cell alone, then each
+    cell of its parity that was reached, or is beside one reached, the round
+    before. A round adds a cell until the region is whole, so after as many
+    rounds as the largest value the cells reached number the region's size, or
+    more than any value when the region is larger.
+    """
     top = len(value) - 1
     reached = {circle: true}
     same = {}
@@ -180,19 +173,17 @@ def _add_circle(pool, clauses, odd, value, circle, true, chosen=None):
 
 
 def _add_bananas(pool, clauses, odd, wanted):
-    """At least `wanted` banana regions. An odd cell takes one label or more
-    out of `wanted` and an even cell none; two odd cells side by side take
-    the same labels, so a region's cells all take the same ones; a cell
-    takes label k only when a cell before it in reading order takes label
-    k - 1; and every label is taken.
+    """At least `wanted` banana regions, by labels: an odd cell takes one or
+    more of `wanted` labels and an even cell none; odd cells side by side take
+    the same ones; a cell takes label k only when a cell before it in reading
+    order takes k - 1; and every label is taken.
 
-    That order is what makes the labels count regions. Number the regions by
-    their first cells in reading order, from 0: a region's first cell has
-    only cells of earlier regions before it, so region i takes no label past
-    i, and label `wanted - 1` being taken needs `wanted` regions. A grid
-    with that many has such a labelling: region i takes label i, and a
-    region past the last label takes the last one. No clause keeps a cell to
-    one label; the order makes it unnecessary."""
+    The order makes the labels count regions. Number the regions by first cell
+    in reading order, from 0: region i has only earlier regions before it, so
+    it takes no label past i, and label `wanted - 1` needs `wanted` regions. A
+    grid with that many has a labelling: region i takes label i, and a region
+    past the last label takes the last. So no clause keeps a cell to one label.
+    """
     cells = sorted(odd)
     label = {(cell, k): pool.id() for cell in cells for k in range(wanted)}
     for i, cell in enumerate(cells):
@@ -256,11 +247,10 @@ TAKES = frozenset(
 
 
 def rules(conditions):
-    """Every rule but connectivity, for these conditions. Returns `(clauses,
-    edge, blank)`: the edge variables keyed by edge and each grid cell's
-    blank variable. Raises ValueError on a field this engine does not take
-    (`TAKES`), on a circle that is off the board, and on a Battenberg marking
-    whose window is not wholly on it."""
+    """Every rule but connectivity. Returns `(clauses, edge, blank)`: the edge
+    variables keyed by edge and each grid cell's blank variable. Raises
+    ValueError on a field this engine does not take (`TAKES`), a circle off the
+    board, or a Battenberg window not wholly on it."""
     missing = conditions.not_taken(TAKES)
     if missing:
         raise ValueError(
@@ -349,18 +339,16 @@ class Engine:
     TAKES = TAKES
 
     def grid_listing(self, conditions, rng, *, time_limit):
-        """The `Listing` behind `grid`: the one grid, with the solve's cut
-        count."""
+        """The `Listing` behind `grid`, for its cut count."""
         return listing(conditions, cap=1, time_limit=time_limit, rng=rng)
 
     def classify_listing(self, conditions, *, time_limit):
-        """The `Listing` behind `classify`: up to two grids, with the cut
-        count."""
+        """The `Listing` behind `classify`, for its cut count."""
         return listing(conditions, cap=2, time_limit=time_limit)
 
     def grid(self, conditions, rng, *, time_limit):
-        """One grid that meets the conditions, steered by `rng`: the same
-        grid on every run of a seed."""
+        """One grid that meets the conditions; a seed gives the same grid on
+        every run."""
         return sampled(self.grid_listing(conditions, rng, time_limit=time_limit))
 
     def classify(self, conditions, *, time_limit, workers):

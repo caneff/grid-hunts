@@ -1,29 +1,24 @@
 """Time one uniqueness proof on two engines: CP-SAT flow and PySAT with lazy
-connectivity cuts (#19). Run by hand, one engine at a time; no gate runs it
-(its test, `test_time_uniqueness.py`, covers the recording and the reading).
+connectivity cuts (#19). Run by hand, one engine at a time; no gate runs it.
 
     uv run finders/engine_timing/time_uniqueness.py run --puzzle fillomino \\
         --engine pysat-lazy --progress OUT.jsonl [--limit 600] FIXTURE.json...
     uv run finders/engine_timing/time_uniqueness.py report OUT.jsonl...
 
-`run` proves each fixture on one engine, one process and one worker, and
-appends one JSON line per proof to the progress file as it ends, so a kill
-loses nothing; run again with the same file, it skips the fixtures the file
-already holds. `report` reads the progress files and prints the tables, and
-refuses (exit 1, naming the fixture) when two engines that both finished
-disagree on a verdict or on the first grid.
+`run` appends one JSON line per proof to the progress file as it ends, so a
+kill loses nothing; run again with the same file, it skips the fixtures the
+file already holds. `report` refuses (exit 1, naming the fixture) when two
+finished engines disagree on a verdict, or on the grid when both say unique.
 
-The CP-SAT engine is the models in `caneff/sudokumaker-custom-constraints`,
-loaded from a checkout of it (`--source`, default
-`~/src/sudokumaker-custom-constraints`): `examples/fillomino/generate.py`
-and `examples/isofill/verify.py`, on the reproducible one-worker
-configuration `sudoku_kit.cpsat.solver(limit)` gives. Its limit applies to
-each of its two solves; the PySAT engine's applies to both together.
+The CP-SAT engine is the models in a checkout of
+`caneff/sudokumaker-custom-constraints` (`--source`), on the reproducible
+one-worker configuration `sudoku_kit.cpsat.solver(limit)` gives. Its limit
+applies to each of its two solves; the PySAT engine's applies to both
+together.
 
 A fixture: the JSON the other repo's `gen.json` files hold, `{"grid": ...,
 "clues": [[r, c], ...]}` plus `"cap"` (fillomino, default the side) or
-`"minDigit"` (isofill, default 0). Statuses: `unique`, `not_unique`,
-`infeasible`, and `timeout`, which is no verdict.
+`"minDigit"` (isofill, default 0). `timeout` is no verdict.
 """
 
 import argparse

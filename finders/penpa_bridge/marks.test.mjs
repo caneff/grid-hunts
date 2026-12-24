@@ -1,5 +1,3 @@
-// The light-blue marks (marks.mjs): the text of a mark, reading them back,
-// and writing an answer into a fake `pu`.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakePu } from './fake_pu.mjs'
@@ -71,8 +69,6 @@ test('a saved puzzle never carries the preview, and the page keeps showing it', 
   assert.deepEqual(pu.pu_q.line, { '1,2': 2, '3,4': 5 })
 })
 
-// Penpa+'s link writers, as far as the guard goes: each carries the Problem
-// layer, and a replay goes through the solve link.
 const writers = (pu) => Object.assign(pu, {
   maketext () { return JSON.stringify([this.pu_q.number, this.pu_q.line]) },
   maketext_duplicate () { return JSON.stringify([this.pu_q.number, this.pu_q.line]) },

@@ -1,25 +1,8 @@
 """Hunt resume after a kill, black-box on the `hunt` CLI (#487).
 
 Runs the toy finders in this directory as subprocesses and checks only what
-a caller of the hunt CLI can see: exit code, stderr, and the output files --
-never an internal of driver.py, except the tests that drive `driver.run()`
-directly in-process to pin an exact interleaving a live kill can't reliably
-reproduce (see each one's own comment for why). Kinds of interruption
-exercised:
-
-- A genuine `SIGKILL` mid-hunt, via a finder that sleeps a few ms per seed so
-  the kill reliably lands before the range completes (no timing race).
-- A hand-corrupted trailing line, for the one case a real kill can leave
-  that a timing race can't reliably reproduce: a write caught mid-syscall.
-- A hand-truncated last progress.jsonl line, simulating a kill between an
-  example's append to examples.jsonl and that seed's own progress event --
-  the orphan-example case.
-- A hand-rolled-back state.json, simulating a kill between a seed's
-  progress.jsonl event and its state.json save.
-- A precisely-timed thread barrier reproducing the fresh-vs-resume
-  classify-before-lock race, which a live kill can't reliably hit.
-
-    uv run pytest finders/hunt/test_hunt_resume.py
+a caller of the hunt CLI can see: exit code, stderr, and the output files.
+The tests that call `driver.run()` in-process say why in their own comment.
 """
 
 import contextlib
@@ -60,10 +43,9 @@ def run_verify(finder, out):
 
 
 def kill_partway(finder, out, seeds, min_seed_done_events=3, extra_args=()):
-    """Start `finder` on `seeds`, SIGKILL it once progress.jsonl has grown,
-    and return once the process has exited. The finder must sleep per seed
-    (see toy_slow_finder.py) so this doesn't race a hunt that finishes
-    before the kill lands."""
+    """SIGKILL `finder` on `seeds` once progress.jsonl has grown; returns when
+    it has exited. The finder must sleep per seed (toy_slow_finder.py) or the
+    hunt can finish before the kill lands."""
     proc = subprocess.Popen(
         [
             sys.executable,
@@ -150,10 +132,8 @@ def test_the_kill_left_a_genuine_partial_stateful_hunt():
             "the kill left a genuine partial stateful hunt"
         )
         state_before = json.loads((out / "state.json").read_text())
-        # save_state runs right after progress.jsonl's write in the same
-        # iteration, not atomically with it -- a kill between the two can
-        # leave state.json one seed behind progress.jsonl, so this tolerates
-        # that gap instead of demanding exact equality.
+        # save_state runs after progress.jsonl's write, not atomically with it: a kill
+        # between the two leaves state.json one seed behind, so allow a gap of one.
         assert (
             0 <= len(progress_before) - state_before["state"].get("seeds_seen", -1) <= 1
         ), "state.json was written before the kill, within one seed of progress.jsonl"
@@ -180,10 +160,9 @@ def test_the_kill_left_a_genuine_partial_stateful_hunt():
 
 def test_base_stateful_hunt_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # A kill between a seed's progress.jsonl event and its state.json save
-        # leaves that seed marked done with its contribution to state never
-        # captured, and a done seed never reruns. Simulated by hand:
-        # progress.jsonl confirms one more seed than state.json reflects.
+        # A kill between a seed's progress.jsonl event and its state.json save leaves
+        # the seed done with its state lost. Simulated by hand: progress.jsonl
+        # confirms one more seed than state.json reflects.
         out = Path(tmp) / "state-behind"
         result = seeded_hunt(STATEFUL_FINDER, out, "0:10")
         assert result.returncode == 0, (
@@ -196,9 +175,9 @@ def test_base_stateful_hunt_exits_0_stderr():
         )
         state_path.write_text(json.dumps({"seed": 8, "state": {"seeds_seen": 9}}))
 
-        # Mark seed 9's progress event so a rerun is visible: a rerun writes a
-        # fresh event without the mark, while a resume that skips seed 9 leaves
-        # the marked one in place (the seed numbers alone are the same either way).
+        # Mark seed 9's progress event: a rerun writes a fresh event without the
+        # mark, a resume that skips seed 9 leaves it (the seed numbers are the same
+        # either way).
         marked = [
             {**e, "stale_mark": True} if e.get("seed") == 9 else e
             for e in read_jsonl(out / "progress.jsonl")
@@ -227,9 +206,8 @@ def test_base_stateful_hunt_exits_0_stderr():
 
 def test_base_negative_seed_stateful_hunt_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # Removing state.json after a completed run simulates a kill between
-        # negative seed -3's progress event and its state save. progress's
-        # event for -3 survives either way, so the witness is whether
+        # Removing state.json simulates a kill between seed -3's progress event and
+        # its state save. The event survives either way, so the witness is whether
         # state.json comes back.
         out = Path(tmp) / "negative-seed-no-state"
         result = seeded_hunt(STATEFUL_FINDER, out, "-3:-2")
@@ -289,10 +267,6 @@ def test_seeds_and_a_negative_range_as_two_argv_tokens_exits_0():
 
 def test_the_kill_left_a_genuine_partial_tiny_key_hunt():
     with tempfile.TemporaryDirectory() as tmp:
-        # Only two possible keys exist for this finder, so a broken dedupe
-        # rebuild (e.g. "seen" defaulting to empty on resume) would show up as
-        # a real duplicate line, not a coincidence the toy 4x4 finders' bigger
-        # key space could hide.
         out = Path(tmp) / "tiny-key"
         kill_partway(TINY_KEY_FINDER, out, "0:50")
         progress_before = read_jsonl(out / "progress.jsonl")
@@ -324,8 +298,6 @@ def test_the_kill_left_a_genuine_partial_tiny_key_hunt():
 
 def test_base_hunt_for_the_bad_middle_test_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
-        # An unreadable line that is not the last is no kill's work: the resume
-        # refuses it by file and line and leaves the directory as it was.
         out = Path(tmp) / "bad-middle"
         assert seeded_hunt(TOY_FINDER, out, "0:30").returncode == 0, (
             "base hunt for the bad-middle test exits 0"
@@ -347,11 +319,9 @@ def test_base_hunt_for_the_bad_middle_test_exits_0():
 
 def test_base_hunt_for_corruption_test_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # A half-written trailing line in examples.jsonl, hand-corrupted.
-        # progress.jsonl still confirms the seed as an
-        # "example", so this is the "file behind progress" reconciliation
-        # direction: the confirmed seed must rerun and rewrite the example,
-        # not leave summary.json overcounting a line that no longer exists.
+        # A half-written trailing line in examples.jsonl, corrupted by hand, while
+        # progress.jsonl still confirms the seed: the seed must rerun and rewrite the
+        # example, not leave summary.json counting a line that is gone.
         out = Path(tmp) / "corrupted"
         result = seeded_hunt(TOY_FINDER, out, "0:100")
         assert result.returncode == 0, (
@@ -388,15 +358,10 @@ def test_base_hunt_for_corruption_test_exits_0_stderr():
 
 def test_base_hunt_for_orphan_example_test_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # The other reconciliation direction: an example is fully written to
-        # examples.jsonl, but the kill lands before its progress.jsonl event --
-        # simulated by dropping progress.jsonl's last event by hand, so
-        # examples.jsonl has one more line than progress confirms. A single
-        # seed with the tiny-key finder is used so that seed's outcome is
-        # deterministically "example" (nothing has been seen yet to duplicate
-        # against) -- with the toy finder's own rule, the last seed in a range
-        # is only an "example" outcome about half the time, which would make
-        # this test flaky rather than exercise the orphan path at all.
+        # The other direction: an example fully written, the kill before its
+        # progress.jsonl event -- simulated by dropping progress.jsonl's last event.
+        # One seed of the tiny-key finder, whose outcome is always "example"; the toy
+        # finder's last seed is one only half the time, which would make this flaky.
         out = Path(tmp) / "orphan"
         result = seeded_hunt(TINY_KEY_FINDER, out, "0:1")
         assert result.returncode == 0, (
@@ -434,9 +399,6 @@ def test_base_hunt_for_orphan_example_test_exits_0_stderr():
 
 def test_base_hunt_for_stray_renders_test_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
-        # A hunt and its resume touch no pictures (#119): a picture left in
-        # renders/ -- a stale one, one of a seed the resume reruns, a temp file --
-        # stays byte for byte, and the resume writes no new one.
         import driver as driver_module
 
         out = Path(tmp) / "stray-renders"
@@ -461,8 +423,6 @@ def test_base_hunt_for_stray_renders_test_exits_0():
 
 def test_base_hunt_for_the_render_finder_resume_test_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
-        # The same for a finder that has `render`: its hunt draws nothing, and a
-        # resume leaves a populated renders/ byte for byte (#119).
         import driver as driver_module
 
         out = Path(tmp) / "render-finder-resume"
@@ -491,8 +451,6 @@ def test_base_hunt_for_the_render_finder_resume_test_exits_0():
 
 def test_base_hunt_for_argv_mismatch_test_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # This block's base hunt already leaves .lock behind, so it can't
-        # witness whether .lock stays absent on a refusal; the next block does.
         out = Path(tmp) / "mismatch"
         result = seeded_hunt(TOY_FINDER, out, "0:30")
         assert result.returncode == 0, (
@@ -514,10 +472,8 @@ def test_base_hunt_for_argv_mismatch_test_exits_0_stderr():
 
 def test_no_lock_exists_before_the_refused_rerun():
     with tempfile.TemporaryDirectory() as tmp:
-        # Classifying --out as fresh or resumed (and checking argv) happens
-        # inside the lock, so a refusal creates .lock (harmless) but writes no
-        # hunt data. Hand-written run.json, no CLI run first, so this is a
-        # clean before/after on exactly that.
+        # The fresh-or-resumed check runs inside the lock, so a refusal creates
+        # .lock (harmless) but writes no hunt data.
         out = Path(tmp) / "mismatch-lock-ok"
         out.mkdir()
         (out / "run.json").write_text(
@@ -543,12 +499,10 @@ def test_no_lock_exists_before_the_refused_rerun():
 
 def test_thread_b_s_call_returned():
     with tempfile.TemporaryDirectory() as tmp:
-        # Two hunts on the same fresh --out, where the second reads "no
-        # run.json" before the first starts but reaches its lock only after the
-        # first has finished and released it. A real timing race can't reliably
-        # land in that window, so driver.run() runs in-process across two
-        # threads: thread B pauses inside a patched fcntl.flock until thread A
-        # finishes a whole hunt.
+        # The second hunt reads "no run.json" before the first starts but reaches
+        # its lock only after the first has finished. A real race cannot land in
+        # that window, so driver.run() runs in two threads: B pauses inside a
+        # patched fcntl.flock until A finishes a whole hunt.
         import threading
         from unittest import mock
 
@@ -641,11 +595,9 @@ def test_the_kill_left_a_genuine_partial_hunt():
         (False, True, "verify-then-no-verify"),
     ):
         with tempfile.TemporaryDirectory() as tmp:
-            # #527: a resume that flips --no-verify mixes verified and
-            # unverified candidates, so the resume identity pins the
-            # verification mode and refuses, writing nothing, as a seeds
-            # mismatch does above. A killed, partial hunt is needed: a
-            # completed one has no un-done seed for a wrong resume to touch.
+            # #527: a resume that flips --no-verify would mix verified and unverified
+            # candidates. A killed, partial hunt is needed: a completed one has no
+            # un-done seed for a wrong resume to touch.
             out = Path(tmp) / label
             base_extra = ("--no-verify",) if base_no_verify else ()
             kill_partway(SLOW_FINDER, out, "0:60", extra_args=base_extra)
@@ -685,10 +637,6 @@ def test_the_kill_left_a_genuine_partial_hunt():
 
 def test_hunt_verify_before_the_resume_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # #517: a resume that reconciles or appends to examples.jsonl deletes
-        # verified.jsonl, whose verdicts describe the old file. Same
-        # setup as the orphan-example case above (the one seed reruns after
-        # reconciliation trims its example), with `hunt verify` run first.
         out = Path(tmp) / "verify-then-resume"
         seeded_hunt(TINY_KEY_FINDER, out, "0:1")
         verified = run_verify(TINY_KEY_FINDER, out)
@@ -707,8 +655,6 @@ def test_hunt_verify_before_the_resume_exits_0_stderr():
 
 def test_hunt_verify_of_a_finished_hunt_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # #517: a resume with nothing left to run leaves examples.jsonl alone,
-        # so a current verified.jsonl survives it byte for byte.
         out = Path(tmp) / "verify-then-noop-resume"
         seeded_hunt(TINY_KEY_FINDER, out, "0:5")
         verified = run_verify(TINY_KEY_FINDER, out)
@@ -751,8 +697,6 @@ def test_hunt_verify_of_a_killed_hunt_exits_0_stderr():
 
 def test_a_finder_with_is_refused_at_launch_exit_2_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # #664: a finder with only one of load_state/save_state is refused at
-        # launch, before any hunt file exists.
         import driver as driver_module
 
         class LoadOnlyFinder(StatefulToyFinder):

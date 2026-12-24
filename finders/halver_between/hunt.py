@@ -1,13 +1,10 @@
 """The halver + between-line hunt (spec #39, #41): add between lines to Chris's
 board until it has exactly one (digits, halvers) solution.
 
-The loop, its ranking, `verify`, `summary_lines` and the driver's CLI are the shared
-target-grid hunt (`finders/halver/halver_hunt.py`, whose docstring states
-them); this module gives it the between line type, Chris's board as the
-start, and the link. `verify` re-reads a hit with `brute.py`. `record`
-writes the line table; `links DIR` mints the SudokuMaker short link
-(`short_link.mint`) and `summary DIR` reads it: Chris's lines plus the added ones, in
-his line style, with every entered digit, colour and pencil mark cleared.
+The loop is the shared target-grid hunt (`finders/halver/halver_hunt.py`,
+whose docstring states it). `verify` re-reads a hit with `brute.py`.
+`links DIR` mints a record's link: Chris's lines plus the added ones, in his
+line style, with every entered digit, colour and pencil mark cleared.
 
     uv run finders/halver_between/hunt.py --out DIR --seeds 0:3
     uv run finders/halver_between/hunt.py verify DIR
@@ -56,7 +53,6 @@ DEFAULTS = {
 
 
 def link_doc(added):
-    """Chris's document plus `added` as more between lines, entries cleared."""
     doc = copy.deepcopy(BOARD_DOC)
     doc["puzzle"]["cells"] = [{} for _ in doc["puzzle"]["cells"]]
     (group,) = [

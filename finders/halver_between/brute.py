@@ -1,22 +1,14 @@
-"""The independent check of a halver + between-line board: the shared halver
-layer's backtracking search (`finders/halver/halver_brute.py`) with the
-between line's narrowing step. It shares no code with the CP-SAT model in
-`rules.py`, so a modelling bug in one shows up as a disagreement with the
-other.
+"""The independent check of a halver + between-line board:
+`finders/halver/halver_brute.py` with the between line's narrowing step. It
+shares no code with the CP-SAT model in `rules.py`, so a modelling bug in one
+shows up as a disagreement with the other.
 
-`solutions(lines, n, box, limit, deadline)` returns up to `limit` solutions,
-each a (digits row by row, frozenset of halver cells) pair, in search order.
-Given a `deadline` (a `time.monotonic()` reading), it raises `OutOfTime` at
-the first search node past it, so a caller gets no count rather than a short
-one. A line is any (circle a, body cells, circle b) triple of (row, column)
-cells from 0.
+`solutions(lines, n, box, limit, deadline)` is `halver_brute.solutions` for
+between lines, each a (circle a, body cells, circle b) triple.
 
-A between line keeps a circle's doubled value only when the other circle has
-one that leaves every body cell a doubled value strictly between the two, and
-keeps only body doubled values strictly between the lowest such low end and
-the highest such high end. A pair of circle values also needs room: for every
-house, as many distinct digits in the open interval as the body has cells in
-that house, at most one of them halved.
+A pair of circle values needs every body cell a doubled value strictly
+between the two, and room: for every house, as many distinct digits in the
+open interval as the body has cells in that house, at most one of them halved.
 """
 
 import sys
@@ -36,7 +28,6 @@ def solutions(lines, n, box, limit, deadline=None):
 
 
 def between_narrowing(body, houses, n):
-    """Narrowing step for between lines with these body cells."""
     crowd = max(sum(1 for p in body if p in house) for house in houses)
     room = [[False] * (2 * n + 2) for _ in range(2 * n + 2)]
     for lo in range(1, 2 * n + 1):

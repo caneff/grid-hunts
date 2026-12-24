@@ -1,22 +1,17 @@
-"""Battenberg markings on the hybrid's PySAT engine (spec #20, #22), held
-to the brute force on 4x4 and to the solver-free rule reader on 5x5.
+"""Battenberg markings on the hybrid's PySAT engine (spec #20, #22), held to
+the brute force on 4x4 and to the solver-free rule reader on 5x5.
 
-On 4x4 each engine must list the brute force's grids for every row of the
-decision log's table, § Hybrid: Battenberg markings, the 4x4 answers, and
-classify it in the table's word. Only two 4x4 grids have a checkerboard
-window, so the condition is then held to the rule reader on 5x5, where every
-grid has one: a marking only ever rules a grid out, so the grids an engine
-lists under markings must be exactly the listed no-condition grids the
-reader accepts for them, with and without the negative constraint.
+On 4x4 the engine must list the brute force's grids for every row of the
+decision log's table, § Hybrid: Battenberg markings, the 4x4 answers. Only two
+4x4 grids have a checkerboard window, so the condition is then held to the rule
+reader on 5x5, where every grid has one: a marking only ever rules a grid out,
+so the grids listed under markings must be exactly the listed no-condition
+grids the reader accepts for them, with and without the negative constraint.
 
-With the blank strip on, its cells are board cells. No grid has a
-checkerboard window that touches the blank strip below 7x7, so that case is
-read there: a marking on such a window, and the negative constraint with
-that window marked and with it left unmarked.
+No grid has a checkerboard window that touches the blank strip below 7x7, so
+that case is read there.
 
 One CaDiCaL thread; about twenty seconds.
-
-    uv run pytest finders/ubahn/test_ubahn_battenberg_sat.py
 """
 
 import sys

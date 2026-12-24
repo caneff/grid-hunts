@@ -1,15 +1,6 @@
-"""The U-Bahn finder's `hunt` CLI run (#773), black-box.
-
-A fresh 4x4 hunt with exactly 2 crosses in r2: every example it writes must
-be one of the networks the brute-force enumeration finds unique under its
-full set of outside numbers, and no two examples may be the same grid of kinds
-under the board's symmetries. Then `hunt verify DIR` over hand-written
-records, the flags and records the finder refuses, and a board that is not
-square. Also the two engines (#205): `prove` answers with no CP-SAT solver
-and `verify` re-proves with no PySAT one. About five seconds in all.
-
-    uv run pytest finders/ubahn/test_ubahn_hunt.py
-"""
+"""The U-Bahn finder's `hunt` CLI run (#773), black-box, on a 4x4 hunt with
+exactly 2 crosses in r2. Also the two engines (#205): `prove` answers with no
+CP-SAT solver and `verify` re-proves with no PySAT one."""
 
 import json
 import sys
@@ -44,7 +35,6 @@ def network_of(rec):
 
 
 def canonical(net, rows=ROWS, cols=COLS):
-    """The dedupe key a hunt files `net` under."""
     finder = UbahnFinder(rows, cols)
     return canonical_key(finder.key(Candidate(rows, cols, net, None)), finder.symmetry)
 
@@ -64,8 +54,6 @@ def upturned(net, rows):
 
 
 def banned(module, solver):
-    """Building `module.solver` raises while this is open, so no path to that
-    engine's solver gets through."""
     return mock.patch.object(
         module, solver, side_effect=AssertionError(f"{solver} was built")
     )
@@ -75,7 +63,6 @@ def test_prove_a_unique_network_with_no_cp_sat():
     unique = brute.two_crosses_in_r2().unique
     shared = sorted(brute.two_crosses_in_r2().valid - unique, key=sorted)
 
-    # Two engines (#205): the finder's proof is PySAT's, verify's re-proof CP-SAT's.
     finder = UbahnFinder(ROWS, COLS, timeout=10.0)
     good = min(unique, key=sorted)
     with banned(cp_model, "CpSolver"):

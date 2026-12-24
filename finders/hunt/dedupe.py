@@ -15,7 +15,6 @@ IDENTITY = "IDENTITY"
 
 @lru_cache
 def d4_cell_maps(n):
-    """The eight index maps of the n x n dihedral group, flat row-major."""
 
     def idx(r, c):
         return r * n + c
@@ -34,7 +33,6 @@ def d4_cell_maps(n):
 
 
 def _normalize_group(maps):
-    """A hashable tuple-of-tuples for `maps`; raises if it is empty."""
     maps = list(maps)
     if not maps:
         raise ValueError("a custom symmetry group must not be empty")
@@ -47,10 +45,7 @@ def _validate_custom_group(maps, n):
     bijection, closed under composition. The minimum image is only an
     equivalence when the maps form a group; a non-closed set such as
     `[identity, rotate90]` merges unrelated grids as false duplicates (#508).
-
-    No separate identity check: closure alone forces the identity.
-
-    Cached, so `maps` is a tuple of tuples: the closure check is O(k^2 * n).
+    Closure alone forces the identity, so there is no separate check for it.
     """
     for cell_map in maps:
         if len(cell_map) != n or sorted(cell_map) != list(range(n)):

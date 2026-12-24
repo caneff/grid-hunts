@@ -1,7 +1,4 @@
-"""The PySAT isofill engine against a brute force over the free cells (#19).
-
-uv run pytest finders/engine_timing/test_isofill_sat.py
-"""
+"""The PySAT isofill engine against a brute force over the free cells (#19)."""
 
 import sys
 from itertools import product
@@ -36,7 +33,6 @@ def is_isofill(grid, n, lo):
 
 
 def brute(n, lo, givens):
-    """Every valid grid, enumerating only the cells no given fixes."""
     cells = list(product(range(n), repeat=2))
     free = [p for p in cells if p not in givens]
     out = []
@@ -53,7 +49,6 @@ def listed(n, lo, givens):
     return sorted(found)
 
 
-# 4x4 with nine cells fixed: 4^7 candidates for the brute force.
 FOUR = {
     (0, 0): 0,
     (0, 1): 0,

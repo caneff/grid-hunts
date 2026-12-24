@@ -1,14 +1,6 @@
-"""The condition "at least K valid circles on number cells" (#794), against
-the brute force's 4x4 grids.
-
-A valid circle is a cell whose value is the size of its region; the condition
-counts the ones on number cells and nothing on a grid cell. The expected
-counts are read off the decision log's 18 grids by `hybrid.py`, the
-solver-free rule reader: 6 grids hold 2 such cells and the other 12 hold
-none, 4 of those with 4 valid circles on grid cells.
-
-    uv run pytest finders/ubahn/test_ubahn_number_circles.py
-"""
+"""The condition "at least K valid circles on number cells" (#794), against the
+brute force's 4x4 grids. The expected counts are read off the decision log's 18
+grids by `hybrid.py`, the solver-free rule reader."""
 
 import sys
 from pathlib import Path
@@ -52,10 +44,10 @@ def takes(net, side, k):
         )
 
 
-# Two of the grids hold no number-cell circle, so for them only the refusal at
-# 1 says anything. The other three, from the climbs of record
+# Two of the grids hold no number-cell circle: for them only the refusal at 1
+# says anything. The other three, from the climbs of record
 # (docs/research/2026-10-11-u-bahn-number-circles), hold what 4x4 never has: a
-# circle in an odd region (4x4 only circles a 2 or a 4) and the most a board holds.
+# circle in an odd region and the most a board holds.
 MOST_OF_6X6 = [
     "┌┬┬─┬┐",
     "├┼┤┌┼┤",

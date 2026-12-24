@@ -13,7 +13,6 @@ DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 @lru_cache
 def _load_font(font_path, size):
-    """The parsed font, cached by (path, size): `digit()` runs once per cell."""
     return ImageFont.truetype(font_path, size)
 
 
@@ -47,12 +46,9 @@ class GridCanvas:
 
     def box_lines(self, box_rows, box_cols, thin=1, thick=4, color="black"):
         """Grid lines over the whole board: thick every `box_rows`/`box_cols`
-        cells and always on the outer edge (even when `n_rows`/`n_cols`
-        isn't a multiple of `box_rows`/`box_cols`), thin otherwise. Draws
-        the line centred on the boundary, so a `margin` under `thick / 2`
-        clips the outer edge -- match the margin to the line weight, as the
-        existing board renderers in `finders/` do (`MARGIN=24` for a
-        `width=5` box line)."""
+        cells and on the outer edge, thin otherwise. Lines are centred on the
+        boundary, so a `margin` under `thick / 2` clips the outer edge (`MARGIN=24`
+        for a `width=5` box line elsewhere in `finders/`)."""
         if box_rows <= 0 or box_cols <= 0:
             raise ValueError(
                 f"box_rows and box_cols must be positive, got {box_rows}, {box_cols}"

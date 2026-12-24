@@ -4,19 +4,16 @@ gates.
 
     uv run finders/ubahn/time_bananas.py run --progress FILE \\
         [--side 7] [--min-bananas 0,2,5] [--seeds 50] [--timeout 60] \\
-        [--engine pysat-lazy]
+        [--engine ENGINE]
     uv run finders/ubahn/time_bananas.py report FILE
 
-`run` appends one JSON row to FILE as each solve ends, so a run that is
-stopped keeps what it measured: the N asked for (0 for no condition), the
-seed, the engine's status, the seconds around its `grid` call (the model's
-build included), how many banana regions the grid has, and whether the rule
-reader passes it with the condition. `report` prints the table of those
-rows. A timeout is counted as a timeout: the median, mean and slowest are
-over the grids found.
+`run` appends one JSON row to FILE as each solve ends, so a run that is stopped
+keeps what it measured. The seconds are around the engine's `grid` call, the
+model's build included. A timeout is counted as a timeout: the median, mean and
+slowest are over the grids found.
 
-The run of record: `docs/research/2026-10-10-u-bahn-finder-decision-log.md`,
-§ Hybrid: at least N banana regions.
+The run of record: `docs/research/2026-10-10-u-bahn-finder-decision-log.md`, §
+Hybrid: at least N banana regions.
 """
 
 import argparse

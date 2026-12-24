@@ -1,31 +1,25 @@
-// Open a U-Bahn Penpa+ link in a real browser and check what the encoder
-// (penpa.py, #774) cannot: that the page loads it in the Line tool, and that
-// the embedded answer check agrees with a drawn network. Run it in the local
-// session: it needs Chromium and the live Penpa+ page, and Playwright from
-// finders/penpa_bridge's install (see below; the setup is in finders/ubahn/AGENTS.md).
+// Open a U-Bahn Penpa+ link in a real browser and check what the encoder (penpa.py,
+// #774) cannot: that the page loads it in the Line tool, and that the embedded answer
+// check agrees with a drawn network. Run it in the local session: it needs Chromium and
+// the live Penpa+ page, and Playwright from finders/penpa_bridge's install (the setup
+// is in finders/ubahn/AGENTS.md).
 //
 //   node finders/ubahn/penpa-browser-check.mjs LINKFILE [--shots DIR]
 //       [--circles "CELLS"] [--numbers "CELLS"] [--battenberg "CELLS"]
 //
-// A hybrid link (hybrid_finder.py links, #795) is checked with the cells it
-// was asked to show, in the finder's names (rKcK, rK:KIND, cK:KIND): any
-// of the three flags, even empty, adds checks on the opened page: the circles
-// are exactly the cells named, the printed numbers are exactly the number
-// cells named, the grid is dotted, and the Battenberg markings (#24) are
-// exactly the windows named, each by its top-left cell, with the page's
-// checkerboard symbol at the point midway between the window's four cells.
+// Any of the three flags, even empty, adds a hybrid link's checks (hybrid_finder.py
+// links, #795): the circles, the printed numbers and the Battenberg markings (#24) are
+// exactly the cells named and the grid is dotted, in the finder's names (rKcK, rK:KIND,
+// cK:KIND; a window by its top-left cell).
 //
-// On the opened page it also reads the page's own state: the number strips'
-// icons run cross, branch, straight, turn from the outside in (a hollow square
-// first when the blank number is shown), and the header's centre point is the
-// one Penpa+'s own search_center computes. The number of strips is read off
-// the page. Then three drawings on fresh pages, each by mouse drags between the centres of
-// adjacent cells: the answer's own edges (the success dialog must come), the
-// answer with one edge missing, and the answer with one edge moved to a cell
-// pair that is not in it (neither may come). The solution comes from the
-// link's own `a` parameter. With --shots, a picture of the opened board and of
-// the solved one are written to DIR. Prints a result line per check, never the
-// link: AGENTS.md § Puzzle links.
+// On the opened page it also checks the strips' icons (cross, branch, straight, turn
+// from the outside in, a hollow square first when the blank number is shown) and the
+// header's centre point against Penpa+'s own search_center. Then three drawings on
+// fresh pages: the answer's own edges (the success dialog must come), the answer with
+// one edge missing, and the answer with one edge moved to a cell pair that is not in it
+// (neither may come). The solution comes from the link's own `a` parameter. With
+// --shots, a picture of the opened board and of the solved one are written to DIR.
+// Prints a result line per check, never the link: AGENTS.md § Puzzle links.
 
 /* global pu */
 import fs from 'node:fs'
@@ -77,7 +71,6 @@ const names = text => text.split(/\s+/).filter(Boolean)
 
 const redact = text => String(text).split(link).join('<link>').slice(0, 300)
 
-// The answer's segments as pairs of cell-centre indices.
 const answerMatch = /[?#&]a=([^&]*)/.exec(link)
 if (!answerMatch) refuse('the link has no a= answer parameter to draw from')
 const answerParam = answerMatch[1]
@@ -150,8 +143,6 @@ async function verdict (page) {
   }))
 }
 
-// A neighbouring pair of grid cells that the answer does not use, as indices;
-// the grid is what lies past the number strips on the page's table.
 async function strayEdge (page) {
   const { nx, ny, strips } = await page.evaluate(() => ({ nx: pu.nx, ny: pu.ny, strips: pu.centerlist[0] % (pu.nx + 4) - 1 }))
   const nx0 = nx + 4

@@ -4,13 +4,11 @@ set, and the same set with one clue dropped.
     uv run finders/engine_timing/make_fillomino_fixtures.py OUT_DIR \\
         [--seeds 3:14] [--side 9] [--limit 600] [--source CHECKOUT]
 
-A seed draws a grid the way `examples/fillomino/generate.py`'s `sample` does:
-four cells pinned to random digits, the first grid the solver gives, retried
-while the grid is dull (`is_striped` is that file's). The clue set is then
-the greedy minimal one: the cells go in a seeded shuffled order, and a clue
-stays removed when exactly one grid still matches. The drop-one fixture takes
-one clue out of the minimal set, so it has more than one grid. Both are made
-with the PySAT engine and are claims until a timing run has CP-SAT agree.
+A seed draws a grid the way `examples/fillomino/generate.py`'s `sample` does
+(`is_striped` is that file's). The clue set is the greedy minimal one over a
+seeded shuffled order; the drop-one fixture takes one clue out, so it has
+more than one grid. Both are made with the PySAT engine and are claims until
+a timing run has CP-SAT agree.
 """
 
 import argparse

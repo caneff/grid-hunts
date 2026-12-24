@@ -1,4 +1,3 @@
-// The thermometer tip-drag aid (tipdrag.mjs) on a fake `pu`.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { patchTipDrag } from './tipdrag.mjs'

@@ -9,11 +9,11 @@ which clues it stays unique without, for any CP-SAT finder.
 
 FINDER is a finder's name, read as `finders/<name>/query_finder.py`, or the
 path of a `.py` file. Each QUESTION is `feasible`, `unique`, `forced`,
-`enumerate`, `max` or `drop-one`, answered in order, each solve capped at `--time-limit`
-seconds (10 unless given). `forced` gives one answer per condition: each `--condition` file's
-(`conditions.py` gives the JSON form), then each entry of the `--marks` file,
-a `marks.json` list the finder's `mark` hook translates. Run it under
-`job-run`: it never opens a window.
+`enumerate`, `max` or `drop-one`, answered in order, each solve capped at
+`--time-limit` seconds (10 unless given). `forced` gives one answer per
+condition: each `--condition` file's (`conditions.py` gives the JSON form),
+then each entry of the `--marks` file, a `marks.json` list the finder's `mark`
+hook translates. Run it under `job-run`: it never opens a window.
 
 The finder module's `load(board_path)` reads BOARD and returns the finder:
 
@@ -40,70 +40,60 @@ The finder module's `load(board_path)` reads BOARD and returns the finder:
                                 solution value: only `max` sees it
 
 A solution is a {name: value} dict. Each answer is written the moment it is
-found: its picture `DIR/<k>-<question>.png` (k counts answers from 1), its links (when the finder has
-the hook) one per line in `DIR/<k>-<question>.txt`, then its line of
-`DIR/answers.jsonl`, so a line is on disk only with its picture and links.
-A link that fails to mint (the network, the app refusing it) never loses
-the answer: its line carries `link_error`, the reason, in place of `links`,
-the reason is printed, and the run goes on.
-The picture and links are each written by `hunt_files`' atomic writes, so a
-failed save leaves no temp file; the line is appended in one write and flushed to disk, so a
-killed run leaves whole lines and no half-written file.
-A line carries the question, its status, its label, its solutions and the
-names of its picture and links. The label is `complete` when the status is
-a verdict and `capped` when a solve reached its time limit: a timeout is
+found: its picture `DIR/<k>-<question>.png` (k counts answers from 1), its
+links (when the finder has the hook) one per line in `DIR/<k>-<question>.txt`,
+then its line of `DIR/answers.jsonl`, so a line is on disk only with its
+picture and links, and a killed run leaves whole lines and no half-written
+file. A link that fails to mint never loses the answer: its line carries
+`link_error`, the reason, in place of `links`, the reason is printed, and the
+run goes on. A line carries the question, its status, its label, its solutions
+and the names of its picture and links. The label is `complete` when the status
+is a verdict and `capped` when a solve reached its time limit: a timeout is
 never read as feasible, infeasible or unique.
 
-- feasible: `feasible` with one solution, or `infeasible`; the picture is
-  that solution, or the board alone.
-- forced: `held` when no solution breaks the condition (one solve with it
-  negated, infeasible), or `not_held` with the solution that breaks it; the
-  picture is that counterexample, or the board alone, with every cell the
-  condition reads ringed. The line carries the condition, and the entry as
-  `mark` when it came from `--marks`.
+- feasible: `feasible` with one solution, or `infeasible`; the picture is that
+  solution, or the board alone.
+- forced: `held` when no solution breaks the condition, or `not_held` with the
+  solution that breaks it; the picture is that counterexample, or the board
+  alone, with every cell the condition reads ringed. The line carries the
+  condition, and the entry as `mark` when it came from `--marks`.
 - unique: the five statuses of `sudoku_kit.uniqueness` (an `invalid` model
-  raises); on `not_unique` the picture is both solutions side by side with
-  the cells that differ shaded.
-- enumerate: one `solution` answer per solution, written as it is found,
-  its picture that solution; then one closing answer carrying the `count`
-  found: `exhausted` (complete) when a further solve was infeasible, `limit`
-  (capped) when `--limit` solutions (10 unless given) were found, `timeout`
-  (capped). Reaching the limit is capped even when no other solution exists:
-  the run never asked.
-- max: the largest value of the variable or count `--max` names, climbed
-  (`Gt` for a variable, a bound on the count's own variable for a count),
-  each step a fresh model asked for a solution above the best so far. Each
-  improving solution is a `witness` answer (capped), written as it is
-  found, so a killed climb keeps its best; then one closing answer: `max`
-  (complete) only when the last step came back infeasible; `timeout`
-  (capped) when a step reached its time limit, with the best found so far;
-  `infeasible` when the board has no solution. Each line carries `key` and
-  `value` (None with no solution); the picture is the witness solution, the
-  key and value in a caption below the board. A count's solutions hold the
-  board's own variables only.
-- drop-one: the whole board is asked `unique` once; then for each clue in
-  turn, the board rebuilt through `build` with that clue left out is asked
-  for a solution that differs from the board's own: one answer per clue,
-  carrying its index `clue` (from 0), `droppable` when there is none (the
-  board stays unique without it), `needed` when there is one, `timeout`
-  (capped) otherwise, or for every clue when the whole board's `unique`
-  timed out; the picture is the board, the clue in the second colour when
-  droppable. A board that is not unique or has no solution judges no clue:
+  raises); on `not_unique` the picture is both solutions side by side with the
+  cells that differ shaded.
+- enumerate: one `solution` answer per solution, its picture that solution,
+  then one closing answer carrying the `count` found: `exhausted` (complete)
+  when a further solve was infeasible, `limit` (capped) when `--limit`
+  solutions (10 unless given) were found, `timeout` (capped). Reaching the
+  limit is capped even when no other solution exists: the run never asked.
+- max: the largest value of the variable or count `--max` names, each step a
+  fresh model asked for a solution above the best so far. Each improving
+  solution is a `witness` answer (capped), so a killed climb keeps its best;
+  then one closing answer: `max` (complete) only when the last step came back
+  infeasible, `timeout` (capped) with the best found so far, or `infeasible`
+  when the board has no solution. Each line carries `key` and `value` (None
+  with no solution); the picture is the witness, the key and value in a caption
+  below the board. A count's solutions hold the board's own variables only.
+- drop-one: the whole board is asked `unique` once; then each clue in turn is
+  left out and the board asked for a solution that differs from its own: one
+  answer per clue, carrying its index `clue` (from 0): `droppable` when there
+  is none (the board stays unique without it), `needed` when there is one,
+  `timeout` (capped) otherwise, or for every clue when the whole board's
+  `unique` timed out; the picture is the board, the clue in the second colour
+  when droppable. A board that is not unique or has no solution judges no clue:
   one answer, `not_unique` (with the two solutions) or `infeasible`, with
-  `droppable` and `capped` empty. Otherwise one closing answer carrying `droppable` and `capped`, the
-  clue indices of each: `done` (complete) when every clue got a verdict,
-  `timeout` (capped) when any did not. A capped clue is never droppable.
-  Its picture is the board with every droppable clue in the second colour.
+  `droppable` and `capped` empty. Otherwise one closing answer carrying
+  `droppable` and `capped`, the clue indices of each: `done` (complete) when
+  every clue got a verdict, `timeout` (capped) when any did not. A capped clue
+  is never droppable. Its picture is the board with every droppable clue in the
+  second colour.
 
-The last line printed is `pictures: <path> ...`, one path per answer, the
-picture to show first first: each closing `max` and `drop-one` answer's
-(the best witness, the board with every droppable clue in the second
-colour), then the rest in the order found.
+The last line printed is `pictures: <path> ...`, one path per answer, each
+closing `max` and `drop-one` answer's first, then the rest in the order found.
 
-A caller that holds its own model, built, hinted or grown line by line, asks
-it through `unique_on(model, variables, time_limit)` and `forced_on(model,
-variables, cond, time_limit)`, the same questions without a finder; the
-halver layer's `uniqueness` and `holds` do (#98).
+A caller that holds its own model asks it through `unique_on(model, variables,
+time_limit)` and `forced_on(model, variables, cond, time_limit)`, the same
+questions without a finder; the halver layer's `uniqueness` and `holds` do
+(#98).
 """
 
 import argparse
@@ -140,7 +130,7 @@ VERDICTS = {
 CAPTION_HEIGHT = 48
 CAPTION_FONT_SIZE = 28
 CELL = 64
-MARGIN = 24  # around each board, and between two boards side by side
+MARGIN = 24
 DIFF_TINT = (255, 90, 90)
 DIFF_ALPHA = 0.45
 MARK_COLOR = (200, 0, 200)
@@ -149,10 +139,9 @@ MARK_WIDTH = 4
 
 
 class Answer(NamedTuple):
-    """One answer to a question: its status and solutions, the fields its
-    line carries beside them, and how its picture is drawn (`ringed` cells,
-    `marked` clues, a `caption`). A `summary` answer's picture is named
-    first on the last printed line."""
+    """One answer to a question. `fields` go on its line beside the status and
+    solutions; a `summary` answer's picture is named first on the last printed
+    line."""
 
     status: str
     solutions: tuple = ()
@@ -251,8 +240,6 @@ def enumerate_solutions(finder, limit, time_limit):
 
 
 def count_exprs(finder, model, variables):
-    """The finder's counts on `model`, {name: expression}; a ValueError when a
-    count is named like a variable."""
     hook = getattr(finder, "counts", None)
     counts = hook(model, variables) if hook is not None else {}
     clash = [k for k in counts if k in variables]
@@ -262,8 +249,6 @@ def count_exprs(finder, model, variables):
 
 
 def require_max_key(finder, key):
-    """A ValueError when `key` is neither a variable nor a count of `finder`;
-    it lists the finder's counts."""
     model, variables = finder.build(finder.clues)
     counts = count_exprs(finder, model, variables)
     if key in variables or key in counts:
@@ -320,8 +305,6 @@ NOTHING_TO_DROP = {"not_unique": "not unique", "infeasible": "no solution"}
 
 
 def drop_one(finder, time_limit):
-    """The whole board's `unique` is asked once. Only a unique board has its
-    clues solved, each once, for a solution that differs from the board's."""
     status, found = unique_on(*finder.build(finder.clues), time_limit)
     if status in NOTHING_TO_DROP:
         yield Answer(
@@ -340,7 +323,7 @@ def drop_one(finder, time_limit):
             cpsat.forbid(model, variables, found[0])
             other, _ = solve("drop-one", model, variables, time_limit)
             verdict = DROP_VERDICT.get(other, other)
-        else:  # the board's own uniqueness timed out: no clue can be judged
+        else:  # the board's own `unique` timed out
             verdict = status
         if verdict == "droppable":
             droppable.append(i)

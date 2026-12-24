@@ -1,20 +1,20 @@
-"""counting shaded, all visible: harvest as many unique shapes (with an 8) as possible.
+"""counting shaded, all visible: harvest as many unique shapes as possible.
 
     uv run finders/counting_shaded/harvest.py --seconds 1800 --seed 1 --out DIR \
         [--roots docs/research/counting_shaded/allvisible-hits.jsonl]
 
-Roots: shapes from --roots first, then shapes.climb runs (the settings that
-produced the first hit). Each root's plateau is walked breadth-first: a move
+Roots: shapes from --roots first, then climbs (`fast_climb`; shapes.climb
+under --mode classic). Each root's plateau is walked breadth-first: a move
 toggles one cell or a cell plus a neighbour, and a result that is admissible,
-keeps an 8, and has exactly one solution (counter capped at 2) is another
+keeps an 8 under REQUIRE_EIGHT, and has exactly one solution (counter capped at 2) is another
 example. The walk stops after `--plateau` new shapes so the next root starts
 elsewhere.
 
 Shapes are deduplicated up to the 8 square symmetries (they preserve houses
 and king adjacency). DIR/examples.jsonl gets one line per example with its
 root id and its toggle distance from the root; DIR/summary.json is rewritten
-after each root. Earlier experiments (aimed climb, windowed CP-SAT repair)
-are in commit 6157c6e; see 2026-09-15-counting-shaded-all-visible.md.
+after each root. Earlier experiments (aimed climb, windowed CP-SAT repair):
+see 2026-09-15-counting-shaded-all-visible.md.
 """
 
 import argparse

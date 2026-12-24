@@ -1,5 +1,3 @@
-// Which genre the card solves (genre_pick.mjs): the title's, or the one
-// chosen for this puzzle.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as ubahn from '../ubahn/thermo_page.mjs'

@@ -1,7 +1,4 @@
-"""The fillomino fixture maker: each fixture is a minimal unique clue set (#19).
-
-uv run pytest finders/engine_timing/test_make_fillomino_fixtures.py
-"""
+"""The fillomino fixture maker: each fixture is a minimal unique clue set (#19)."""
 
 import sys
 import tempfile

@@ -7,18 +7,11 @@ hunts, the lockout 23-line board and the five slowest U-Bahn suites), a
 hunt's own output, and how a found grid reads once it is built into a puzzle
 link.
 
-Runs `finders/query/query.py halver_between board.json feasible unique
-forced enumerate max drop-one` as one subprocess, minting offline
-(`short_link.fake_mint`), and asserts each `answers.jsonl` line's question,
-status and label in order, that each picture exists, that each link decodes
-to the board with the answer's solution entered, and that the last line
-names max's closing picture first. What each question finds is asserted in
-its own suite: `test_query_e2e.py` (feasible, unique, enumerate),
-`test_forced_e2e.py` (forced), `test_drop_one_e2e.py` (drop-one) and
-`finders/query/test_query.py` (every question on the toy finder); this test
-only proves they run together, through one entry, into one directory.
-
-    uv run pytest finders/halver_between/test_spec_65_e2e.py
+What each question finds is asserted in its own suite: `test_query_e2e.py`
+(feasible, unique, enumerate), `test_forced_e2e.py` (forced),
+`test_drop_one_e2e.py` (drop-one) and `finders/query/test_query.py` (every
+question on the toy finder); this test only proves they run together,
+through one entry, into one directory.
 """
 
 import json

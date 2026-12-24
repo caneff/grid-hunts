@@ -1,8 +1,6 @@
-"""`SatIsofill` counts every 4x4 isofill grid, 2,808, the count the distance
-encoding and the CP-SAT flow model gave, with no lazy cut fired: the cuts
-alone would also reach 2,808, so zero cuts shows the propagator refused
-every disconnected region. Each grid passes `rules.py`, which shares no code
-with the solver."""
+"""`SatIsofill` counts every 4x4 isofill grid, 2,808, with no lazy cut fired:
+the cuts alone would also reach 2,808, so zero cuts shows the propagator
+refused every disconnected region."""
 
 import sys
 import time

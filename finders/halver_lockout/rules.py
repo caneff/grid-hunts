@@ -1,21 +1,14 @@
 """The halver + lockout-line rule check (spec #52): the lockout line on the
-shared halver layer (`finders/halver/halver_rules.py`), which holds the board
-model, its five-status uniqueness check, the per-mark check of a forced
-deduction and cell naming. This module re-exports those names, so a caller
-of the lockout check reads them all from here.
+shared halver layer (`finders/halver/halver_rules.py`), whose names this
+module re-exports. The uniqueness and per-mark questions are asked through
+`halver_query`.
 
 A lockout line's ends are its diamonds. Their values differ by at least
 `GAP` (4), and every body cell's value is strictly below the smaller diamond
-or strictly above the larger one: never between them, never equal to either.
-Values are real values, so a halved 7 is 3.5; the model compares doubled
-values, where the gap is 2 * `GAP`. The gap is 4 on every line of a 9x9
-board. `gap` is a parameter only so a 4x4 test board, whose values never
-differ by 4, can run at SudokuMaker's own 4x4 gap of 2.
-
-`RuleModel(lines)` builds the board with each line's lockout rule on top,
-posted by `post_lockout`. `line_holds` reads one line against one solution
-in plain Python, with no solver. `load_lines` and `lines_from_doc` read the
-lockout lines (SudokuMaker constraint type 407) of a decoded document.
+or strictly above the larger one. Values are real values, so a halved 7 is
+3.5; the model compares doubled values, where the gap is 2 * `GAP`. `gap` is
+a parameter only so a 4x4 test board, whose values never differ by 4, can run
+at SudokuMaker's own 4x4 gap of 2.
 """
 
 import json

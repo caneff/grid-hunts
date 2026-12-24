@@ -1,16 +1,10 @@
 """The lockout hunt end to end, through the hunt-protocol driver (spec #52,
-#56): a one-seed hunt from the empty board writes its output directory, its
-hit's link decodes back to exactly the hit's lines as type 407 with
-`solverIgnored` and nothing entered, and the hit passed `verify` (the driver
-writes no example that failed it). `verify` refuses the same hit with its
-last line taken away. A hunt whose seeds find nothing records each `Empty`
-reason and is summarised as "none found", never as a proof.
+#56): a one-seed hunt from the empty board, its hit's link and `verify`, and
+seeds that find nothing, summarised as "none found", never as a proof.
 
-A slow test, outside the gate: `just test-slow` runs it (its `slow`
-mark), since a full 9x9 hunt and its backtracking verify run for
-minutes and depend on the box's load. Its time is in the decision log.
-
-    uv run pytest finders/halver_lockout/test_hunt.py
+A slow test, outside the gate: `just test-slow` runs it (its `slow` mark),
+since a full 9x9 hunt and its backtracking verify run for minutes and depend
+on the box's load. Its time is in the decision log.
 """
 
 import json
@@ -82,8 +76,6 @@ def test_the_hunt_records_unique_boards():
         assert summary.stdout.startswith("1 hits in 1 seeds (0..0)"), summary.stdout
         assert link in summary.stdout
 
-        # No time to sample a target: each seed is Empty with its reason, and the
-        # summary says "none found" with the seeds and time, not a proof.
         none = Path(tmp) / "none"
         result = run("--out", str(none), "--seeds", "0:2", "--time-limit", "1e-6")
         assert result.returncode == 0, result.stderr

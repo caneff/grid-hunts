@@ -1,12 +1,5 @@
-"""The lockout candidate module (#55): a path in, accepted or refused under
-the drawing rules, each rule by name on its own fixture. Then the separating
-lines the hunt draws from: on the not-unique fixture's two solutions, every
-listed line is legal, holds in the target and fails in the second solution,
-once each and shortest first; on a 4x4 board it lists exactly what a brute
-force over every king path finds. Then the cell-counting helpers.
-
-    uv run pytest finders/halver_lockout/test_candidates.py
-"""
+"""The lockout candidate module (#55): the drawing rules, the separating lines
+the hunt draws from, and the cell-counting helpers."""
 
 import sys
 from pathlib import Path
@@ -34,7 +27,6 @@ rules_seen = [
     ("is not a king step", ("r1c4", "r1c6", "r1c7")),
     ("revisits r1c5", ("r1c4", "r1c5", "r2c4", "r1c5", "r1c6")),
     ("no body cell", ("r1c4", "r1c5")),
-    # A body cell on L1's body, then on L1's diamond.
     ("body cell r4c4 is already on a line", ("r3c3", "r4c4", "r3c5")),
     ("body cell r4c3 is already on a line", ("r3c3", "r4c3", "r5c3")),
     ("diamond r4c4 is another line's body cell", ("r4c4", "r3c4", "r2c4")),
@@ -55,13 +47,10 @@ def separates(target, second, found, lines, gap):
 
 
 def same_lines(paths):
-    """Each path with its reverse, as one line."""
     return [frozenset((p, p[::-1])) for p in paths]
 
 
 def king_paths(prefix, n, cap):
-    """Every king path of 3 to `cap` cells on an n x n board that starts
-    with `prefix`."""
     if len(prefix) >= 3:
         yield prefix
     if len(prefix) == cap:
@@ -73,9 +62,6 @@ def king_paths(prefix, n, cap):
 
 
 def lists_brute_force(lines, n, box, gap, cap):
-    """The walk lists, once each and shortest first, exactly the lines a
-    brute force over every king path of at most `cap` cells finds on the
-    board's two witnesses. Returns the brute force's line lengths."""
     check = uniqueness(rules.RuleModel(lines, n=n, box=box, gap=gap), time_limit=60)
     assert check.status == "not_unique", check.status
     target, second = check.first, check.second
@@ -98,7 +84,6 @@ cells = [(r, c) for r in range(4) for c in range(4)]
 
 
 def test_shape_violations_against_drawn_lines():
-    # L1 runs straight along row 4; L2 takes a diagonal step r7c3 -> r6c2.
     DRAWN = [line("r4c3", "r4c4", "r4c5"), line("r8c3", "r7c3", "r6c2", "r6c1")]
 
     def violation(*names):
@@ -110,7 +95,6 @@ def test_shape_violations_against_drawn_lines():
     assert violation("r4c3", "r3c3", "r2c3") is None
     assert violation("r4c3", "r5c4", "r4c5") is None
 
-    # Refused, one rule each, the reason naming it.
     def refuses(reason, *names):
         got = violation(*names)
         assert got is not None and reason in got, (names, got)
@@ -124,12 +108,11 @@ def test_shape_violations_against_drawn_lines():
     SMALL = [line("r1c1", "r2c2", "r3c3")]
     assert lists_brute_force(SMALL, 4, (2, 2), gap=2, cap=6) == {3, 4}
 
-    # On 9x9, at the gap of 4, with the not-unique fixture's three lines drawn.
     FIXTURE = rules.load_lines(HERE / "fixtures" / "not_unique.json")
     assert lists_brute_force(FIXTURE, 9, (3, 3), gap=rules.GAP, cap=5) == {3, 4, 5}
 
-    # The cell-counting helpers. A line with both diamonds already drawn takes
-    # only its body; a fresh line takes every cell.
+    # A line with both diamonds already drawn takes only its body; a fresh line
+    # takes every cell.
     assert candidates.new_cells(path("r4c3", "r5c4", "r4c5"), DRAWN) == 1
     assert candidates.new_cells(path("r1c4", "r1c5", "r1c6"), DRAWN) == 3
     assert candidates.free_cell_count(DRAWN, 9) == 81 - 7

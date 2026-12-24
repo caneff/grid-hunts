@@ -1,11 +1,3 @@
-"""The Numbered Rooms link reader and `nr_check.py`'s command line on a link.
-
-The round trip builds a link from `board34.json` and checks `nr_check.py` on it
-prints the board of the file and answers as the file does.
-
-    uv run pytest finders/nr_link/test_nr_link.py
-"""
-
 import importlib.util
 import io
 import json
@@ -45,7 +37,6 @@ def ring_index(name):
 
 
 def document(board):
-    """The SudokuMaker document that draws `board`, on the real link template."""
     doc = json.loads((RESEARCH / "link_template.json").read_text())
     cells = [{} for _ in range(SIDE * SIDE)]
     for name, v in board.get("digits", {}).items():

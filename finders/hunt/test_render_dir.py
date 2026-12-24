@@ -1,11 +1,3 @@
-"""What this suite pins: `render DIR` draws each example's own picture from its
-record (`candidate_from_record`), swaps renders/ in as one set, and refuses a
-failing draw, a locked directory, a finder with no render and a non-hunt
-directory, leaving the previous set; a kill mid-pass leaves it too.
-
-    uv run pytest finders/hunt/test_render_dir.py
-"""
-
 import fcntl
 import os
 import signal
@@ -27,11 +19,9 @@ HERE = Path(__file__).resolve().parent
 TOY_FINDER = HERE / "toy_finder.py"
 TOY_RENDER_FINDER = HERE / "toy_render_finder.py"
 
-# A render finder whose record is not a candidate (so only
-# `candidate_from_record` rebuilds one) and that, with TOY_RENDER_STALL=N,
-# touches the file TOY_RENDER_MARK and stalls on its Nth draw, after N-1
-# pictures are drawn and before any is saved, so a test can kill the process
-# mid-pass.
+# Its record is not a candidate, so only `candidate_from_record` rebuilds
+# one. With TOY_RENDER_STALL=N it touches TOY_RENDER_MARK and stalls on its
+# Nth draw, after N-1 pictures are drawn and before any is saved.
 HOOK_FINDER = """\
 import os
 import sys
@@ -120,8 +110,6 @@ def test_the_hunt_found_examples():
         assert own_pictures(out, "grid"), "each picture is its own example's drawing"
         first = renders_state(out)
 
-        # A stale picture, a stale scratch directory a kill left: a re-run
-        # replaces the set whole and sweeps the scratch.
         (out / "renders" / "9999.png").write_bytes(b"stale")
         (out / "renders.tmp").mkdir()
         (out / "renders.tmp" / "1.png").write_bytes(b"half")
@@ -133,14 +121,12 @@ def test_the_hunt_found_examples():
             not (out / "renders.tmp").exists() and not (out / "renders.old").exists()
         ), "re-run sweeps renders.tmp and renders.old"
 
-        # A failing draw refuses and leaves the previous set untouched.
         r = run_cli(TOY_RENDER_FINDER, "render", str(out), env={"TOY_RENDER_FAIL": "1"})
         check_refusal("a failing render refuses", r, "did not draw")
         assert f"seed {seeds[0]}" in r.stderr, "it names the seed"
         assert renders_state(out) == first, "the previous set is untouched"
         assert not (out / "renders.tmp").exists(), "no scratch directory is left"
 
-        # A held lock refuses.
         lock = os.open(out / ".lock", os.O_RDWR)
         fcntl.flock(lock, fcntl.LOCK_EX)
         r = run_cli(TOY_RENDER_FINDER, "render", str(out))
@@ -168,8 +154,6 @@ def test_a_directory_with_no_examples_jsonl_refuses():
 
 def test_render_via_candidate_from_record_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
-        # candidate_from_record is the rebuild; a kill mid-pass leaves the
-        # previous set (or none), and a re-run converges.
         script = Path(tmp) / "hook_finder.py"
         script.write_text(HOOK_FINDER.format(hunt=str(HERE)))
         out = Path(tmp) / "hunt-out"
@@ -187,8 +171,6 @@ def test_render_via_candidate_from_record_exits_0():
         assert len(seeds) >= 3, "the hook finder has three or more examples"
 
         def killed_render(out):
-            """Start a render that stalls on its third draw, kill it once it has
-            reached that draw."""
             mark = Path(tmp) / "stalled"
             mark.unlink(missing_ok=True)
             proc = subprocess.Popen(
@@ -199,7 +181,7 @@ def test_render_via_candidate_from_record_exits_0():
                     {"TOY_RENDER_STALL": "3", "TOY_RENDER_MARK": str(mark)}
                 ),
             )
-            deadline = time.time() + 20  # only a regression waits this out
+            deadline = time.time() + 20
             while time.time() < deadline and proc.poll() is None and not mark.exists():
                 time.sleep(0.02)
             mid = proc.poll() is None and mark.exists()

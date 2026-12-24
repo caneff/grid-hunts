@@ -1,4 +1,3 @@
-// The card's store (settings.mjs) over a fake `localStorage`.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakeStorage } from './fake_storage.mjs'

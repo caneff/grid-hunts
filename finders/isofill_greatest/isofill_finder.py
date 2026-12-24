@@ -7,14 +7,11 @@
     uv run finders/isofill_greatest/isofill_finder.py summary DIR
     uv run finders/isofill_greatest/isofill_finder.py links DIR
 
-BOARD is the opener (`board.py`). Each seed finds a target the opener plus
-pool lines can make unique with the drawing rules relaxed (`joint.search`,
-overlap `any`, first phases from the seed), then a minimal legal set of pool
-lines for that target (`pack.pack`, `--overlap` `none` or `ends`).
-`--trades`, `--min-lines` and `--triangle` steer which target stage 1 finds;
-`--max-short` also caps the lines stage 2 records. A hunt starts by
-computing the board's domain map (`domains.py`), which every solve of both
-stages takes; `--domains FILE` reads a saved one instead.
+BOARD is the opener (`board.py`). Each seed finds a target with the drawing
+rules relaxed (`joint.search`), then a minimal legal set of pool lines for it
+(`pack.pack`). `--trades`, `--min-lines` and `--triangle` steer which target
+stage 1 finds; `--max-short` also caps the lines stage 2 records.
+`--domains FILE` reads a saved domain map instead of computing one.
 
 A record names its whole board: `size`, the `opener` lines, the added
 `lines`, the `grid`. `verify` and `links` read nothing else.
@@ -29,10 +26,8 @@ takes no domain map. A second proof that times out leaves the hit standing on
 the SAT proof, and the record's `independent` field (`unique` or `timeout`;
 absent under `--no-verify`) says which. Any other timeout rejects.
 
-A link is `sm_template.json`, the SudokuMaker document with the isofill and
-greatest-line components (from `examples/isofill` and
-`examples/greatest-line` of sudokumaker-custom-constraints), with this
-board's lines and size and no digits.
+A link is `sm_template.json` (the isofill and greatest-line components of
+sudokumaker-custom-constraints) with this board's lines and size and no digits.
 """
 
 import argparse
@@ -115,7 +110,6 @@ class IsofillFinder:
         self.check_time_limit = args.check_time_limit
         self.time_limit = args.time_limit
         self.config = None
-        # Computed domain maps by opener, for `verify`.
         self.opener_domains = {}
         if board is None:
             return
@@ -277,8 +271,6 @@ class IsofillFinder:
 
 
 def _empty(end, stage):
-    """The Empty of a stage that ran out: `end` is an `Outcome` or `Packed`
-    of status `timeout` or `rounds`."""
     if end.status == "timeout":
         return Empty(f"timeout: {stage}, {end.what}")
     return Empty(f"budget: {stage} used all its rounds")

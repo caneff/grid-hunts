@@ -2,25 +2,16 @@
 `finders/query/query.py`'s finder contract over `HalverModel`, for any line
 type.
 
-`HalverQuery(post, lines, doc, line_color)` is a 9x9 halver board with the
-line type's `lines`, read from the decoded SudokuMaker document `doc`. Its
+`HalverQuery(post, lines, doc, line_color)` is a 9x9 halver board. Its
 variables are named by cell: `r1c1` the digit, `h_r1c1` 1 on a halver.
-`draw` shades halver cells in one tint and draws each line through its cell
-centres in the line type's colour, its two ends ringed, and each marked
-line in `DROP_COLOR`, the second colour every line type shares. `link` mints a short
-link of `doc` with every cell's entries cleared and, given a solution, its
-digits entered; SudokuMaker has no halvers, so the picture is what shows them.
-`counts` names `halvers`, the halver cells, and `halvers_1` to
-`halvers_9`, the halver cells holding that digit, for `query.py max`.
-`mark` reads a `marks.json` entry as a condition on those variables
-(`condition`).
+`counts` names `halvers` and `halvers_1` to `halvers_9` (the halver cells
+holding that digit) for `query.py max`. SudokuMaker has no halvers, so a
+link shows digits only and the picture shows the halvers.
 
-For a `HalverModel` already built, hinted or grown line by line (the halver
-reports, the hunt's loop), `uniqueness(board, time_limit)` is the driver's
-`unique` on it, a `RuleCheck`, and `holds(board, mark, time_limit)` its
-`forced` on a `marks.json` entry, a `MarkCheck`, asked on a copy of the
-model. Their witnesses come back as `Solution`s. Neither reads a timeout as
-unique or as held (#98).
+For a `HalverModel` already built, `uniqueness(board, time_limit)` is the
+driver's `unique` (a `RuleCheck`) and `holds(board, mark, time_limit)` its
+`forced` on a `marks.json` entry (a `MarkCheck`), asked on a copy of the
+model. Neither reads a timeout as unique or as held (#98).
 """
 
 import copy
@@ -123,10 +114,9 @@ class HalverQuery:
 
 
 def load_marks(path, n):
-    """The marks in the JSON file `path` for an n x n board, read by the
-    driver's `read_entries` (a list of objects, each with the fields its
-    kind needs), each kind one of `halver_rules.MARK_KINDS` and each cell on
-    the board. A ValueError names `path` and what is wrong."""
+    """The marks in the JSON file `path` for an n x n board: each kind one of
+    `halver_rules.MARK_KINDS`, each cell on the board. A ValueError names `path`
+    and what is wrong."""
     try:
         entries = query.read_entries(mark_condition, Path(path))
         marks = [fields["mark"] for _, fields in entries]

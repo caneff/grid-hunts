@@ -1,16 +1,14 @@
 """The shared halver layer's report (spec #52): a board's status, then
 whether each mark holds in every solution, for any line type.
 
-`report(board, marks, time_limit)`, `board` a `HalverModel`, asks both
-questions on the board-question driver (`halver_query`, #98) and prints
-`L1-L<k>: <status>`, then one line per mark, `held` or `NOT HELD` (with a solution that breaks it) or `TIMEOUT`
-(no verdict in `time_limit` seconds, never read as held). It returns 0 when
-every mark held, 1 otherwise. A board with no solution, or no verdict on its
-own status, has no mark checked and returns 1 with the reason.
+`report(board, marks, time_limit)` prints `L1-L<k>: <status>`, then one line
+per mark: `held`, `NOT HELD` (with a solution that breaks it) or `TIMEOUT`
+(never read as held). It returns 0 when every mark held, 1 otherwise. A board
+with no solution, or no verdict on its own status, has no mark checked and
+returns 1 with the reason.
 
 `report_marks` is the marks half alone, for a finder whose board is not a
-`HalverModel` (the archived Doppelganger rank check, #128): it takes the
-question as a callable.
+`HalverModel` (the archived Doppelganger rank check, #128).
 """
 
 from halver_query import holds, uniqueness
@@ -43,10 +41,9 @@ def report(board, marks, time_limit):
 
 
 def report_marks(marks, holds_mark, name_of, describe_solution, time_limit):
-    """Print one line per mark: `holds_mark(mark)` returns a result with a
-    `status` (`held`, `not_held` or `timeout`) and a `counterexample`, which
-    `describe_solution` puts on one line. A timeout is never read as held.
-    The exit status: 0 when every mark held, 1 otherwise."""
+    """Print one line per mark. `holds_mark(mark)` returns a result with a
+    `status` (`held`, `not_held` or `timeout`) and a `counterexample`. Returns
+    0 when every mark held, 1 otherwise; a timeout is never read as held."""
     all_held = True
     for mark in marks:
         result = holds_mark(mark)

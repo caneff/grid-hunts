@@ -5,42 +5,25 @@ SAT model, so every second grid found constrains every later target.
         [--sizes 3] [--diagonal 3] [--share-ends] [--overlap ends]
         [--domains FILE] [--batch 10] [--rounds K] [--time-limit S]
 
-The draw model is the board (`SatIsofill`) plus one switch per candidate
-line: a switched-on line holds on the drawn grid T, and the switched-on lines
-are legal together (`line_pool.legality_clauses`). Each second grid G a check
-finds, and each relabeling of G the base lines allow, adds one clause: some
-switched-on line fails on G. Since a switched-on line holds on T, that clause
-also rules out T = G, so G is never drawn as a target; with G unbreakable by
-every candidate line, the target is forced to G instead (any other target
-would have G as a second grid). The draw and the check both hold the board's
-domain map (`domains.py`) as unit clauses. The clauses do not depend on T, so nothing
-is thrown away between targets.
+Each second grid G a check finds (and, under `--relabel`, each relabeling of
+G the base lines allow) adds one clause: some switched-on line fails on G.
+The clauses do not depend on the target, so nothing is thrown away between
+targets. A G no candidate line breaks forces the target to G. An
+unsatisfiable draw is a proof for the pool: no target and lines from it make
+the board unique.
 
-Each round draws (T, lines), then asks the check solver (one for the whole
-run, the lines behind switches) for up to `--batch` grids other than T under
-those lines. None: a hit, then shrunk by dropping each line the board stays
-unique without. The draw model unsatisfiable: no target and lines from this
-pool make the board unique, a proof for the pool (the forced-target units
-included).
+Each round draws (T, lines), then asks the check for up to `--batch` grids
+other than T under those lines; none is a hit.
 
-`--trades` lists, after each draw, every valid two-cell trade of T (two
-cells of different digits swapped, each next to the other's region, the
-result a valid grid by `rules.py`) and adds each as a cut. A trade is a
-grid every chosen line must tell from T, so this rules out a target's local
-shifts all at once instead of one check at a time. A trade still passed by
-every chosen line sends the round back to the draw without a check.
-`--min-lines K` asks the draw for at least K lines: left alone it takes 0-8
-on the three-corner opener, too few to see a target's trades, and the
-target moves every round. `--max-short K` allows at most K chosen lines of
-three cells (Chris: some
-three-cell lines, most of them four or more).
+`--trades` adds every valid two-cell trade of the drawn target as a cut; a
+trade still passed by every chosen line sends the round back to the draw
+without a check. `--min-lines K`: left alone the draw takes 0-8 lines on the
+three-corner opener, too few to see a target's trades, and the target moves
+every round. `--max-short K` allows at most K chosen lines of three cells
+(Chris: some three-cell lines, most of them four or more).
 
 The draw does not minimise the number of lines: more lines break more
 grids, and the hit is shrunk afterwards.
-
-`search` is that loop, and `steer` the three draw steering knobs. Stage 2 of
-the two-stage hunt (`pack.py`) runs the same loop with the target fixed
-(`Joint.fix`), and the hunt (`isofill_finder.py`) runs both stages.
 """
 
 import argparse
@@ -94,7 +77,6 @@ class Joint:
             d.add_line(line, self.on[i])
         for cl in legality_clauses(pool, diag, overlap, lambda i: self.on[i], d.pool):
             d.solver.add_clause(cl)
-        # Lines on by default: more lines break more grids.
         d.solver.set_phases(self.on)
         self.check = SatIsofill(n, lines, domains)
         self.check_on = {}
@@ -151,7 +133,8 @@ class Joint:
 
     def seconds(self, target, chosen, deadline, batch):
         """Up to `batch` grids other than `target` with the `chosen` lines on;
-        [] when there is none (unique), None at the deadline."""
+        [] when there is none (unique), None when the deadline came before
+        any was found."""
         c = self.check
         for i in chosen:
             if i not in self.check_on:
@@ -294,8 +277,9 @@ def search(
 ):
     """The cut loop (module docstring) on `joint`, whose board has
     `base_lines`. Every solve gets `time_limit` seconds, `log` gets one record
-    per round, and `shrink` drops each line of a hit the board stays unique
-    without; a line whose removal times out is kept."""
+    per round that does not end the search, and `shrink` drops each line of a
+    hit the board stays unique without; a line whose removal times out is
+    kept."""
     n, pool = joint.n, joint.pool
     for rnd in range(1, rounds + 1):
         t0 = time.monotonic()

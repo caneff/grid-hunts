@@ -1,10 +1,5 @@
-"""Read a drawn Numbered Rooms board from a SudokuMaker link.
-
-`board_from_document(doc)` turns a decoded SudokuMaker document into the board
-JSON `docs/research/2026-11-04-numbered-rooms-pro-battenburg/nr_check.py` reads
-(`marks`, `pink`, `green`, `digits`, `pencils`, `outside`, `corners`);
-`read_board(source)` first reads the document from a link, a short link or a
-file holding one (`sudoku_kit.link_codec.read_puzzle`).
+"""Read a drawn Numbered Rooms board from a SudokuMaker link, as the board JSON
+`docs/research/2026-11-04-numbered-rooms-pro-battenburg/nr_check.py` reads.
 
 The layout is the 11x11 board of the Numbered Rooms links: the 9x9 inside, the
 outside clues in the ring around it. Everything the link holds is placed or
@@ -15,11 +10,9 @@ v2026.11.08, and a decoded link):
   - `value` (and `given`): a digit, drawn or given;
   - `candidates`: the centre pencil marks, a bitmask with bit d for digit d;
   - `cornerPencilMarks`: the corner marks, the same bitmask;
-  - `colors`: a bitmask of palette indices. The document holds the INDEX, not
-    the colour: index i is the user's i-th "marking color", a per-user app
-    setting that is not in the link. Cell colours are therefore carried, but
-    which index is pink and which is green is an assumption: the app's default
-    palette has pink at index 1 and green at index 5.
+  - `colors`: a bitmask of palette indices, not colours: index i is the user's
+    i-th "marking color", a per-user setting that is not in the link. Pink at
+    index 1 and green at index 5 is the app's default palette, an assumption.
 
 The Battenburg marks are the "▚" text symbols of a type-2002 constraint, one at
 the corner of the four cells it marks (`x = column + 2, y = row + 2` for the
@@ -31,7 +24,6 @@ from sudoku_kit.link_codec import read_puzzle
 SIDE = 11
 INNER = 9
 MARK_TEXT = "▚"
-# The app's default `markColors`: index 1 is #ec6688 (pink), index 5 is #7dcb88 (green).
 DEFAULT_PINK = 1
 DEFAULT_GREEN = 5
 # Constraint types that change nothing a board holds: standard sudoku, the
@@ -39,7 +31,6 @@ DEFAULT_GREEN = 5
 PLAIN_TYPES = {0, 1, 2000}
 CUSTOM_TYPE = 1000
 SYMBOLS_TYPE = 2002
-# The three custom constraints of the Numbered Rooms links, by definition name.
 RULE_NAMES = {"Custom Numbered Rooms", "Frame Rows and Columns", "Frame Corners"}
 CELL_KEYS = {"value", "given", "candidates", "cornerPencilMarks", "colors"}
 FRAME_CORNERS = {0, SIDE - 1, SIDE * (SIDE - 1), SIDE * SIDE - 1}
@@ -101,8 +92,7 @@ def _marks(constraints):
 def board_from_document(doc, pink=DEFAULT_PINK, green=DEFAULT_GREEN):
     """The board JSON (a dict) a decoded SudokuMaker document draws.
 
-    Raises ValueError naming anything it cannot place. Keys with nothing to
-    hold are left out, as a hand-written board leaves them out.
+    Raises ValueError naming anything it cannot place. Empty keys are left out.
     """
     if pink == green:
         raise ValueError(f"pink and green are both palette index {pink}")

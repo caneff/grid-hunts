@@ -1,12 +1,8 @@
 """A toy hunt on `cegar.py` (#248), the worked example and what its tests start.
 
-A board of `size` holds the numbers 0..size-1, and a number's key is its
-remainder mod 5. An answer is a number whose key no other number has. The
-master proposes the smallest number left; the checker finds another number
-with the same key (the counterexample); the base cut drops the candidate, and
-the cut rule `twin` also drops the counterexample, which has the candidate's
-key and so is no answer. `--bad` adds `greedy`, an unsound rule that drops
-every number above the candidate too.
+An answer is a number in 0..size-1 whose remainder mod 5 no other number
+has. The cut rule `twin` is sound; `--bad` adds `greedy`, unsound on purpose,
+for the refusal test.
 
     uv run finders/hunt/toy_cegar_hunt.py --out DIR [--size 7] --rounds-estimate N [--bad] [--delay S]
 """

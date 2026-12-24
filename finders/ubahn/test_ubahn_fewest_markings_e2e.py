@@ -19,7 +19,7 @@ only in a browser (`penpa-browser-check.mjs`, outside the gate). The picture
 is read by pixel for its rings and symbols; nothing but an open of the PNG
 says it reads cleanly as a puzzle.
 
-One CaDiCaL thread; the circle breaks the reflection so every set is solved.
+The circle breaks the reflection, so every set is solved.
 
 A slow test, outside the gate: `just test-slow` runs it (its `slow`
 mark). Its time on one core is in

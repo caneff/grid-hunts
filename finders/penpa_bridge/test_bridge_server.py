@@ -1,9 +1,5 @@
-"""The bridge's receiver over HTTP (#254): the suite starts
-`bridge_server.py` as a subprocess on a free port and posts made-up boards,
-never one of Chris's drafts.
-
-    uv run pytest finders/penpa_bridge/test_bridge_server.py
-"""
+"""The bridge's receiver over HTTP (#254), on made-up boards: never one of
+Chris's drafts."""
 
 import json
 import queue
@@ -34,7 +30,6 @@ SIZE, NX0, G = 8, 16, 6
 
 
 def number(line, at, strip):
-    """The index of a number cell: row or column (`line` "r" or "c") `at`."""
     outer, along = 2 + STRIPS.index(strip), G + at
     x, y = (outer, along) if line == "r" else (along, outer)
     return x + y * NX0
@@ -45,7 +40,6 @@ def cell(row, col):
 
 
 def board(*, thermo=(), givens=None, marks=None, mark_lines=()):
-    """A board as the card sends it."""
     return {
         "nx": SIZE + 4,
         "ny": SIZE + 4,
@@ -58,7 +52,6 @@ def board(*, thermo=(), givens=None, marks=None, mark_lines=()):
 
 
 def post(url, body, path="solve"):
-    """(HTTP status, decoded answer) of a POST."""
     data = body if isinstance(body, bytes) else json.dumps(body).encode()
     request = urllib.request.Request(
         f"{url}/{path}", data=data, headers={"Content-Type": "application/json"}
@@ -74,7 +67,6 @@ FORK = "https://chinstrap45.github.io"
 
 
 def fetch(url, method="GET", headers=None, data=None):
-    """(HTTP status, headers, body) of a request as a page sends it."""
     request = urllib.request.Request(
         url, data=data, headers=headers or {}, method=method
     )
@@ -86,8 +78,6 @@ def fetch(url, method="GET", headers=None, data=None):
 
 
 def page_side(url):
-    """What the page needs of the receiver: its modules, CORS and the
-    private-network preflight."""
     status, headers, body = fetch(f"{url}/genres", headers={"Origin": FORK})
     assert (
         status == 200
@@ -173,7 +163,6 @@ def solve(url, sent, action="find_all", **limits):
 
 
 def is_one_network(edges):
-    """Whether the edges join into one piece where no cell has one arm."""
     arms = {}
     for a, b in edges:
         arms.setdefault(a, []).append(b)
@@ -227,7 +216,6 @@ def start(log, *args, script=HERE / "bridge_server.py"):
 
 
 def exit_code(server, seconds):
-    """The receiver's exit status, or None if it is still up after `seconds`."""
     try:
         return server.wait(timeout=seconds)
     except subprocess.TimeoutExpired:
@@ -235,11 +223,10 @@ def exit_code(server, seconds):
 
 
 def idle_exit(log):
-    """`--idle-exit`: up while requests come, gone after that long without."""
     limit = 2
     server, url = start(log, "--idle-exit", str(limit))
     try:
-        for _ in range(8):  # twice the limit, a request every quarter of it
+        for _ in range(8):
             time.sleep(limit / 4)
             fetch(f"{url}/ping")
         assert server.poll() is None, "requests in time keep the receiver up"
@@ -260,7 +247,6 @@ def idle_exit(log):
 
 
 def copy_sources(root):
-    """A copy of what the receiver loads, for a test to change on disk."""
     for name in (
         "penpa_bridge/bridge_server.py",
         "ubahn/thermo_solve.py",
@@ -283,7 +269,6 @@ def edit(path, old, new):
 
 
 def printed(server):
-    """A queue of the lines the receiver prints from now on."""
     lines = queue.Queue()
 
     def read():
@@ -295,8 +280,6 @@ def printed(server):
 
 
 def next_line(lines, part, seconds=15):
-    """(when, line) of the next line holding `part`, or (None, "") after
-    `seconds`."""
     end = time.monotonic() + seconds
     while (left := end - time.monotonic()) > 0:
         try:
@@ -309,20 +292,16 @@ def next_line(lines, part, seconds=15):
 
 
 def restarted(lines, url):
-    """Whether the receiver says it restarts, and then that it listens at
-    `url` again."""
     _, line = next_line(lines, "restarting")
     return bool(line) and url in next_line(lines, "listening on")[1]
 
 
 def cap_of(url):
-    """The count cap the receiver's solver holds by default."""
     return solve(url, board()).get("cap")
 
 
 def restart_on_new_code(root):
-    """The receiver restarts itself, same pid and port, once a source it loaded
-    changes on disk and nothing is in hand (#273)."""
+    """The receiver restarts itself once a source it loaded changes on disk (#273)."""
     finders = copy_sources(root)
     script = finders / "penpa_bridge" / "bridge_server.py"
     genre = finders / "ubahn" / "thermo_solve.py"
@@ -427,7 +406,6 @@ def restart_on_new_code(root):
 
 
 def restart_keeps_the_idle_clock(root):
-    """A restart is no request: `--idle-exit` still counts from the last one."""
     limit = 6
     finders = copy_sources(root)
     script = finders / "penpa_bridge" / "bridge_server.py"
@@ -450,7 +428,6 @@ def restart_keeps_the_idle_clock(root):
 
 
 def install_files():
-    """The systemd unit and the Windows link that starts it."""
     unit = (HERE / "penpa-bridge.service").read_text().splitlines()
     for line in ("MemoryMax=512M", "Restart=on-failure"):
         assert line in unit, f"the unit has {line}"
@@ -570,7 +547,6 @@ def test_the_receiver_answers_over_http():
         )
 
     def cuts():
-        """The runs after the count, cut short: each by the time limit or Stop."""
         clashing = board(marks={number("r", 0, "cross"): [1]})
         for how in ("stop", "limit"):
             got = cut_after_the_count(clashing, **{how: True})
@@ -618,7 +594,6 @@ def test_the_receiver_answers_over_http():
         )
         assert (log / "boards.jsonl").is_file(), "the log keeps a line per board"
 
-        # A thermometer whose bulb is 2 and next number 0, with an unrelated given.
         bulb, tip = number("r", 0, "turn"), number("r", 1, "turn")
         got = solve(
             url,

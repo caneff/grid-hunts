@@ -34,9 +34,8 @@ def eight_images(rows):
     return out
 
 
-# An asymmetric L-tetromino-ish shape: no image of it equals another image
-# under a smaller group, so a bug that only checks 4 of the 8 transforms
-# would still pass by accident if the shape were symmetric.
+# Asymmetric on purpose: on a symmetric shape a key that tries only 4 of
+# the 8 transforms would still pass.
 SHAPE = [
     [1, 0, 0, 0],
     [1, 0, 0, 0],
@@ -44,13 +43,9 @@ SHAPE = [
     [0, 0, 0, 0],
 ]
 
-# A custom group over a 2x2 grid: identity plus a diagonal transpose only
-# (not the full D4 of a 2x2 board), so a rotation-only duplicate must NOT
-# be merged even though a 90-degree rotation is in D4. The live cell sits
-# off the transpose's diagonal (not a fixed point of the map), so a broken
-# handler that silently drops the transpose and dedupes by identity alone
-# gives a different answer than the real one -- a live cell on the
-# diagonal would pass either way and prove nothing.
+# A custom group on a 2x2 grid: identity plus the diagonal transpose only, so a
+# rotation-only duplicate must NOT merge. The live cell sits off the diagonal:
+# on it, a handler that drops the transpose would give the same answer.
 tiny = [
     [0, 1],
     [0, 0],
@@ -91,13 +86,11 @@ def test_a_custom_group_dedupes_only_by_its_own_maps_not_by_d4():
 
 
 def test_a_non_permutation_cell_map_is_rejected():
-    # a non-permutation cell map is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [(0, 0, 0, 0)])
 
 
 def test_a_cell_map_of_the_wrong_length_is_rejected():
-    # a cell map of the wrong length is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [(0, 1, 2)])
 
@@ -108,13 +101,11 @@ def test_an_empty_custom_group_is_rejected():
 
 
 def test_identity_rotate90_not_closed_is_rejected():
-    # [identity, rotate90] (not closed) is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [identity_2x2, rotate90_2x2])
 
 
 def test_a_custom_group_missing_the_identity_is_rejected():
-    # a custom group missing the identity is rejected
     with pytest.raises(ValueError):
         canonical_key(flat(tiny), [rotate90_2x2, rotate180_2x2, rotate180_2x2])
 

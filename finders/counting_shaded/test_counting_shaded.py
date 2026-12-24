@@ -133,7 +133,7 @@ def test_diagonal_touch_is_not_connected():
 
 
 def test_repeated_given_in_a_house_is_rejected():
-    # An L of three: the two ends both see one shaded cell, and they share a box.
+    # An L of three: every cell sees the other two, so all three show 2 inside one box.
     shape = {0, 1, 9}
     given = {i: sum(j in shape for j in shapes.NEIGH[i]) for i in shape}
     assert given[1] == given[9] and shapes.BOX[1] == shapes.BOX[9]
@@ -390,7 +390,7 @@ def window_ban(rows, cols):
 )
 def test_dfs_matches_record_pinned_r9c12_all_digits(size, shapes_found, solvable):
     # docs/research/2026-09-16-counting-shaded-connected.md, "No unique shading
-    # exists under r9c1 + r9c2": two shapes at 21 and at 20, none below, no unique.
+    # exists under r9c1 + r9c2": two solvable shapes at 21 and at 20, none below, no unique.
     r = dfs(size)
     assert r.exhausted
     assert (r.shapes, r.solvable, r.unique) == (shapes_found, solvable, 0)

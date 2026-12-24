@@ -1,16 +1,10 @@
 """Isofill uniqueness on PySAT with CaDiCaL and lazy cuts (#19).
 
-The second engine against `examples/isofill/verify.py`'s CP-SAT flow, one
-flow network per digit, in `caneff/sudokumaker-custom-constraints`. Rule, as
-there: an n x n board of the digits lo .. lo + n - 1, each digit on exactly
-n cells, and the cells of each digit orthogonally connected.
-
-One boolean per (cell, digit), one digit per cell, a cardinality constraint
-per digit. Connectivity is not encoded: a full assignment is flood filled
-per digit, and each part of a split digit gets the clause "these cells do
-not all hold the digit unless a cell beside them does". It is true of every
-valid grid, because a part smaller than n has to reach the rest of its
-digit through a neighbour.
+The second engine against `examples/isofill/verify.py`'s CP-SAT flow in
+`caneff/sudokumaker-custom-constraints`. Rule: an n x n board of the digits
+lo .. lo + n - 1, each on exactly n orthogonally connected cells. The cut on
+a split digit is true of every valid grid: a part smaller than n must reach
+the rest through a neighbour.
 """
 
 import lazy_search

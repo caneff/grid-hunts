@@ -1,7 +1,6 @@
 """Slow, stateful toy finder for the hunt resume tests (#487).
 
-Counts seeds seen through `save_state`/`load_state`; `record` stamps the count
-so a test can tell a resume continued it.
+Counts seeds seen through `save_state`/`load_state`.
 
     uv run finders/hunt/toy_stateful_finder.py --out DIR --seeds START:END
 """

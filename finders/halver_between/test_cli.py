@@ -1,16 +1,5 @@
 """hunt.py's own commands, on hand-written hunt directories built from the
-recorded hit of `hit_fixture.py`, with no hunt run:
-
-- `summary` calls an example a hit only when `verify` passed it: inline in a
-  hunt without `--no-verify`, or in `hunt.py verify`'s verified.jsonl after
-  one with it. Until that verify runs, a `--no-verify` hunt's examples are
-  unchecked candidates, never hits; one it rejects is reported with its
-  reason. A verified.jsonl that does not cover the examples is refused.
-- A rejected seed with no reason says so, not a bare comma.
-- `--workers` other than 1 is refused by name before any hunt starts.
-
-    uv run pytest finders/halver_between/test_cli.py
-"""
+recorded hit of `hit_fixture.py`, with no hunt run."""
 
 import contextlib
 import io
@@ -155,7 +144,6 @@ def test_the_hunt_command_line():
         assert status == 0, (status, err)
         assert text.startswith("2 hits in 2 seeds (0..1)"), text
 
-        # An unreadable line that is not the last is refused by name.
         broken = tmp / "broken"
         hunt_dir(
             broken, ["--out", str(broken), "--seeds", "0:2"], [good, good], examples

@@ -1,7 +1,4 @@
-"""The PySAT fillomino engine against a flood-fill brute force (#19).
-
-uv run pytest finders/engine_timing/test_fillomino_sat.py
-"""
+"""The PySAT fillomino engine against a flood-fill brute force (#19)."""
 
 import sys
 from itertools import product
@@ -75,8 +72,6 @@ def test_cap_above_side_is_a_wider_digit_range():
 
 
 def test_timeout_is_never_a_verdict():
-    # Nine rows of nothing given: a 9x9 board cannot be settled in a
-    # millisecond.
     proof = fillomino_sat.uniqueness(9, 9, {}, time_limit=0.001)
     assert proof.status == "timeout", proof
 

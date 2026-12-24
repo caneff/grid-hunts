@@ -1,7 +1,6 @@
-// A stand-in for Penpa+'s `pu` with the parts the page modules touch: the
-// layers, `record()` as class_p.js keeps it (one entry per write, with the
-// value before it and the undo group), and an undo of the last group. An
-// 8x8 board's size unless told otherwise.
+// A stand-in for Penpa+'s `pu`: `record()` as class_p.js keeps it (one entry per write,
+// with the value before it and the undo group) and an undo of the last group. The
+// default size is an 8x8 board's.
 export function fakePu ({ nx = 12, ny = 12, number = {}, line = {}, thermo = [], answerThermo = [] } = {}) {
   const pu = {
     nx,

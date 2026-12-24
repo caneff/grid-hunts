@@ -1,28 +1,18 @@
-"""The backtracking check and the CP-SAT rule check agree on status and on
-solution sets, up to a limit, and the backtracking check's C search gives the
-Python search's solutions in the same order (#59): on every 4x4 board (2x2 boxes) with one
-lockout line of 3 or 4 cells, and on the hand-built 9x9 fixtures, one
-infeasible, one unique and one not unique. A search past its deadline raises
-`OutOfTime` and returns no count.
+"""The backtracking check and the CP-SAT rule check agree, and the C search
+gives the Python search's solutions in the same order (#59).
 
-On 4x4 the largest gap between two values is 4 - 0.5 = 3.5, so a gap of 4
-leaves every lockout line there with no solution, and both checks say so.
-The 4x4 comparison runs at a gap of 2, SudokuMaker's own gap for four digits
-(half the digit count, rounded down), so its bodies have values to take.
+On 4x4 the largest gap between two values is 3.5, so a gap of 4 leaves every
+lockout line with no solution; the 4x4 comparison runs at a gap of 2,
+SudokuMaker's own gap for four digits.
 
 The 9x9 fixtures are test cases, not hits. The unique one is 23 lines from
-#54's run of the target-grid loop, which left one solution, plus 30
-three-cell lines its answer keeps, which make the backtracking check exhaust
-it in about a second (the 23 lines alone take the C search about 200 s, in
-`test_unique_23.py`). That run did not apply the drawing rules: 4 of the 23
-lines cross an earlier line diagonally, and the 30 were never checked
-against them either. The infeasible one is the
-unique one plus r5c5 | r5c6 | r5c7, which its answer breaks, and the not
-unique one is the loop's first 3 lines. The four-diamond board has no
-solution and no fixture line beyond its six; the 23-line board alone, the
-unique fixture's first 23 lines, is in `test_unique_23.py`, which is slow.
-
-    uv run pytest finders/halver_lockout/test_brute.py
+#54's run of the target-grid loop plus 30 three-cell lines its answer keeps,
+which make the backtracking check exhaust it in about a second (the 23 alone
+take the C search about 200 s, in `test_unique_23.py`). That run did not
+apply the drawing rules: 4 of the 23 lines cross an earlier line diagonally,
+and the 30 were never checked against them either. The infeasible one is the
+unique one plus r5c5 | r5c6 | r5c7, which its answer breaks; the not unique
+one is the loop's first 3 lines.
 """
 
 import functools
@@ -63,7 +53,6 @@ class _Collect(cp_model.CpSolverSolutionCallback):
 
 
 def cpsat_solutions(lines, n, box, gap, limit):
-    """Up to `limit` solutions of the CP-SAT model, as a set."""
     board = rules.RuleModel(lines, n=n, box=box, gap=gap)
     solver = cp_model.CpSolver()
     solver.parameters.enumerate_all_solutions = True
@@ -78,8 +67,6 @@ def cpsat_solutions(lines, n, box, gap, limit):
 
 
 def brute_solutions(lines, n, box, gap, limit):
-    """The C search's solutions, as a set, once the Python search has given
-    the same list: the same solutions in the same order."""
     found = brute.solutions(lines, n, box, limit=limit, gap=gap)
     python = brute.solutions(
         lines, n, box, limit=limit, gap=gap, search=halver_brute.solutions
@@ -105,8 +92,6 @@ def agree(lines, n, box, gap, limit=LIMIT):
     return status(len(model))
 
 
-# Every 4x4 lockout line of 3 or 4 king-step cells, one per path and its
-# reverse.
 cells = [(r, c) for r in range(4) for c in range(4)]
 
 
@@ -119,8 +104,6 @@ def extend(path):
                 yield [*path, step]
 
 
-# The C search loads through the shared loader (#144): with no gcc on PATH, a library
-# that has to be built raises the loader's named error, not a raw FileNotFoundError.
 import os
 import tempfile
 
@@ -140,14 +123,12 @@ def test_brute_agrees_with_the_model_on_random_lines():
         statuses[got] = statuses.get(got, 0) + 1
     assert set(statuses) == {"infeasible", "not_unique"}, statuses
 
-    # At the 9x9 gap of 4, a 4x4 line has no solution from either check.
     for path in sorted(every)[:20]:
         line = Line(path[0], tuple(path[1:-1]), path[-1])
         assert agree([line], 4, (2, 2), gap=4) == "infeasible", line
 
 
 def test_the_9x9_fixtures_each_status_with_the_same_solutions():
-    # The 9x9 fixtures: each status, with the same solutions from both checks.
     for name, expected in [
         ("infeasible", "infeasible"),
         ("unique", "unique"),
@@ -159,7 +140,6 @@ def test_the_9x9_fixtures_each_status_with_the_same_solutions():
 
 
 def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
-    # The unique fixture's one answer is the CP-SAT check's.
     unique = rules.load_lines(HERE / "fixtures" / "unique.json")
     answer = uniqueness(rules.RuleModel(unique), time_limit=60)
     assert answer.status == "unique", answer.status
@@ -173,8 +153,6 @@ def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
     found = brute.solutions(four, 9, (3, 3), limit=2, deadline=time.monotonic() + 60)
     assert found == [], found
 
-    # A deadline already past stops the search before its first node: no count,
-    # never a short one read as a count.
     with pytest.raises(brute.OutOfTime):
         brute.solutions(unique, 9, (3, 3), limit=2, deadline=time.monotonic() - 1)
 
@@ -203,8 +181,6 @@ def test_the_unique_fixture_s_one_answer_is_the_cp_sat_check_s():
 
 
 def test_the_c_search_s_arrays_hold_a_9x9_board_and_256_lines():
-    # The C search's arrays hold a 9x9 board and 256 lines: anything larger is
-    # refused before the C code is called.
     for n, count in [(10, 1), (9, 257)]:
         with pytest.raises(ValueError) as caught:
             brute.solutions([Line((0, 0), ((0, 1),), (0, 2))] * count, n, (3, 3), 2)

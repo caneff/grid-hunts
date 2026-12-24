@@ -2,56 +2,33 @@
 
 A thin loop over a finder's `propose`/`verify`/`record`/`key`: it owns the
 hunt directory, inline verification, dedupe and resume after a kill -- no
-finder rule, no search strategy. A fresh `--out` (no `run.json`) starts a
-new hunt; an `--out` that already has one resumes it: seeds with a
-`seed_done` event are skipped, the dedupe set is rebuilt from the durable
-log, and a finder's optional `save_state`/`load_state` round-trip through
-state.json. A differing argv versus the recorded run refuses to start; a
-differing git sha only warns. `--no-verify` skips `finder.verify` while
-searching, and `hunt verify DIR` (#489) runs it afterwards over everything
-`--no-verify` saved, writing to verified.jsonl a stamp line (the count of
-examples verified, #517) and then one verdict per examples.jsonl line (a verdict
-line may carry `verified_record`, what `verify` changed in the hit, #316). A
-resume that may change examples.jsonl deletes verified.jsonl. A hunt and
-its resume draw no pictures: `hunt render DIR` does, afterwards, over the
-examples.jsonl a hunt left. It locks DIR, rebuilds each record with the
-finder's `candidate_from_record` (or the record itself without one), draws it
-with the finder's `render` and replaces renders/ with the set of
-renders/<seed>.png (`hunt_files.swap_dir` owns the swap). `hunt summary DIR`
-and `hunt links DIR` (#121) report on the hunt and write the short link of each verified hit; a completed hunt calls
-the finder's `finish(out)`. A finder supplies only `describe_hit` (or `summary_lines`),
-`link_document` and `finish` (protocol.py). `--workers` (default 3,
-set on the finder before the first seed) and the 1-minute load gate
-(refuses above 24 unless `--force-load`) are box knobs (#488). A
-finder's own knobs travel as `finder.config`: run.json records it and a
-resume under a different one refuses; a seed that found nothing may return
-`Empty(reason)`, written as `empty_reason` (#491).
-
-A long hunt needs a written preflight (#224): a run with no DIR/preflight.md
-is stopped after `PREFLIGHT_SECONDS` (exit 2, the same kill a resume already
-survives), leaves DIR/preflight.needed, and every later launch in DIR is
-refused until preflight.md holds the answers. A search of several hunts
-wraps itself in `preflight_gate(its directory)` and passes
-`run(..., preflight_dir=)`, so one preflight and one clock cover them all.
+finder rule, no search strategy. An `--out` with a `run.json` resumes. A
+resume under a different `--out`, `--seeds`, `--no-verify` or
+`finder.config` refuses to start; a differing git sha only warns.
 
     uv run finders/hunt/toy_finder.py --out DIR --seeds START:END
     uv run finders/hunt/toy_finder.py --out DIR --seeds START:END --no-verify
     uv run finders/hunt/toy_finder.py verify DIR
     uv run finders/hunt/toy_render_finder.py render DIR
 
-Every accepted example carries a driver-owned `__dedupe_key__` field
-alongside whatever `finder.record()` returned, so the dedupe set can be
-rebuilt from examples.jsonl on resume; the double-underscore name avoids
-a finder's own fields. progress.jsonl's per-seed `outcome` (empty/rejected/duplicate/
-example) is what lets summary.json's counts rebuild without trusting a
-summary.json snapshot a kill may have left stale.
+`--no-verify` defers `finder.verify` to `hunt verify DIR` (#489); a verdict
+line may carry `verified_record`, what `verify` changed in the hit (#316). A resume
+that may change examples.jsonl deletes verified.jsonl. `--workers` (default
+3) and the 1-minute load gate (refuses above 24 unless `--force-load`) are
+box knobs (#488).
 
-`_process_seed` writes, in order: the example (if any) to examples.jsonl,
-that seed's event to progress.jsonl, then (`_hunt_loop`) the finder's saved
-state to state.json. A kill can catch any prefix of that sequence, leaving
-progress.jsonl's tail ahead of either or both of the other two logs --
-`_reconcile` trims progress.jsonl's tail, seed by seed, until it's not
-ahead of anything, before resume rebuilds anything from the logs.
+A long hunt needs a written preflight (#224): a run with no DIR/preflight.md
+is stopped after `PREFLIGHT_SECONDS` (exit 2), leaves DIR/preflight.needed,
+and every later launch in DIR is refused until preflight.md holds the
+answers. A search of several hunts wraps itself in `preflight_gate(its
+directory)` and passes `run(..., preflight_dir=)`.
+
+Every accepted example carries a driver-owned `__dedupe_key__` (the double
+underscores keep clear of a finder's own fields), so the dedupe set can be
+rebuilt from examples.jsonl on resume. progress.jsonl's per-seed `outcome`
+(empty/rejected/duplicate/example) lets summary.json's counts rebuild without
+trusting a snapshot a kill may have left stale. `_reconcile` states the
+write order and what a kill can leave.
 """
 
 import argparse
@@ -180,14 +157,13 @@ def _preflight_seconds():
 
 @contextlib.contextmanager
 def preflight_gate(directory):
-    """Hold the block to the preflight rule of `directory` (#224). With
-    `preflight.md` there, do nothing. Without it, refuse (PreflightRefused)
-    when a run here already stopped; else stop the process if the block
-    outlasts the limit, its multiprocessing children first. A timer thread, so
-    a solve that never returns is caught too (one holding the GIL delays it
-    until it returns). A stop already under way outlives the block: leaving
-    waits for it, so the interpreter never shuts down around it. A search of
-    several hunts wraps itself in one gate, so they share its clock."""
+    """Hold the block to the preflight rule of `directory` (#224): without
+    `preflight.md`, refuse (PreflightRefused) when a run here already stopped,
+    else stop the process if the block outlasts the limit, its multiprocessing
+    children first. A timer thread, so a solve that never returns is caught too
+    (one holding the GIL delays it). Leaving the block waits for a stop already
+    under way. A search of several hunts wraps itself in one gate to share its
+    clock."""
     directory = Path(directory).resolve()
     if _has_preflight(directory) or directory in _gated:
         yield
@@ -235,17 +211,11 @@ def _parse_seeds(text):
 
 
 def _merge_seeds_token(argv):
-    """Merge a bare `--seeds VALUE` two-token pair into one `--seeds=VALUE`
-    token before argparse ever sees it.
-
-    `--seeds` accepts a negative start (e.g. "-3:-2"), and argparse's own
-    heuristic for telling a negative-looking value apart from an
-    unrecognized option is version-dependent: the two-token form only
-    parses on Python 3.14+ here, and raises "expected one argument" on
-    3.11-3.13 even though `--seeds=-3:-2` parses on
-    every version. Merging ourselves removes that ambiguity everywhere,
-    without touching the caller's own argv (used verbatim for run.json's
-    recorded-run comparison) -- this returns a new list.
+    """Merge a bare `--seeds VALUE` pair into one `--seeds=VALUE` token before
+    argparse sees it. `--seeds` accepts a negative start ("-3:-2"), and the
+    two-token form parses only on Python 3.14+ (3.11-3.13 raise "expected one
+    argument"), while `--seeds=-3:-2` parses everywhere. Returns a new list:
+    the caller's argv is used verbatim for run.json's recorded-run comparison.
     """
     merged = []
     i = 0
@@ -304,8 +274,6 @@ def _held_lock(prog, dir_arg):
 
 
 def _candidate_builder(finder):
-    """Rebuild a candidate from an examples.jsonl record: the finder's
-    `candidate_from_record`, or the record itself without one."""
     return getattr(finder, "candidate_from_record", lambda record: record)
 
 
@@ -323,10 +291,9 @@ def _git_sha():
 
 
 def _resume_key(argv):
-    """The parts of `argv` that define a hunt's search space and how its
-    results are trustworthy: `--out`, `--seeds`, and `--no-verify` (#527: resuming
-    across a verify-mode change mixes verified and unverified examples).
-    `--workers` and `--force-load` are excluded so the load gate's own
+    """The parts of `argv` a resume must match: `--out`, `--seeds`, and
+    `--no-verify` (#527: a verify-mode change mixes verified and unverified
+    examples). `--workers` and `--force-load` are left out so the load gate's
     "use --force-load" advice is never refused."""
     args = _parse_args(argv)
     return (args.out, args.seeds, args.no_verify)
@@ -353,16 +320,11 @@ class SymmetryMismatch(Exception):
 
 
 def _cleanup_partial_output(out):
-    """Remove only OUTPUT_FILES, never other content in `out`. A file that
-    can't be removed is reported, not silently left behind.
+    """Remove only OUTPUT_FILES, never other content in `out`; a file that
+    can't be removed is reported.
 
     `.lock` is kept: this process still holds its flock, and unlinking lets a
-    second process lock a fresh inode at the same path. The pre-flight in
-    `run` (`other_files`) ignores a lone `.lock`, so it never blocks a later
-    run.
-
-    `renders/` is a directory a hunt never writes (`hunt render` does), so it
-    is skipped.
+    second process lock a fresh inode at the same path.
     """
     failures = []
     for name in OUTPUT_FILES:
@@ -419,30 +381,17 @@ def _state_seed(finder, out):
 def _reconcile(
     finder, out, progress_lines, progress_events, examples_lines, examples_records
 ):
-    """Trim progress.jsonl's tail until it's not ahead of examples.jsonl or
-    state.json, so a seed a kill left half-durable reruns instead of being
-    treated as done with a gap.
+    """Trim progress.jsonl's tail until it is not ahead of examples.jsonl or
+    state.json, so a seed a kill left half-durable reruns.
 
-    `_process_seed` writes, in order, an accepted example to
-    examples.jsonl, that seed's event to progress.jsonl, then (`_hunt_loop`)
-    the finder's state to state.json -- so in a clean log progress.jsonl's
-    claimed example count always equals examples.jsonl's line count, and
-    its last confirmed seed is always <= the seed state.json last saved.
-    A kill can leave progress.jsonl ahead on either count:
+    Write order is examples.jsonl, progress.jsonl, then state.json, so only
+    progress.jsonl's tail can be ahead:
 
-    - ahead of examples.jsonl: that example's own line was lost (truncated
-      as invalid, or corrupted by something that left it valid-but-wrong).
-    - ahead of state.json: the seed's own contribution to the finder's
-      state was never saved -- and since a "done" seed never reruns, that
-      contribution would otherwise be lost for good with no error, because
-      nothing about the hunt looks broken.
+    - of examples.jsonl: the example's own line was lost;
+    - of state.json: the seed's contribution to the finder's state was never
+      saved, and since a done seed never reruns it would be lost with no error.
 
-    Only progress.jsonl's very tail can ever be ahead -- every earlier line
-    was already durable everywhere before the kill happened -- so this
-    drops progress.jsonl's last event and rechecks both conditions, one
-    seed at a time, until neither gap remains. Every dropped seed is no
-    longer "done", so it reruns and rewrites everything it should have made
-    durable the first time.
+    Each dropped event makes its seed un-done, so it reruns.
     """
     state_seed = _state_seed(finder, out)
     tracks_state = _is_stateful(finder)
@@ -529,9 +478,10 @@ def _load_state(finder, out):
 
 
 def _propose_and_key(finder, seed, symmetry, no_verify=False):
-    """Returns (candidate, verdict, key); verdict and key are None when there
-    is no candidate or it was rejected. `no_verify` skips `finder.verify` and
-    treats the candidate as accepted, for `hunt verify DIR` (#489) to check later.
+    """Returns (candidate, verdict, key): verdict and key are None when there is
+    no candidate, key alone when it was rejected. `no_verify` skips
+    `finder.verify` and treats the candidate as accepted, for `hunt verify DIR`
+    (#489) to check later.
     """
     candidate = finder.propose(random.Random(seed))
     if _is_empty(candidate):
@@ -701,9 +651,6 @@ def _resume(finder, argv, args, out, prior):
     seen = {_to_hashable(r[_DEDUPE_KEY_FIELD]) for r in examples_records}
     symmetry = getattr(finder, "symmetry", D4)
 
-    # Loaded before the probe, not after: the probe's save_state/
-    # load_state round-trip (see `_check_symmetry_before_mutation`) must
-    # snapshot the resumed state, not the finder's fresh default.
     _load_state(finder, out)
     _check_symmetry_before_mutation(
         finder,
@@ -753,15 +700,15 @@ def _resume(finder, argv, args, out, prior):
 
 
 def _run_verify(finder, argv):
-    """`hunt verify DIR` (#489): run `finder.verify` over every line in
-    DIR/examples.jsonl and write a stamp line, then one verdict per line, to
-    DIR/verified.jsonl -- the deferred half of a `--no-verify` hunt.
-    Returns 0, or 2 when DIR has no examples.jsonl or a record fails to
-    verify. Each verdict line carries its own record, so it joins back to
-    examples.jsonl by content. An accepted line also carries `verified_record`,
-    `finder.record` of the candidate, when `finder.verify` changed the
-    candidate (#316): what verifying learned, as `summary DIR` describes the
-    hit. verified.jsonl is published only on a
+    """`hunt verify DIR` (#489): run `finder.verify` over every example a
+    progress event confirms and write a stamp line, then one verdict each, to
+    DIR/verified.jsonl -- the deferred half of a `--no-verify` hunt. Returns 0
+    even when verdicts are rejections, or 2 when DIR is locked, a log does not
+    read or a record's `verify` raises. Each verdict line carries its own
+    record, so it joins back to examples.jsonl by content. An accepted line also
+    carries `verified_record`, `finder.record` of the candidate, when
+    `finder.verify` changed the candidate (#316): what verifying learned, as
+    `summary DIR` describes the hit. verified.jsonl is published only on a
     complete run; a failure leaves any existing file untouched (#527).
 
     Takes the hunt's out/.lock before opening examples.jsonl, so it never
@@ -809,17 +756,14 @@ def _run_verify(finder, argv):
 
 
 def _run_render(finder, argv):
-    """`hunt render DIR`: draw a picture of every example in DIR/examples.jsonl
-    to DIR/renders/<seed>.png, a post-pass over a finished hunt. Returns 0, or
-    2 on a refusal (a finder with no `render`, DIR locked or without
-    examples.jsonl, a record that fails to rebuild or draw).
+    """`hunt render DIR`: draw every example in DIR/examples.jsonl to
+    DIR/renders/<seed>.png. Returns 0, or 2 on a refusal (a finder with no
+    `render`, DIR locked or without examples.jsonl, a record that fails to
+    rebuild or draw).
 
-    Takes the hunt's out/.lock, so it never reads a running hunt's logs. The
-    k-th "example" event of progress.jsonl names the seed of the k-th
-    examples.jsonl record; a record past the last event is an example a kill
-    left unconfirmed, which a resume would trim, so it gets no picture.
-    renders/ is replaced as one set by `hunt_files.swap_dir`, which owns the
-    swap mechanics and what a kill or a failure leaves behind."""
+    The k-th "example" event of progress.jsonl names the seed of the k-th
+    record; a record past the last event is unconfirmed and gets no picture.
+    renders/ is replaced as one set (`hunt_files.swap_dir`)."""
     args = _parse_dir_args("hunt render", argv)
     out = Path(args.dir)
     render = getattr(finder, "render", None)
@@ -866,11 +810,6 @@ def _run_render(finder, argv):
 
 
 def _run_summary(finder, argv):
-    """`hunt summary DIR`: print the seed span, outcome counts and verified
-    hits of the hunt in DIR (`hunt_dir.hunt_summary`), each hit worded by the
-    finder's optional `describe_hit(record)`, or the finder's own
-    `summary_lines(out)` when it has one. Exit 2 on a bad argument list or
-    a directory with no hunt."""
     import hunt_dir  # hunt_dir -> verified_io -> driver: imported late
 
     describe = getattr(finder, "describe_hit", None)
@@ -881,9 +820,6 @@ def _run_summary(finder, argv):
 
 
 def _link_maker(finder):
-    """`(make, mints)`: `make` turns a candidate into the text of its link
-    file, the finder's `link_text` (`mints` False), else the short link of its
-    `link_document` (`mints` True); `(None, False)` when it has neither."""
     from short_link import mint
 
     text = getattr(finder, "link_text", None)
@@ -896,8 +832,6 @@ def _link_maker(finder):
 
 
 def _link_hits(finder, out):
-    """The `(seed, candidate)` of each verified hit of the hunt in `out`, and
-    how many examples were skipped as not verified."""
     from verified_io import example_verdicts
 
     run_json = hunt_files.read_json(out / "run.json")
@@ -916,9 +850,6 @@ def _link_hits(finder, out):
 
 
 def _mint_links(make, out, hits):
-    """Save the short link of each hit as it is minted, keeping one already
-    saved. Returns `(minted, kept)`. A failure raises naming the seed and how
-    many links are saved."""
     import hunt_dir
 
     hunt_dir.ensure_links(out)
@@ -944,13 +875,12 @@ def _run_links(finder, argv):
     """`hunt links DIR`: write DIR/links/<seed>.txt, the link of each verified
     hit. A `link_text(candidate)` finder is written verbatim, replacing
     `links/` as one set. A `link_document(candidate)` finder is minted: a file
-    already holding a short link is kept, any other is minted and saved before
-    the next mint, so a failure keeps what was saved and a rerun mints the
-    rest (delete a file to mint it afresh). Files of seeds that are not
-    verified hits go once every hit has its link. A refusal names the seed. An
-    unverified example gets none: run `verify DIR` first. Returns 0, or 2 on a
-    refusal (a finder with neither hook, DIR locked or holding no hunt, a hit
-    that does not rebuild or link)."""
+    already holding a short link is kept and each mint is saved before the
+    next, so a rerun mints only the rest (delete a file to mint it afresh).
+    Files of other seeds go once every hit has its link. An unverified example
+    gets none: run `verify DIR` first. Returns 0, or 2 on a refusal naming the
+    seed (a finder with neither hook, DIR locked or holding no hunt, a hit that
+    does not rebuild or link)."""
     import hunt_dir
 
     args = _parse_dir_args("hunt links", argv)
@@ -996,9 +926,6 @@ def _run_links(finder, argv):
 
 
 def _finish(finder, out, code):
-    """Call the finder's optional `finish(out)` once a hunt has completed
-    (exit 0). A killed hunt never gets here, so the hook marks only a
-    completed one."""
     hook = getattr(finder, "finish", None)
     if code == 0 and hook is not None:
         hook(out)

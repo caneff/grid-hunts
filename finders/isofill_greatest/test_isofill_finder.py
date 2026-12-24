@@ -1,11 +1,3 @@
-"""The two-stage hunt on the hunt protocol (`isofill_finder.py`): a 5x5 board
-with one opener line is hunted, its records name the whole board, `verify DIR`
-passes them and rejects a record with its added lines gone, and `summary DIR`
-and `links DIR` report them. A link carries the board and no digits.
-
-    uv run pytest finders/isofill_greatest/test_isofill_finder.py
-"""
-
 import contextlib
 import itertools
 import json
@@ -43,8 +35,6 @@ def succeed(*args):
 
 
 def check_records(records):
-    """Each record is a whole board: opener and added lines make its grid the
-    only grid, proved on CP-SAT."""
     assert records, "the hunt found nothing"
     for record in records:
         assert (record["size"], record["opener"]) == (N, OPENER), record
@@ -86,8 +76,6 @@ def check_verify(out, records):
 
 
 def check_timeouts(out, records):
-    """The second proof out of time leaves a hit standing on the SAT proof, and says so;
-    the SAT proof out of time rejects it."""
     succeed("verify", out, "--check-time-limit", "0")
     verdicts = read_jsonl(out / "verified.jsonl")[1:]
     assert all(v["ok"] and "second proof timed out" in v["reason"] for v in verdicts), (
@@ -102,8 +90,6 @@ def check_timeouts(out, records):
 
 
 def check_branch_is_drawn():
-    """A T is one stroke that steps only between neighbours and visits every
-    cell of the line."""
     tee = [(0, 0), (0, 1), (0, 2), (1, 1), (2, 1)]
     finder = IsofillFinder(args=_parser().parse_args([]))
     doc = finder.link_document({"size": N, "opener": [tee], "lines": []})
@@ -209,8 +195,6 @@ def check_links(out, records, fake):
 
 @contextlib.contextmanager
 def domain_runs(answer):
-    """`cell_domains` replaced by `answer(n, lines)`, yielding the boards it
-    was asked about."""
     real, asked = domains.cell_domains, []
 
     def fake(n, lines, *args, **kwargs):
@@ -225,8 +209,6 @@ def domain_runs(answer):
 
 
 def check_map_by_default(tmp):
-    """Without `--domains` the map is computed from the board; with it, the
-    file is read and nothing is computed."""
     opener = cells(OPENER)
     only_zero = {(0, 0): {0}}
     with domain_runs(lambda n, lines: only_zero) as asked:
@@ -240,7 +222,6 @@ def check_map_by_default(tmp):
 
 
 def check_hunt_reuses_its_map(board, record):
-    """A hunt computes its map once: `verify` of its own opener takes it."""
     args = _parser().parse_args([])
     with domain_runs(lambda n, lines: {}) as asked:
         finder = IsofillFinder(board, args)
@@ -271,8 +252,6 @@ def check_verify_takes_the_map(record, tmp):
 
 
 def check_witness_must_be_the_hit(record):
-    """A second proof that calls the board unique with another grid rejects
-    the hit: the two engines disagree about which grid it is."""
     other = tuple(tuple(map(int, row)) for row in reversed(record["grid"]))
     real = isofill_finder.second_proof
     isofill_finder.second_proof = lambda n, lines, limit: RuleCheck("unique", other)
@@ -294,7 +273,6 @@ def test_isofill_finder():
         succeed("--board", board, "--out", out, "--seeds", "0:4")
         records = read_jsonl(out / "examples.jsonl")
         check_records(records)
-        # A computed map is not part of the config a resume must match.
         config = json.loads((out / "run.json").read_text())["config"]
         assert config["domains"] is None, config
         check_map_by_default(tmp)

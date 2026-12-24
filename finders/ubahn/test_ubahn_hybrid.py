@@ -1,8 +1,5 @@
-"""The hybrid rules (U-Bahn with Choco-Banana over grid cells and number
-cells, #782) read off hand-made grids, with no solver.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid.py
-"""
+"""The hybrid rules (U-Bahn with Choco-Banana over grid cells and number cells,
+#782) read off hand-made grids, with no solver."""
 
 import sys
 from pathlib import Path
@@ -49,8 +46,6 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         [2, 0, 2],
         [1, 2, 1],
     ], "3x3 loop: grid cells are worth turn 1, straight 2, blank 0"
-    # Strips from the inside out: turn at -1, straight at -2, branch at -3, cross
-    # at -4. (r, -k) is row r's number cell, (-k, c) column c's.
     assert [values[0, -k] for k in (1, 2, 3, 4)] == [2, 1, 0, 0], (
         "3x3 loop: row 1's number cells read turn 2, straight 1, branch 0, cross 0"
     )
@@ -90,7 +85,6 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "r2c3, r2:turn and c3:cross name a grid cell and two number cells"
     )
     for bad in ("r2", "x1:turn", "r0c1", "r1:loop", "r1c1:turn"):
-        #  names no cell
         with pytest.raises(ValueError):
             hybrid.parse_cell(bad)
 
@@ -112,7 +106,6 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "four loops: why_not_hybrid is empty"
     )
 
-    # A circled cell's value is its region's size.
     assert (
         hybrid.failures(
             FOUR_LOOPS,
@@ -191,11 +184,9 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "a blank number cell can be circled only with the blank strip on"
     )
 
-    # Battenberg markings (spec #20). A window is a 2x2 of board cells named by
-    # its top-left cell, and a checkerboard window has its diagonal cells sharing
-    # a parity and its side-by-side pairs differing. This grid, checked by hand,
-    # has three: r1:turn is 2 1 over 1 2, across the turn strip and the grid;
-    # r2:turn is 1 2 over 0 3, across them too; r1c3 is 1 0 over 4 1, on the grid.
+    # Checked by hand, this grid has three checkerboard windows: r1:turn is 2 1
+    # over 1 2, across the turn strip and the grid; r2:turn is 1 2 over 0 3,
+    # across them too; r1c3 is 1 0 over 4 1, on the grid.
     CHECKERED = from_drawing(["┌┬┐ ", "│├┼┐", "├┴┴┤", "└──┘"])
     assert value_rows(CHECKERED, 4, 4) == [
         "    0010",

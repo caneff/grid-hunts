@@ -1,8 +1,3 @@
-"""The pool of candidate lines and what is true of it: the line shapes, which
-sets of them may be drawn together, and which of them fail on a grid or its
-relabelings.
-"""
-
 import functools
 import itertools
 import sys
@@ -111,7 +106,6 @@ def diagonal_paths(n, taken, sizes, shared=()):
 
 
 def line_ends(line, diag):
-    """A pool line's ends: a diagonal path's two ends, else its leaf cells."""
     return {line[0], line[-1]} if line in diag else leaf_cells(line)
 
 
@@ -166,11 +160,9 @@ def legality_clauses(pool, diag, overlap, lit, vpool):
             continue
         groups = [[lit(i) for i in users]]
         if overlap == "ends":
-            # A line through p (not ending there) excludes every other line
-            # on p; lines ending at p, at most two of them. `end` stands for
-            # "some line ends at p" in the at-most-one, which keeps the
-            # encoding linear in the users (pairwise exclusions were
-            # quadratic: ~1.5M clauses for a 3,700-line pool).
+            # A line through p excludes every other line on p; at most two lines end
+            # at p. `end` stands for "some line ends at p", which keeps the encoding
+            # linear (pairwise exclusions: ~1.5M clauses for a 3,700-line pool).
             at_end = [lit(i) for i in users if p in ends_of[i]]
             through = [lit(i) for i in users if p not in ends_of[i]]
             groups = [through]
@@ -182,8 +174,6 @@ def legality_clauses(pool, diag, overlap, lit, vpool):
         for group in groups:
             if len(group) > 1:
                 atmost(group, 1)
-    # Crossings: at a 2x2, `slope[b, o]` is on when a chosen line holds slope
-    # o there; a line with diagonals at several 2x2s is crossed at most at one.
     slope = {}
     for i, line in enumerate(pool):
         for seg in diag.get(line, ()):
@@ -209,8 +199,6 @@ def legality_clauses(pool, diag, overlap, lit, vpool):
 
 @functools.cache
 def _arrangements(n, k):
-    """Every ordered choice of k distinct values of 0..n-1, one per row, in
-    `itertools.permutations` order."""
     return np.array(list(itertools.permutations(range(n), k)), dtype=np.int16)
 
 
@@ -260,7 +248,8 @@ def class_killers(pool, grid, base_lines, relabel=True):
     for j, members in enumerate(by_digits.values()):
         group_of[members] = j
     width = max((len(d) for d in by_digits), default=3)
-    # Index n is padding, valued below every digit so it sorts last.
+    # Index n is padding, valued below every digit so it never enters the top
+    # three.
     digits = np.full((max(len(by_digits), 1), width), n, dtype=np.int16)
     for j, d in enumerate(by_digits):
         digits[j, : len(d)] = d

@@ -1,14 +1,4 @@
-"""The board-question driver's own suite (spec #65, #94, #95), on the toy
-finder.
-
-Drives `query.py` as a subprocess on `toy_finder.py` (one row of distinct
-digits) and asserts what lands in the output directory: each answer's
-`answers.jsonl` line and label, its picture, and the last printed line. The
-forced-mark tests drive the conditions helper through condition files. The
-max tests climb boards whose largest value is known by hand.
-
-    uv run pytest finders/query/test_query.py
-"""
+"""The board-question driver's own suite (spec #65, #94, #95), on the toy finder."""
 
 import contextlib
 import io
@@ -137,7 +127,7 @@ def test_unique_and_infeasible_boards():
         r = cli(board(tmp, width=3, clues=[[0, 1], [1, 1]]), out, "feasible", "unique")
         assert r.returncode == 0, r.stderr
         infeasible = answers(out)
-        assert len(infeasible) == 2, infeasible  # feasible and unique, one line each
+        assert len(infeasible) == 2, infeasible
         for answer in infeasible:
             assert answer["status"] == "infeasible", answer
             assert answer["label"] == "complete", answer
@@ -152,7 +142,7 @@ def test_time_limit_is_capped():
         r = cli(b, out, "feasible", "unique", extra=["--time-limit", "1e-9"])
         assert r.returncode == 0, r.stderr
         capped = answers(out)
-        assert len(capped) == 2, capped  # feasible and unique, one line each
+        assert len(capped) == 2, capped
         for answer in capped:
             assert answer["status"] == "timeout", answer
             assert answer["label"] == "capped", answer
@@ -193,9 +183,6 @@ def test_a_failed_mint_is_recorded_and_the_run_goes_on():
 
 
 def test_a_failed_picture_save_leaves_no_partial_file():
-    """The picture's save dies after writing part of the file: the run stops
-    with that error, and the output directory holds no half picture and no
-    `.partial` or `.tmp` file."""
     real_save = Image.Image.save
 
     def dying_save(self, fp, *args, **kwargs):
@@ -391,12 +378,9 @@ def caption_strip(image):
 
 
 def test_max_climbs_to_the_true_maximum():
-    """A row of 4 with c3 = 4: each of c0, c1, c2 reaches 3 and no higher.
-    One solution puts 1, 2 and 3 in c0..c2, so a run that stops at its
-    first solve gets 3 on at most one of them. Each improving witness is a
-    capped answer as it is found; the closing answer is complete, with a
-    witness that reaches the maximum, drawn with the value in a caption
-    below the board."""
+    """A row of 4 with c3 = 4: each of c0, c1, c2 reaches 3 and no higher. One
+    solution puts 1, 2 and 3 in c0..c2, so a run that stops at its first solve
+    gets 3 on at most one of them."""
     with tempfile.TemporaryDirectory() as tmp:
         b = board(tmp, width=4, clues=[[3, 4]])
         for key in ("c0", "c1", "c2"):
@@ -619,8 +603,7 @@ def test_bad_question_arguments_are_refused():
 
 def test_an_out_already_answered_is_refused():
     """A second run into the same --out would append to the first run's
-    answers.jsonl and overwrite the pictures its lines name: refused, the
-    first run's answers left as they were."""
+    answers.jsonl and overwrite the pictures its lines name."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out"
         b = board(tmp, width=3, clues=[[0, 1]])
@@ -649,7 +632,6 @@ def test_solve_and_read_entries_keep_their_docstring():
 
 
 def brute_max(width, clues, score):
-    """The largest `score` of a permutation of 1..width meeting every clue."""
     return max(
         score(p)
         for p in itertools.permutations(range(1, width + 1))
@@ -664,9 +646,6 @@ COUNT_SCORES = {
 
 
 def test_max_over_a_count_equals_brute_force():
-    """A count is climbed like a variable: same statuses, `key` and `value`;
-    the witness holds the board's own variables, not the count, and its
-    caption names the count and its value."""
     clues = [[0, 1]]
     with tempfile.TemporaryDirectory() as tmp:
         b = board(tmp, width=5, clues=clues, counts=True)

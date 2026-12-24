@@ -1,6 +1,5 @@
-// The page's entry, which penpa-bridge.user.js adds from the receiver: fresh
-// on every page load, so a change here needs a reload, not a userscript
-// update. It loads every genre's page module and mounts the card.
+// The page's entry, which penpa-bridge.user.js adds from the receiver, fresh on every
+// page load: a change here needs a reload, not a userscript update.
 import { clear, linkFor, send, stop, waitForServer } from './card.mjs'
 import { genrePicker } from './genre_pick.mjs'
 import { guardLinks } from './marks.mjs'
@@ -20,7 +19,6 @@ async function deskAddCard () {
   if (document.readyState !== 'complete') {
     await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }))
   }
-  // A desk that failed to build leaves the card floating.
   const desk = await window.deskReady?.catch((error) => {
     console.warn('penpa bridge: the desk did not build, so the card floats', error)
   })

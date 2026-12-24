@@ -1,6 +1,5 @@
-# One Python environment for every finder, test and tool: `uv run <file>`
-# syncs it from uv.lock once, and nothing resolves per call.
-# Not a package -- the scripts load their neighbours through sys.path.
+# One Python environment for every finder, test and tool. Not a package: the
+# scripts load their neighbours through sys.path.
 [project]
 name = "grid-hunts"
 version = "0"

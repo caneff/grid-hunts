@@ -91,7 +91,7 @@ def pins(force=(), ban=()):
 
 
 def count(shape, cap):
-    """Solutions up to cap; -1 if inadmissible or no 8."""
+    """Solutions up to cap; -1 if inadmissible, or without an 8 under `require_eight`."""
     return LIB.gf_count(_buf(shape), cap)
 
 
@@ -161,7 +161,7 @@ def _test():
             "shape"
         ]
     )
-    # The pre-connectivity hit is 8 separate blobs, so the filter now rejects it.
+    # The hit is disconnected, so the filter rejects it.
     require_eight(False)
     pins()
     assert count(hit, 2) == -1, "a disconnected shape must be rejected"

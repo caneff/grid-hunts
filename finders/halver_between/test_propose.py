@@ -1,18 +1,6 @@
 """The target-grid loop's stops, on a board started near a finish: the
 recorded hit of `hit_fixture.py` with its seventh line taken away, so seed 0
-needs a few more lines and gets them in about a second.
-
-- A seed that finishes in exactly `--max-lines` lines is a hit: the check
-  after the last permitted line runs before the budget refuses. One line
-  fewer, and the seed ends on the line budget.
-- Every solve gets at most the seconds the seed has left, never the whole
-  `--time-limit` past the budget.
-- A check that times out ends the seed as `Empty("timeout ...")`, or as a
-  budget Empty when the seed's seconds were what ran out; it never crashes
-  the hunt and is never a hit.
-
-    uv run pytest finders/halver_between/test_propose.py
-"""
+needs a few more lines and gets them in about a second."""
 
 import random
 import sys

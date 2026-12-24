@@ -170,7 +170,6 @@ def test_uninterrupted_reference_hunt_exits_0():
         pngs = sorted(p.stem for p in (out / "renders").glob("*.png"))
         assert len(pngs) == len(examples) and len(pngs) > 0, "one PNG per example"
 
-        # Refusals.
         r = cli(out, f"--seeds=0:{SEEDS - 1}", "--workers", "1")
         check_refusal("a different argv refuses", r, "argv differs")
         assert sorted(seed_done(out)) == list(range(SEEDS)), (
@@ -186,7 +185,6 @@ def test_uninterrupted_reference_hunt_exits_0():
             "--workers defaults to 3"
         )
 
-        # Verification: inline drops rejects; --no-verify defers to `hunt verify`.
         deferred = Path(tmp) / "deferred"
         r = cli(deferred, seeds, "--no-verify", "--workers", "1")
         assert r.returncode == 0, f"--no-verify exits 0 ({r.stderr[-300:]})"

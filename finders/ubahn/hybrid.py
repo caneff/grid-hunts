@@ -1,14 +1,11 @@
-"""The hybrid rules read straight off a network, with no solver (#782):
-U-Bahn with Choco-Banana laid over the grid cells and the number cells.
+"""The hybrid rules read straight off a network, with no solver (#782): U-Bahn
+with Choco-Banana laid over the grid cells and the number cells.
 
-The board is the grid plus strips of number cells above it and to its left,
-one strip per kind. A cell is `(r, c)`: a grid cell has both at 0 or more, as
-in `network.py`; `(r, -k)` is row r's number cell in strip k and `(-k, c)` is
-column c's, strip 1 the innermost. From the inside out the strips count turn,
-straight, branch, cross, the reverse of `STRIP_ORDER`, so strip k counts
-`STRIP_KIND[k - 1]`; the blank strip is the optional fifth. The corner where both are
-negative holds the icon cells and the area off the board, and no cell of it
-is on the board.
+A cell is `(r, c)`: a grid cell has both at 0 or more; `(r, -k)` is row r's
+number cell in strip k and `(-k, c)` is column c's, strip 1 the innermost.
+Strip k counts `STRIP_KIND[k - 1]`: turn, straight, branch, cross from the
+inside out, the reverse of `STRIP_ORDER`; the blank strip is the optional
+fifth. No cell with both negative is on the board.
 
 Rules as Chris ruled them: spec #781.
 """
@@ -21,8 +18,6 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import network
 
-# What a grid cell of each kind is worth. A number cell is worth its outside
-# number.
 KIND_VALUE = {
     network.BLANK: 0,
     network.TURN: 1,
@@ -36,14 +31,13 @@ KIND_VALUE = {
 # strip first (Chris's ruling, #774). The one statement of it: everything
 # that maps a strip to a kind reads it, through `STRIP_KIND`.
 STRIP_ORDER = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
-# The kind each strip counts, strip 1 (innermost) first; the blank strip is
-# the optional fifth.
 STRIP_KIND = (*reversed(STRIP_ORDER), network.BLANK)
 
-# The cross icon's four flags are [right, down, left, up] (docs/research/2026-10-10-u-bahn-penpa-link.md § 1.5).
-# Per kind, the icon beside a row of outside numbers and beside a column of
-# them. The turn's icon sits in the one cell the innermost row and column
-# share, and reaches left and up, toward both strips (#208).
+# A cross icon's flags are [right, down, left, up]
+# (docs/research/2026-10-10-u-bahn-penpa-link.md § 1.5). Per kind: the icon
+# beside a row of outside numbers, then beside a column. The turn's icon sits
+# in the cell the innermost row and column share, so it reaches left and up
+# (#208).
 ICONS = {
     "cross": ([1, 1, 1, 1], [1, 1, 1, 1]),
     "branch": ([1, 1, 1, 0], [1, 1, 0, 1]),
@@ -59,12 +53,10 @@ def strips(blank_strip=False):
 
 
 class Conditions(NamedTuple):
-    """What a hybrid grid is asked to meet: the board, the circled cells,
-    the kind-count condition (a `network.Exactly`, or None), whether the
-    blank strip is on, the fewest banana regions it may have (0 asks for
-    none), how many valid circles on number cells it holds at least (#794),
-    the windows that carry a Battenberg marking, each by its top-left cell,
-    and whether the negative constraint is on: no checkerboard window but
+    """What a hybrid grid is asked to meet. `min_bananas` 0 asks for none;
+    `number_circles` is the fewest valid circles on number cells (#794);
+    `battenberg` names each marked window by its top-left cell;
+    `battenberg_only` is the negative constraint: no checkerboard window but
     the marked ones (spec #20)."""
 
     rows: int
@@ -78,9 +70,8 @@ class Conditions(NamedTuple):
     battenberg_only: bool = False
 
     def asked(self):
-        """The fields asked for, in field order: each condition set away
-        from its default, the board's size aside. An engine takes these
-        conditions when each is in its `TAKES`."""
+        """The conditions set away from their defaults, in field order, the
+        board's size aside."""
         return tuple(
             field
             for field, default in self._field_defaults.items()
@@ -88,16 +79,12 @@ class Conditions(NamedTuple):
         )
 
     def not_taken(self, takes):
-        """The fields asked for (`asked`) that are not in `takes`, an
-        engine's `TAKES`: the one test of whether an engine takes these
-        conditions."""
+        """The fields asked for that are not in `takes`, an engine's `TAKES`."""
         return [field for field in self.asked() if field not in takes]
 
     def asking(self, number_circles=None, battenberg=None, battenberg_only=None):
-        """These conditions with the number of circles on number cells, the
-        marked windows (any iterable of them) or the negative constraint
-        changed, whichever is given and nothing else: the one place a search
-        derives the conditions of its next step."""
+        """These conditions with only the given ones changed: the one place a
+        search derives the conditions of its next step."""
         changes = {}
         if number_circles is not None:
             changes["number_circles"] = number_circles
@@ -228,8 +215,7 @@ def valid_circles(board):
 
 
 def number_cell_circles(board):
-    """The number cells among `valid_circles`: a grid cell that is a valid
-    circle is not one of them."""
+    """The number cells among `valid_circles`."""
     return [cell for cell in valid_circles(board) if min(cell) < 0]
 
 
@@ -308,9 +294,8 @@ def parse_windows(text, rows, cols, blank_strip=False):
 
 
 def parse_circles(text, rows, cols, blank_strip=False):
-    """The circled cells `text` names, a frozenset. Raises ValueError on a
-    name `parse_cell` refuses, and on a cell that is not on the board, naming
-    it (see `check_circles`)."""
+    """The circled cells `text` names, a frozenset. Raises ValueError on a name
+    `parse_cell` refuses and on a cell off the board (`check_circles`)."""
     found = frozenset(parse_cell(name) for name in text.split())
     check_circles(found, rows, cols, blank_strip)
     return found
@@ -345,16 +330,12 @@ def _box(region):
 def failures(net, asked):
     """Every reason these edges are not a hybrid grid meeting `asked`, a
     `Conditions`, [] when they are one. A set of edges that is no U-Bahn
-    network fails on that alone; a network then answers for each region and
-    each circle: an even region is a rectangle, an odd region is not, and a
-    circled cell's value is its region's size. Then a grid with fewer than
-    `min_bananas` banana regions fails on their number, and so does one with
-    fewer than `number_circles` valid circles on number cells. Then each
-    Battenberg marking, a window of `battenberg`, answers by its window: it is
-    wholly on the board and a checkerboard window. With `battenberg_only`, the
-    negative constraint, every checkerboard window that has no marking is a
-    reason too. Last, the `exactly` condition, if any, is on the board and
-    holds."""
+    network fails on that alone. A network answers, in order: each region (an
+    even region is a rectangle, an odd region is not) and each circle (its
+    cell's value is its region's size); the number of banana regions and of
+    valid circles on number cells; each Battenberg marking (wholly on the
+    board, a checkerboard window), and with `battenberg_only` every unmarked
+    checkerboard window; last, the `exactly` condition."""
     rows, cols, blank_strip = asked.rows, asked.cols, asked.blank_strip
     circles, exactly, battenberg = asked.circles, asked.exactly, asked.battenberg
     broken = network.why_not_network(net, rows, cols)

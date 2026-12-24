@@ -7,7 +7,8 @@ random shape in this process's pool of climb endpoints, then runs gf_climb
 hot (t_hi 2 -> t_lo 0.05, walks of up to 6 toggles; the best of three
 settings in a 6-seed x 10 s comparison). A unique result is deduplicated up
 to the 8 square symmetries and appended to DIR/examples.jsonl with its
-solution grid. DIR/summary.json is rewritten after every loop.
+solution grid. DIR/summary.json is rewritten after every new hit and
+at the end.
 """
 
 import argparse

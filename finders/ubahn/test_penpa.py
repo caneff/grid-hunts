@@ -1,12 +1,7 @@
-"""The U-Bahn Penpa+ link encoder (#774), checked without a browser.
-
-The decoder, `penpa_decode.py`, is written from the research note's § 1.2 and
-shares no code with `penpa.py`: it inflates a link, undoes the abbreviation
-table in reverse order and reads the layers. The three U-Bahn links under
-`fixtures/` (an 8x8, a blank 6x6, a made-up 10x10) must decode with it, and so must every link the encoder makes,
-back to the outside numbers and the answer edges that went in.
-
-    uv run pytest finders/ubahn/test_penpa.py
+"""The U-Bahn Penpa+ link encoder (#774), checked without a browser: the three
+U-Bahn links under `fixtures/` (an 8x8, a blank 6x6, a made-up 10x10) must
+decode with `penpa_decode.py`, which shares no code with `penpa.py`, and so
+must every link the encoder makes.
 
 The note: docs/research/2026-10-10-u-bahn-penpa-link.md
 """

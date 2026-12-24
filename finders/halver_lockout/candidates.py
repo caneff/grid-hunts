@@ -2,16 +2,9 @@
 walk on the shared drawing rules (`finders/halver/halver_shapes.py`), which
 this module re-exports, so the hunt reads them all from here.
 
-`shape_violation(path, lines)` is the shared shape check, its refusals
-naming a line's ends as diamonds.
-
-`separating_paths(target, second, lines, max_cells)` lists every path of at
-most `max_cells` cells that `shape_violation` accepts, that holds in `target`
-and that fails in `second` under `rules.line_holds`, shortest first, each
-line once (a path and its reverse are one line). It walks out from each
-diamond and keeps a body only while some closing diamond could still put
-every target value on it outside the diamonds' range, so it never builds a
-path the target already breaks.
+The walk keeps a body only while some closing diamond could still put every
+target value on it outside the diamonds' range, so it never builds a path
+the target already breaks.
 """
 
 from functools import partial

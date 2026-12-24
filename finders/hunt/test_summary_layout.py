@@ -1,10 +1,4 @@
-"""`hunt_dir.summary_layout`: the one `summary DIR` layout (#165).
-
-Pure: a `HuntRead` in, lines out. The finders' own wording rides in a
-`Wording`; the layout and the verify hint are the same for every finder.
-
-    uv run pytest finders/hunt/test_summary_layout.py
-"""
+"""`hunt_dir.summary_layout`: the one `summary DIR` layout (#165)."""
 
 import sys
 from pathlib import Path
@@ -45,7 +39,6 @@ def test_default_counts():
     EVENTS = events((0, "example"), (1, "duplicate"), (2, "rejected"))
     READ = HuntRead({}, EVENTS, [HIT], [{"id": 3}], [(BAD, "why")])
 
-    # Default wording: the driver's own layout.
     lines = summary_layout(READ, Wording())
     assert lines[0] == "1 verified hits in 3 seeds (0..2)", "headline"
     assert lines[1] == "found 1, empty 0, timed out 0, duplicate 1, rejected 1", (
@@ -58,7 +51,6 @@ def test_default_counts():
     assert lines[3] == "1 candidates rejected by `verify DIR`", "rejected line"
     assert lines[-1].startswith("hit {"), "hits are listed after the seed lines"
 
-    # A finder's wording changes the words, never the order or the hint.
     wording = Wording(
         hit_noun="hits",
         tail=lambda run: f", clock {run['c']}",

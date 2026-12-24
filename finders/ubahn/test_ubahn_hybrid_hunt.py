@@ -1,20 +1,9 @@
 """The hybrid finder's CLI (#783), black-box: hunts, `verify` and `classify`.
+Every run that solves names `--engine pysat-lazy` but the last, which leaves
+the flag out and reads the default engine off the records.
 
-A fresh 4x4 hunt with no condition, then with circles and the kind-count
-condition: every example must be one of the brute force's valid hybrid grids
-for those conditions, and no two examples the same grid under the symmetry
-those conditions leave. Then `verify DIR` over hand-written records, each a
-grid `test_ubahn_hybrid.py` works out by hand; the `classify` command against
-the decision log's table, § Hybrid; and the flags the finder refuses. Every
-run that solves names `--engine pysat-lazy` but the last, which leaves the flag
-out and reads the default engine off the records; the refused runs stop
-before any engine is asked. One worker.
-
-A slow test, outside the gate: `just test-slow` runs it (its `slow`
-mark). Its time on one core is in
-`docs/research/2026-10-22-ubahn-suite-times.md`.
-
-    uv run pytest finders/ubahn/test_ubahn_hybrid_hunt.py
+A slow test, outside the gate: `just test-slow` runs it (its `slow` mark). Its
+time on one core is in `docs/research/2026-10-22-ubahn-suite-times.md`.
 """
 
 import json
@@ -53,8 +42,7 @@ def finder_for(circles=(), exactly=None, blank_strip=False, rows=4, cols=4):
 
 
 def record(net, rows=4, cols=4, **fields):
-    """The record the finder writes for `net` under no condition, then
-    `fields` laid over it: how a damaged or unmet record is made."""
+    """The finder's record for `net` under no condition, with `fields` laid over it."""
     finder = finder_for(
         rows=rows, cols=cols, blank_strip=fields.get("blank_strip", False)
     )
@@ -81,7 +69,6 @@ def kinds(net, rows=4, cols=4):
 
 
 def canonical_of(net, finder):
-    """The dedupe key a hunt files `net` under."""
     return canonical_key(
         finder.key(hybrid_engines.Candidate(finder.conditions, net)), finder.symmetry
     )
@@ -126,10 +113,9 @@ pytestmark = pytest.mark.slow
 
 def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
     grids = brute.hybrid_grids(4, 4)
-    # The board has number cells above and on the left only, so its one symmetry
-    # is the reflection in the main diagonal, which swaps the two sides. A
-    # left-right mirror image moves the grid away from its row numbers: of the
-    # 18 grids, every transpose is a grid and some mirror images are not.
+    # Number cells are above and on the left only, so the board's one symmetry
+    # is the reflection in the main diagonal. A left-right mirror image moves
+    # the grid away from its row numbers.
     assert all(transposed(net) in grids for net in grids), (
         "4x4: the transpose of every valid grid is a valid grid"
     )
@@ -305,15 +291,11 @@ def test_4x4_the_transpose_of_every_valid_grid_is_a_valid_grid():
 
 
 def test_verify_exits_0_stderr():
-    # The grids are the ones `test_ubahn_hybrid.py` works out by hand.
     FOUR_LOOPS = network.from_drawing(["┌┐┌┐", "└┼┼┘", "┌┼┼┐", "└┘└┘"])
     C_SHAPE = network.from_drawing(["┌┐┌┐", "└┼┤│", "┌┼┤│", "└┘└┘"])
     LOOP2 = network.from_drawing(["┌┐", "└┘"])
     U_SHAPE = network.from_drawing(["┌┐┌┐", "├┼┼┤", "└┴┴┘"])
     with tempfile.TemporaryDirectory() as d:
-        # `verify` reads a hunt directory: a real one-seed hunt, copied per case,
-        # its examples replaced by the hand-made records and its progress by one
-        # example event for each.
         hunt(d, "base", seeds="0:1")
         base = Path(d) / "base"
 
@@ -392,7 +374,6 @@ def test_verify_exits_0_stderr():
             ),
             (
                 "a network with a dead end",
-                # the first east edge of the top row switched off
                 record(
                     FOUR_LOOPS,
                     h=[
@@ -527,7 +508,6 @@ def test_help_exits_0_and_names_every_flag_and_subcommand():
 
 
 def test_no_engine_the_hunt_exits_0_stderr():
-    # The default engine is clingo (Chris's ruling, 2026-12-10).
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "default engine"
         r = run_cli(FINDER,

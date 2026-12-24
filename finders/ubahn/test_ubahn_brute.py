@@ -1,13 +1,11 @@
 """The U-Bahn model against an exhaustive enumeration, on a 4x4 board with
 exactly 2 crosses in r2 (#773).
 
-A cross cannot sit on the border, so the two crosses are r2c2 and r2c3: their
-7 edges are on and the other 17 are free, 131,072 edge assignments. `brute`
-lists every one and keeps those `network.py`'s solver-free rule check passes;
-the CP-SAT model
-must return the same networks under both connectivity encodings, and the
-finder's uniqueness verdict must match the count of networks that share a
-full set of outside numbers.
+`brute` lists every edge assignment of that space and keeps those
+`network.py`'s solver-free rule check passes; the CP-SAT model must return the
+same networks under both connectivity encodings, and the finder's uniqueness
+verdict must match the count of networks that share a full set of outside
+numbers.
 
 A second space, 3x4 with no blank in r2, covers what the first cannot: a
 condition on blank cells, and edge sets with no dead end that are not
@@ -15,14 +13,12 @@ connected.
 
 The hybrid's answers (#782) are pinned at the end: the valid hybrid grids of
 the whole 4x4 board with no condition, and the class of seven circle
-conditions. They are what each engine must match (`test_ubahn_engine_conformance.py`).
-After them, the answers under Battenberg markings (#21).
+conditions. They are what each engine must match
+(`test_ubahn_engine_conformance.py`). After them, the answers under Battenberg
+markings (#21).
 
-A slow test, outside the gate: `just test-slow` runs it (its `slow`
-mark). Its time on one core is in
-`docs/research/2026-10-22-ubahn-suite-times.md`.
-
-    uv run pytest finders/ubahn/test_ubahn_brute.py
+A slow test, outside the gate: `just test-slow` runs it (its `slow` mark). Its
+time on one core is in `docs/research/2026-10-22-ubahn-suite-times.md`.
 """
 
 import contextlib
@@ -45,9 +41,8 @@ from ortools.sat.python import cp_model
 ROWS = COLS = 4
 TIME_LIMIT = 10.0
 
-# Battenberg markings (spec #20, #21): each marked window is a checkerboard
-# window, and with the negative constraint no other window is one. The table
-# of the decision log, § Hybrid: Battenberg markings, the 4x4 answers.
+# From the decision log's table, § Hybrid: Battenberg markings, the 4x4 answers
+# (spec #20, #21).
 ONE_GRID = ("c1:turn", "c2:turn", "r3c1", "r1:turn", "r2:turn", "r1c3")
 
 
@@ -59,7 +54,6 @@ def printed(*argv):
 
 
 def refusal(script, *argv):
-    """(exit code, stderr's last line, minus the program's name) of a run."""
     r = run_cli(HERE / script, *argv)
     lines = r.stderr.strip().splitlines()
     return r.returncode, lines[-1].split(": ", 1)[-1] if lines else "(no stderr)"
@@ -149,9 +143,6 @@ def test_two_crosses_in_r2_leave_17_free_edges():
             f"{len(connected - got)} missing)"
         )
 
-    # The hybrid's enumeration (#782) never lists an edge set with a dead end: it
-    # decides each cell's last two edges together and drops a cell left with one
-    # arm. Against the full 3x4 list it must lose nothing else.
     assert set(brute.no_dead_end(3, 4)) == {
         net for net in every_3x4 if None not in network.kind_grid(net, 3, 4)
     }, "3x4: the dead-end pruning keeps exactly the edge sets with no dead end"
@@ -169,11 +160,9 @@ def test_two_crosses_in_r2_leave_17_free_edges():
             f"{connectivity} model, 2x2: the one loop and nothing else (got {len(got)})"
         )
 
-    # The hybrid's answers on the whole 4x4 board (#782): all 2^24 = 16,777,216
-    # edge sets, no condition. The enumeration drops dead ends as it goes and the
-    # solver-free rule reader judges every edge set left. The counts are the ones
-    # a separate throwaway script gave (numpy over all 2^24 edge sets, its own
-    # rule code): decision log, § Hybrid.
+    # The hybrid's answers on the whole 4x4 board (#782). The counts are the
+    # ones a separate throwaway script gave (numpy over all 2^24 edge sets, its
+    # own rule code): decision log, § Hybrid.
     assert sum(1 for _ in brute.no_dead_end(4, 4)) == 16372, (
         "4x4: 16,372 edge sets have no dead end"
     )
@@ -268,8 +257,6 @@ def test_a_window_off_the_board_is_refused_exit_2_naming_r4c5():
 
 
 def test_brute_and_the_finder_refuse_an_off_board_circle_alike():
-    # An off-board circle is refused in the same words, exit 2, by brute and by the
-    # finder (#136).
     brute_said = refusal("brute.py", "4", "4", "--circles", "r9c9")
     finder_said = refusal(
         "hybrid_finder.py",
@@ -293,7 +280,6 @@ def test_brute_and_the_finder_refuse_an_off_board_circle_alike():
 
 
 def test_both_finders_refuse_an_off_board_exactly_alike():
-    # `--exactly` off the board reads alike in both finders.
     plain = refusal(
         "ubahn_finder.py", "--rows", "4", "--cols", "4", "--exactly", "2:cross:r5"
     )

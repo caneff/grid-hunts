@@ -1,8 +1,6 @@
 """The cut loop refuses an unsound cut rule and keeps what it proved (#248).
 
-The toy hunt (`toy_cegar_hunt.py`) has one sound cut rule, `twin`, and `--bad`
-plants `greedy`, which drops numbers that may be answers. The U-Bahn hunt's
-own checks are `finders/ubahn/test_zero_all.py`.
+The U-Bahn hunt's own checks are `finders/ubahn/test_zero_all.py`.
 """
 
 import dataclasses
@@ -25,7 +23,7 @@ def test_a_planted_unsound_rule_refuses_the_run_naming_it_and_a_board():
     with tempfile.TemporaryDirectory() as d:
         r = run_cli(TOY, "--out", d, "--bad", *ROUNDS)
         check_refusal("an unsound cut rule", r, 'cut rule "greedy"')
-        assert "on board 2:" in r.stderr, r.stderr  # a number the rule drops
+        assert "on board 2:" in r.stderr, r.stderr
         records = read_jsonl(Path(d) / "cegar.jsonl")
         assert not any("verdict" in x for x in records), "nothing was searched"
 
@@ -170,8 +168,6 @@ class FindsAt(NeverFinds):
 
 
 def drive_run(out, estimate, make_engine, capsys):
-    """One launch of a hunt on the toy's check: the exit code, the round
-    numbers logged so far and what it printed."""
 
     def search(log, budget):
         done = sum("round" in x for x in log.lines)

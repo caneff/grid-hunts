@@ -1,18 +1,14 @@
 """The isofill board with greatest lines as a CP-SAT model.
 
 Isofill is exact digit counts plus one single-commodity flow per digit, the
-model of sudokumaker-custom-constraints'
-`examples/_shared/isofill_model.py`: the digit's first cell in reading order
-is its root and sends n - 1 units, every other cell of the digit absorbs one,
-and flow moves only between orthogonal neighbours that both hold the digit,
-so a cut-off cell starves and a split region is infeasible. Pinning the root
-to the first cell gives a grid one root per digit rather than one per cell.
+model of sudokumaker-custom-constraints' `examples/_shared/isofill_model.py`.
+The root is pinned to the digit's first cell in reading order, so a grid has
+one root per digit and counts once.
 
 A greatest line posts one literal per cell, exactly one true: under it, that
 cell is at least one more than every pair of other cells on the line.
 
-`check` is `sudoku_kit`'s five-status uniqueness (the board-question
-driver's `unique_on`), and never reads a timeout as an answer.
+`check` never reads a timeout as an answer.
 """
 
 import itertools
@@ -30,8 +26,8 @@ from board import cell_name
 
 
 class RuleCheck(NamedTuple):
-    """One of `sudoku_kit.uniqueness`'s statuses
-    with its witness grids."""
+    """A uniqueness status with its witness grids: one of
+    `sudoku_kit.uniqueness`'s, or `outside_domains` from `sat_model.py`."""
 
     status: str
     first: tuple | None = None
@@ -86,7 +82,6 @@ class IsofillModel:
             self.add_line(line)
 
     def add_line(self, line):
-        """Post one greatest line, a tuple of (row, column) cells."""
         m, x = self.model, self.x
         tag = len(self.lines)
         great = {p: m.NewBoolVar(f"g{tag}_{cell_name(p)}") for p in line}
@@ -102,7 +97,6 @@ class IsofillModel:
         return {cell_name(p): v for p, v in self.x.items()}
 
     def grid(self, solution):
-        """A `{name: value}` solution as a tuple of rows."""
         n = self.n
         return tuple(
             tuple(solution[cell_name((r, c))] for c in range(n)) for r in range(n)

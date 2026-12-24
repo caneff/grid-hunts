@@ -1,12 +1,6 @@
-"""Pants's result cache, on a small tree built with the repo's own prelude.
-
-A suite whose inputs have not changed is not run again, from any worktree on
-the box; a data file it reads or a script it starts, once changed, runs it
-again. The tree is a copy of what `code_dir()` wires, so what is checked is the
-wiring `tests/pants_prelude.py` gives every finder folder.
-
-    uv run pytest tests/test_pants_cache.py
-"""
+"""Pants's result cache, on a small tree built with the repo's own prelude: a
+copy of what `code_dir()` wires, so what is checked is the wiring
+`tests/pants_prelude.py` gives every finder folder."""
 
 import os
 import re
@@ -33,7 +27,6 @@ def test_reads_data_and_starts_a_script():
 """
 
 
-# A suite with no edge in its BUILD file: only the folder's data reaches it.
 PLAIN_TEST = """\
 from pathlib import Path
 
@@ -58,7 +51,6 @@ def build_tree(root):
 
 
 def pants_test(root, store):
-    """Run both toy suites; `{file: True when Pants reported it cached}`."""
     r = subprocess.run(
         ["pants", "test", "finders/toy/test_toy.py", "finders/toy/test_plain.py"],
         cwd=root,

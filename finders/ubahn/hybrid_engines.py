@@ -1,10 +1,8 @@
-"""The hybrid finder's engines and its finder: the `ENGINES` that sample and
-classify grids, `Conditions`' reader and writer of a hunt (`HybridFinder`, on
-the hunt protocol) and the symmetry its dedupe uses. Nothing here reads a
-command line or writes a search's files: `hybrid_searches.py` holds the
-searches, `hybrid_finder.py` the command line, and a tool or test that wants
-the engines imports this module and never the command line (spec #117, #133).
-"""
+"""The hybrid finder's engines (`ENGINES`) and its hunt-protocol finder
+(`HybridFinder`). Nothing here reads a command line or writes a search's files:
+`hybrid_searches.py` holds the searches, `hybrid_finder.py` the command line,
+and a tool or test that wants the engines imports this module and never the
+command line (spec #117, #133)."""
 
 import sys
 from pathlib import Path
@@ -41,15 +39,13 @@ def taking(*fields):
     )
 
 
-# The engines that take Battenberg markings and the negative constraint.
 MARKING_ENGINES = taking("battenberg", "battenberg_only")
 # Chris ruled clingo the default on 2026-12-10, on the timing in
 # docs/research/2026-12-10-ubahn-clingo-timing.md (spec #218: it beat
 # pysat-lazy, the default since 2026-10-11, at both 8x8 and 10x10).
 DEFAULT_ENGINE = "clingo"
 
-# The classification's words as Chris reads them, in the order the
-# `fewest-markings` report counts them.
+# In the order the `fewest-markings` report counts them.
 SAID = {
     "unique": "exactly one grid",
     "not_unique": "more than one grid",
@@ -87,11 +83,10 @@ def mirror(cells):
 
 
 def condition_symmetry(conditions):
-    """The group a grid's key (`HybridFinder.key`) dedupes under: the
-    identity and the reflection in the main diagonal when that reflection
-    keeps the conditions, the identity alone when it moves one. The
-    reflection sends a cell's east arm to its image's south arm and back; a
-    window's image is the window named by its top-left cell's image."""
+    """The group a grid's key (`HybridFinder.key`) dedupes under: the identity
+    and the reflection in the main diagonal when that reflection keeps the
+    conditions, the identity alone when it moves one. The reflection sends a
+    cell's east arm to its image's south arm and back."""
     rows, cols, circles = conditions.rows, conditions.cols, conditions.circles
     marked = conditions.battenberg
     if (
@@ -110,9 +105,8 @@ def condition_symmetry(conditions):
 
 
 class HybridFinder:
-    """The hunt-protocol finder for hybrid grids: proposes a grid from an
-    engine, verifies it, and records it. A hunt or a tool builds one from
-    `Conditions`."""
+    """The hunt-protocol finder for hybrid grids. A hunt or a tool builds one
+    from `Conditions`."""
 
     def __init__(
         self,
@@ -122,11 +116,10 @@ class HybridFinder:
         engines=ENGINES,
         shown=None,
     ):
-        """`engine` names one of `engines`, a mapping of the engines a hunt
-        may use: a test passes its own to hunt with a fake. `shown` is what
-        `link_text` puts on a link, and `conditions.blank_strip` forces the
-        fifth strip in `render` and `link_text`. `shown` is no rule of the hunt,
-        so it is not in `config`; `blank_strip` is one, and is."""
+        """`engines` maps the engines a hunt may use: a test passes its own to
+        hunt with a fake. `shown` is what `link_text` puts on a link, no rule
+        of the hunt, so it is not in `config`; `conditions.blank_strip` is a
+        rule, and is."""
         self.conditions, self.engine, self.timeout = conditions, engine, timeout
         self.engines = engines
         self.shown = shown or LinkShown()
@@ -176,8 +169,6 @@ class HybridFinder:
         rows, cols, circles = asked.rows, asked.cols, asked.circles
         board = hybrid.values(found, rows, cols, asked.blank_strip)
         return {
-            # The plain finder's record of the network: the board, the
-            # kind-count condition, the edge rows and the outside numbers.
             **UbahnFinder().record(PlainCandidate(rows, cols, found, asked.exactly)),
             "circles": sorted(map(hybrid.cell_name, circles)),
             "blank_strip": asked.blank_strip,
@@ -211,9 +202,8 @@ class HybridFinder:
         )
 
     def render(self, candidate):
-        """The picture of a hit (`hunt render DIR`, #791). The fifth strip is
-        drawn when the finder's own `blank_strip` is set or the record's is.
-        Raises ValueError on a grid `hybrid_render.Picture` refuses."""
+        """The picture of a hit (`hunt render DIR`, #791). Raises ValueError on
+        a grid `hybrid_render.Picture` refuses."""
         asked, found = candidate
         return hybrid_render.Picture(
             found,
@@ -225,15 +215,12 @@ class HybridFinder:
         ).image
 
     def link_text(self, candidate):
-        """The Penpa+ link of a hit (`hunt links DIR`, #795), showing
-        `shown.circles`, `shown.numbers` and the Battenberg markings of
-        `shown.battenberg`, and no other circle, number or marking. With
-        `shown.battenberg_only` the rules text says every checkerboard window
-        is marked. Raises ValueError on a circle or number that is not on the
-        board, a circle that is not valid, a marked window that is not wholly
-        on the board or is no checkerboard window, a checkerboard window left
-        unmarked under `battenberg_only`, or a grid that is no hybrid grid on
-        the board drawn."""
+        """The Penpa+ link of a hit (`hunt links DIR`, #795), showing what
+        `shown` names and no other circle, number or marking. Raises ValueError
+        on a circle or number off the board, a circle that is not valid, a
+        marking that is not wholly on the board or is no checkerboard window, a
+        checkerboard window left unmarked under `battenberg_only`, or a grid
+        that is no hybrid grid on the board drawn."""
         asked, found = candidate
         circles, numbers, battenberg, battenberg_only = self.shown
         rows, cols = asked.rows, asked.cols
@@ -263,16 +250,11 @@ class HybridFinder:
         return penpa.link(rows, cols, found, strip, shown)
 
     def candidate_from_record(self, record):
-        """Raises ValueError, naming it, on a circle `hybrid.parse_cell`
-        refuses, anything the plain finder's reader refuses in the edge
-        rows and the kind-count condition, a `min_bananas` that is no whole
-        number of 0 or more, a `battenberg` that is no list of window names,
-        a `battenberg_only` that is not true or false, or a field the record
-        lacks. A record with no
-        `min_bananas` is of a hunt from before that condition (#792) and asks
-        for none; `record` has written the field in every record since. One
-        with no `battenberg` or `battenberg_only` is from before Battenberg
-        markings (spec #20): no markings, the negative constraint off."""
+        """Raises ValueError, naming it, on anything in the record that does
+        not read and on a field it lacks. A record with no `min_bananas` is of
+        a hunt from before that condition (#792) and asks for none. One with no
+        `battenberg` or `battenberg_only` is from before Battenberg markings
+        (spec #20): no markings, the negative constraint off."""
         try:
             rows, cols, found, exactly = UbahnFinder().candidate_from_record(record)
             circles = frozenset(map(hybrid.parse_cell, record["circles"]))

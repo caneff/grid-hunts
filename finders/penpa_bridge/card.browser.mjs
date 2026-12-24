@@ -1,8 +1,6 @@
-// The card in real Penpa+ (#255, #256, #261), run by test_card.py, which serves the
-// fork's docs/ at the pinned commit (PAGE_URL), at the one before the desk's
-// addCard (FLOATING_URL), and starts the receiver (BRIDGE_URL). The loader is
-// run in the page as Tampermonkey would run it, and everything is then done
-// through the page: the card's controls and Penpa+'s own undo key.
+// The card in real Penpa+ (#255, #256, #261). test_card.py runs this: it serves the
+// fork's docs/ at the pinned commit (PAGE_URL) and at the one before the desk's addCard
+// (FLOATING_URL), and starts the receiver (BRIDGE_URL).
 
 /* global pu, create_newboard */
 import assert from 'node:assert/strict'
@@ -16,7 +14,6 @@ const { PAGE_URL, FLOATING_URL, BRIDGE_URL, INSTALL, MODULES, DOWN_PORT, PYTHON,
 const { chromium } = createRequire(`${MODULES}/`)('playwright')
 const here = (name) => fs.readFileSync(new URL(name, import.meta.url), 'utf8')
 
-// The empty 8x8 setting board, on the served copy of the fork.
 const hash = new URL(here('fixtures/empty-8x8.txt').trim()).hash
 const loaderFor = (url) => here('penpa-bridge.user.js').replace('http://localhost:8765', url)
 const loader = loaderFor(BRIDGE_URL)
@@ -39,8 +36,6 @@ const marks = (page) => page.evaluate(() => ({
   lines: Object.values(pu.pu_q.line).filter((v) => v === 9).length
 }))
 
-// A new page on the setting board, with the card loaded, or the loader given
-// to `open`.
 async function withPage (run, open = load, url = PAGE_URL) {
   let browser
   try {
@@ -76,7 +71,6 @@ async function load (page) {
   await page.locator('#penpa-bridge-card').waitFor({ state: 'attached' })
 }
 
-// The puzzle's title, where Penpa+ keeps it.
 const retitle = (page, title) => page.evaluate((title) => { document.getElementById('saveinfotitle').value = title }, title)
 
 const cardOf = (page) => {
@@ -201,7 +195,6 @@ test('with no addCard the card floats, drags, docks and folds, and keeps all tha
   assert.equal((await card.boundingBox()).x, dragged.x, 'undocked, back where it was')
 }, load, FLOATING_URL))
 
-// The side column the card's desk card is in.
 const columnOf = (card) => card.evaluate((node) => node.closest('.ui-column')?.classList.contains('ui-column-left') ? 'left'
   : node.closest('.ui-column-right') ? 'right' : 'none')
 
@@ -293,10 +286,8 @@ test('a page with the fork\'s own tip pick-up is left alone', () => withPage(asy
   assert.equal(await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).count(), 0, 'its setting does nothing, so it is not offered')
 }))
 
-// Every line of the Problem layer as its style, sorted.
 const styles = (page) => page.evaluate(() => Object.values(pu.pu_q.line).sort())
 
-// Press a button that solves and return what the card then says.
 async function press (page, name) {
   const { card, status } = cardOf(page)
   const before = await card.locator('article').count()
@@ -388,7 +379,6 @@ test('stop replaces the buttons while a run goes, and writes what was found', ()
   assert.match(await card.locator('article').innerText(), /stopped by Stop/)
 }))
 
-// A receiver on the port nothing else is given.
 function startReceiver () {
   const receiver = spawn(PYTHON, [new URL('bridge_server.py', import.meta.url).pathname,
     '--port', DOWN_PORT, '--log', SERVER_LOG], { stdio: ['ignore', 'pipe', 'inherit'] })
@@ -429,7 +419,6 @@ test('with no receiver the card offers Start server and comes back when one answ
     await find.waitFor()
     assert.equal(await page.locator('#penpa-bridge-down').count(), 0)
 
-    // The receiver goes away under a loaded card, as its idle exit does.
     await exited(receiver)
     await retitle(page, 'U-Bahn')
     await find.click()
@@ -473,7 +462,6 @@ test('the solve link opens with no marks, takes the network as its answer and le
   const { card } = cardOf(page)
   const button = card.getByRole('button', { name: 'Solve link' })
   assert.equal(await button.isDisabled(), true, 'no answer yet')
-  // A mark typed by hand, before the card has run or linked anything.
   const [plain, marked] = await page.evaluate(() => {
     const plain = pu.maketext_solve()
     pu.pu_q.line['102,103'] = 9
@@ -507,7 +495,6 @@ test('the solve link opens with no marks, takes the network as its answer and le
   assert.match(link, /#m=solve&p=.+&a=/)
   assert.equal(await state(), before, 'the board, its history and its answer check are as they were')
 
-  // Penpa+'s own Share links, made while the marks are on the board.
   const shared = await page.evaluate(() => [pu.maketext_solve(), pu.maketext_compsolve(), pu.maketext_replay(), pu.maketext_solve_solution(), pu.maketext()])
   assert.equal(await state(), before)
 

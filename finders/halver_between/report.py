@@ -3,15 +3,12 @@ each of his marks holds in every solution.
 
     uv run finders/halver_between/report.py [--marks FILE] [--time-limit S]
 
-The lines are `board.json`'s, decoded from BOARD_LINK.txt. The marks
-are `marks.json`'s unless `--marks` names another file: deductions to check,
-never constraints on the board. The first line is `L1-L<k>: <status>`, then
-one line per mark, `held` or `NOT HELD` (with a solution that breaks it) or
-`TIMEOUT` (no verdict in `--time-limit` seconds, 60 unless given, never
-read as held). Exits 0 when every mark held, 1
-otherwise. A board or marks file it cannot read, or a mark of an unknown kind or
-with a cell off the board, exits 2 with the reason. A board with no solution, or no verdict on its own status, has no
-mark checked and exits 1 with the reason.
+The lines are `board.json`'s. The marks (`marks.json` unless `--marks`) are
+deductions to check, never constraints on the board. Output is
+`halver_report.report`'s; `TIMEOUT` (60 s unless `--time-limit`) is never
+read as held. Exits 0 when every mark held, 1 otherwise or when the board has
+no solution or no verdict, 2 with the reason on a board or marks file it
+cannot read.
 """
 
 import argparse

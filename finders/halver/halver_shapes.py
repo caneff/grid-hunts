@@ -1,14 +1,9 @@
 """The drawing rules every line type on halver cells shares (spec #39 Q8,
-spec #52), and the cell counts a hunt ranks candidate lines by. Each line
-type's candidate module (`halver_between/candidates.py`,
-`halver_lockout/candidates.py`) re-exports these and gives `separating_paths`
-its own two rules.
+spec #52), and the cell counts a hunt ranks candidate lines by.
 
 A path is a tuple of (row, column) cells from 0: an end, body cells in order,
-the other end. The ends are a between line's circles and a lockout line's
-diamonds; `end` names them in a refusal. `shape_violation(path, lines, end)`
-reads one path against the lines already drawn and returns None when it may
-be drawn, or the first rule it breaks:
+the other end. `shape_violation(path, lines, end)` returns None when the path
+may be drawn against `lines`, or the first rule it breaks:
 
 - every cell is on the n x n board (9 unless given), so a cell named off it,
   such as r7c13, never aliases a cell on it;
@@ -19,9 +14,8 @@ be drawn, or the first rule it breaks:
 - no step crosses another line's step, or one of its own, diagonally (the two
   diagonals of one 2x2).
 
-`new_cells`, `free_cell_count` and `no_space` count the space a line takes
-and what is left: cells, not solver time, are what runs out (halver_between
-truths note, section 6).
+On between lines cells, not solver time, were what ran out (halver_between
+truths note, section 6), hence `new_cells`, `free_cell_count` and `no_space`.
 """
 
 import itertools
@@ -134,10 +128,8 @@ def separating_paths(
     that holds in `target` and fails in `second` under `holds(solution, line)`,
     shortest first, each line once (a path and its reverse are one line).
 
-    It walks out from each cell as a first end and keeps a body only while
-    `extend` allows it, so it never builds a path the target already breaks.
-    The values are the target's doubled values, 1..2n on an n x n board
-    (`lowest`, `highest`); a line type gives its own rules:
+    Values are the target's doubled values, 1..2n (`lowest`, `highest`). A line
+    type gives:
 
     - `initial(lowest, highest)`: the state of a path with no body yet;
     - `extend(start, v, state, lowest, highest)`: the state after a body cell
@@ -158,8 +150,6 @@ def separating_paths(
         return cross is None or (cross not in diagonals and cross not in own_diagonals)
 
     def walk(path, state, own_diagonals):
-        """Extend `path` (first end, then body) in `state`; `own_diagonals`
-        holds its diagonal steps."""
         last = path[-1]
         start = doubled[path[0]]
         for dr, dc in STEPS:
@@ -174,7 +164,6 @@ def separating_paths(
                 else own_diagonals
             )
             v = doubled[q]
-            # q as the closing end.
             if (
                 len(path) >= 2
                 and q not in bodies
@@ -184,7 +173,7 @@ def separating_paths(
                 candidate = (*path, q)
                 if not holds(second, line_of(candidate)):
                     found.append(candidate)
-            # q as one more body cell, leaving room for the closing end.
+            # One more body cell must leave room for the closing end.
             if len(path) + 2 > max_cells or q in on_line or v == start:
                 continue
             new_state = extend(start, v, state, lowest, highest)

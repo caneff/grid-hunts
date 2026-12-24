@@ -1,10 +1,7 @@
-"""The hybrid finder's two searches, each a loop of hunts or solves that
-writes a log of its own: `climb` raises the number of valid circles on number
-cells until no grid reaches it, `fewest_markings` finds the fewest Battenberg
-markings that leave one grid. Both take the engines as a mapping
-(`engines=`, `hybrid_engines.ENGINES` unless given), so a test can call them
-with a fake engine (spec #117, #133). The command line is `hybrid_finder.py`.
-"""
+"""The hybrid finder's two searches, `climb` and `fewest_markings`. Both take
+the engines as a mapping (`engines=`, `hybrid_engines.ENGINES` unless given),
+so a test can call them with a fake engine (spec #117, #133). The command line
+is `hybrid_finder.py`."""
 
 import itertools
 import json
@@ -37,11 +34,10 @@ SET_SEED = 0
 
 
 def _step(finder, seed, out):
-    """Hunt one seed into `out`, a hunt directory of its own. Returns
-    `(status, count)`: "found" with the rule reader's count of the grid's
-    valid circles on number cells, or "infeasible" or "timeout" with None.
-    Raises ValueError when the driver refuses the hunt or the seed ends any
-    other way, a grid `verify` rejected among them."""
+    """Hunt one seed into `out`, a hunt directory of its own. Returns `(status,
+    count)`: "found" with the grid's valid circles on number cells, or
+    "infeasible" or "timeout" with None. Raises ValueError on any other end, a
+    grid `verify` rejected among them."""
     argv = ["--out", str(out), f"--seeds={seed}:{seed + 1}", "--workers", "1"]
     # One preflight for the whole search, not one per step's directory (#224).
     if run(finder, argv, preflight_dir=out.parent):
@@ -59,12 +55,11 @@ def _step(finder, seed, out):
 
 
 def _steps_on_file(out, steps, asked, start):
-    """The steps a climb wrote to `out/climb.jsonl` (`steps`, the run log's
-    lines past its heading), checked as a chain: each
-    is this climb's (`asked`), the first is at `start` when one is given, each
-    later one is at one more than the count before it, and only the last may
-    be other than "found". Raises ValueError, naming the step, on a log that
-    is not one: two climbs wrote into it, or it was edited."""
+    """The steps a climb wrote to `out/climb.jsonl`, checked as a chain: each
+    is this climb's (`asked`), the first at `start` when one is given, each
+    later one at one more than the count before it, and only the last may be
+    other than "found". Raises ValueError, naming the step: two climbs wrote
+    the log, or it was edited."""
     for i, step in enumerate(steps):
         k = step["at_least"]
         if step["config"] != asked:
@@ -105,16 +100,13 @@ def _refuse_pre_run_log(path):
 
 
 def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
-    """Raise K in "at least K valid circles on number cells" from `start`
-    (0 when None) until no grid reaches it or a step reaches the time limit,
-    printing each step as it ends and then the answer. Each step is a hunt of
-    seed `CLIMB_SEED` in `out/at-least-K` and a line of `out/climb.jsonl`; a
-    rerun goes on from the last line written. One climb at a time holds
-    `out` (`hunt_files.run_log`, which drops a torn last line and refuses a
-    log under another config); a log from before the run log is refused
-    (`_refuse_pre_run_log`). Raises ValueError on a step `_step` refuses,
-    when another run holds `out`, or when its log is not this climb's
-    (`_steps_on_file`)."""
+    """Raise K in "at least K valid circles on number cells" from `start` (0
+    when None) until no grid reaches it or a step reaches the time limit. Each
+    step is a hunt of seed `CLIMB_SEED` in `out/at-least-K` and a line of
+    `out/climb.jsonl`; a rerun goes on from the last line written. One climb at
+    a time holds `out`. Raises ValueError on a step `_step` refuses, when
+    another run holds `out`, when its log is from before the run log, or when
+    it is not this climb's (`_steps_on_file`)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     with preflight_gate(out):
@@ -190,7 +182,6 @@ def climb(conditions, engine, timeout, out, start=None, engines=ENGINES):
 
 
 def _set_name(names):
-    """A set of windows, given by their names, as the report names it."""
     return " ".join(names) or "no markings"
 
 
@@ -208,13 +199,12 @@ class _HeldGrid(HybridFinder):
 
 
 def _classify_sets(conditions, engine, timeout, sets, done, path, engines):
-    """Classify each set of windows as the conditions' markings and append
-    its line to the per-set file at `path` as the answer lands; a unique
-    set's line carries its one grid as a hunt's record. `done` is the sets
-    that have a line, or None when the conditions keep no reflection; with
-    it, a set that is not its own mirror and whose mirror has no line is
-    followed by its mirror's line, copied from it. A kill between the two
-    lines leaves the mirror untried: a rerun solves it, and copies nothing."""
+    """Classify each set of windows and append its line to the per-set file at
+    `path` as the answer lands; a unique set's line carries its grid as a
+    hunt's record. `done` is the sets that have a line, or None when the
+    conditions keep no reflection; with it, a set whose mirror has no line is
+    followed by the mirror's line, copied. A kill between the two lines leaves
+    the mirror untried: a rerun solves it, and copies nothing."""
     with hunt_files.open_log(path) as append:
         for windows in sets:
             began = time.monotonic()
@@ -262,11 +252,9 @@ def _mirror_line(conditions, engine, timeout, solved, engines):
 
 
 def _sets_on_file(path):
-    """{a set of windows: its line} from the per-set file at `path`, read
-    through `hunt_files.read_log` (a torn last line dropped, its heading
-    left out). Raises ValueError, naming the file, on a line that is no set's
-    line: its answer is none of `SAID`'s words, it is a unique set's with no
-    grid, or it does not say how it was answered."""
+    """{a set of windows: its line} from the per-set file at `path`
+    (`hunt_files.read_log`: a torn last line dropped, its heading left out).
+    Raises ValueError, naming the file, on a line that is no set's line."""
     _, (_, *lines) = hunt_files.read_log(path)
     tried = {}
     for number, entry in enumerate(lines, 2):
@@ -289,15 +277,12 @@ def fewest_markings(
     """Find the fewest Battenberg markings that leave exactly one grid under
     the negative constraint, with `conditions` as fixed background: classify
     every set of one size before any of the next, from no markings up to
-    `max_size`, and stop at the first size with a unique set. One size's
-    sets are split over `workers` processes. Each set is a line of
-    `out/sets.jsonl`, and a rerun solves only the sets with no line. Prints
-    each size's counts as the size ends, then every set that reached the
-    time limit, the answer, and each unique set of the smallest size with
-    the hunt directory under `out` that holds its grid. One run at a time
-    holds `out`. Raises ValueError when another run holds `out`, when its
-    file is another run's or does not read (`_sets_on_file`), when a worker
-    dies, or on an example hunt `_step` refuses."""
+    `max_size`, and stop at the first size with a unique set. One size's sets
+    are split over `workers` processes. Each set is a line of `out/sets.jsonl`,
+    and a rerun solves only the sets with no line. One run at a time holds
+    `out`. Raises ValueError when another run holds `out`, when its file is
+    another run's or does not read (`_sets_on_file`), when a worker dies, or on
+    an example hunt `_step` refuses."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     with preflight_gate(out):

@@ -238,11 +238,6 @@ class Command(NamedTuple):
 
 
 def parse_conditions(args):
-    """The `hybrid.Conditions` the flags name. Raises ValueError, naming the
-    flag, on a board with no network, a cell or condition that does not
-    parse, one that is off the board, a number of banana regions under 1, a
-    count of number-cell circles below 0, or a Battenberg marking whose
-    window is not wholly on the board."""
     rows, cols = args.rows, args.cols
     if rows < 2 or cols < 2:
         raise ValueError("the smallest board with a network is 2x2")
@@ -300,7 +295,6 @@ def parse_cells(flag, text):
 
 
 def _parser():
-    """The flags every subcommand shares; a subcommand's own are its parser's."""
     parser = argparse.ArgumentParser(prog="hybrid_finder", add_help=False)
     parser.add_argument("--rows", type=int, default=DEFAULT_SIDE)
     parser.add_argument("--cols", type=int, default=DEFAULT_SIDE)
@@ -318,9 +312,6 @@ def _parser():
 
 
 def _conditions(own):
-    """The conditions the flags name, for a subcommand that solves. Raises
-    Usage, naming the flag, on any `parse_conditions` refuses and on a
-    condition `--engine` does not take."""
     try:
         conditions = parse_conditions(own)
         for field in conditions.not_taken(ENGINES[own.engine].TAKES):
@@ -334,8 +325,6 @@ def _conditions(own):
 
 
 def _record_only(own, name):
-    """Raises Usage when a flag of the markings is given to a subcommand that
-    reads them off each record."""
     for flag, given in (
         ("--battenberg", own.battenberg),
         ("--battenberg-only", own.battenberg_only),
@@ -368,7 +357,6 @@ def _render(own, rest):
     )
     if args.seed is None:
         return run(finder, ["render", args.dir])
-    # One picture to a file of the caller's: the driver's `render` is the set.
     records = dict(hunt_files.read_examples(Path(args.dir)))
     if args.seed not in records:
         raise ValueError(f"seed {args.seed} has no example in {args.dir}")
@@ -461,8 +449,6 @@ def _fewest_markings(own, rest):
 
 
 def _hunt(own, rest):
-    """Anything that is no subcommand of ours is the driver's: a hunt, or its
-    own subcommands (`summary`, ...)."""
     return run(HybridFinder(_conditions(own), own.engine, own.timeout), rest)
 
 

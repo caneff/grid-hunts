@@ -3,20 +3,16 @@ whether each mark holds in every solution.
 
     uv run finders/halver_lockout/check.py BOARD [--marks FILE] [--time-limit S]
 
-BOARD is a decoded 9x9 SudokuMaker document; its lockout lines are its
-constraint type 407 lines, diamonds first and last. A lockout board has
-nothing else (spec #52): beside the given-digits and regions elements (types
-0 and 1), any other constraint, or a cell marked `"given": true`, is refused
-rather than left unchecked. Digits entered in cells, never given, are not
-read. The marks, in `halver_between`'s `marks.json` format, are deductions
-to check, never constraints on the board; with no `--marks` there are none.
-A board or marks file that cannot be read (missing, not JSON, not 9x9, no
-type-407 line, a line with no body cell, an unknown mark kind) is refused,
-exit 2, so a malformed input never exits like a verdict. The first line is `L1-L<k>: <status>`, then one line per
-mark, `held` or `NOT HELD` (with a solution that breaks it) or `TIMEOUT` (no
-verdict in `--time-limit` seconds, 60 unless given, never read as held).
-Exits 0 when every mark held, 1 otherwise. A board with no solution, or no
-verdict on its own status, has no mark checked and exits 1 with the reason.
+BOARD is a decoded 9x9 SudokuMaker document; its lockout lines are its type
+407 lines, diamonds first and last. Any other constraint beside types 0 and 1,
+or a cell marked `"given": true`, is refused rather than left unchecked
+(spec #52); digits entered, never given, are not read. Marks, in
+`halver_between`'s `marks.json` format, are deductions to check, never
+constraints. Output is `halver_report.report`'s; `TIMEOUT` (60 s unless
+`--time-limit`) is never read as held. Exits 0 when every mark held, 1
+otherwise or when the board has no solution or no verdict, 2 on a board or
+marks file that cannot be read, so a malformed input never exits like a
+verdict.
 """
 
 import argparse

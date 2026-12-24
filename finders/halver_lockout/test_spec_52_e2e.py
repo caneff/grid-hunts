@@ -1,18 +1,5 @@
 """Spec #52 end to end, in the gate, on one recorded hit (`hit_fixture.py`):
-
-- the hit's 24 lines check `unique` with the CP-SAT rule model, and its one
-  solution is the recorded one;
-- every line keeps the drawing rules against the lines before it;
-- `record` writes a short link (minted offline) whose document holds
-  exactly the hit's lines as type 407 with `"solverIgnored": true`
-  and nothing entered, and `candidate_from_record` reads the record back to
-  the same hit;
-- `verify` passes the hit (the backtracking check finds one solution, the
-  hit's own), and refuses it with an illegal line, with a line whose cells
-  are named off the board (r7c13, which flattens onto a cell of the hit's
-  first line), with a solution that is not the backtracking check's (in its
-  halvers, and in its digits with the halvers kept), and when its search has
-  no time.
+its 24 lines, its record and link, and `verify`.
 
 About 35 s, most of it the two backtracking searches. What this seam is
 blind to. Seam: `just check`. Blind to: the slow tests (`just test-slow`:
@@ -21,8 +8,6 @@ output, and how a found grid reads once it is built into a puzzle link. So
 it is blind to whether the hunt still finds hits: that is `test_hunt.py`'s
 job, a full hunt in `just test-slow`; the link was opened in sudokumaker.app
 for spec #52's closing check.
-
-    uv run pytest finders/halver_lockout/test_spec_52_e2e.py
 """
 
 import sys

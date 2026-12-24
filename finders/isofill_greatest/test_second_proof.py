@@ -1,11 +1,3 @@
-"""`second_proof.check`, the independent uniqueness check on clingo
-(`second_proof.lp`): the statuses and witness grids of
-`RuleCheck`, read against `rules.py` over every 3x3 grid and over the 2,808
-isofill grids at 4x4.
-
-    uv run pytest finders/isofill_greatest/test_second_proof.py
-"""
-
 import itertools
 import sys
 from pathlib import Path
@@ -52,7 +44,6 @@ def tilings_4():
     cells = [(r, c) for r in range(4) for c in range(4)]
 
     def regions(first, free):
-        """Connected 4-cell sets of `free` holding `first`."""
         found, grow = set(), [frozenset([first])]
         while grow:
             part = grow.pop()
@@ -89,8 +80,6 @@ def test_the_tiling_generator_agrees_with_the_solver():
 
 
 def read_by_rules(n, lines):
-    """Every grid `rules.py` passes: all n^(n*n) at 3x3, the solver-free
-    isofill grids at 4x4."""
     if n == 3:
         pool = (
             tuple(tuple(flat[r * 3 : r * 3 + 3]) for r in range(3))

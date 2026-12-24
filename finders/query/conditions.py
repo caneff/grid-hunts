@@ -1,20 +1,12 @@
 """Conditions on a board's solutions (spec #65, #95), compiled onto any CP-SAT
 model, so a finder writes no compiler.
 
-A condition is one of five small tuples over the finder's variable names:
-`Eq(key, value)` and `Gt(key, value)` on one variable, `Not(cond)`, and
-`All(conds)` and `Any_(conds)` over a tuple of conditions. `literal(model,
-variables, cond)` puts a Bool literal on `model` that is true exactly when
-`cond` holds, `variables` being the finder's {name: IntVar}. `keys(cond)` is
-every variable name a condition reads, and `require(variables, keys)`
-refuses a name the model lacks.
-
-A condition file is JSON, one object per condition:
+A condition is one of five tuples over the finder's variable names: `Eq(key,
+value)`, `Gt(key, value)`, `Not(cond)`, `All(conds)` and `Any_(conds)`. A
+condition file is JSON, one object per condition:
 
     {"eq": ["r1c1", 5]}     {"gt": ["r1c1", 5]}     {"not": COND}
     {"all": [COND, ...]}    {"any": [COND, ...]}
-
-`from_json` reads that form and `to_json` writes it.
 """
 
 from typing import Any, NamedTuple

@@ -1,5 +1,3 @@
-// The U-Bahn genre's page module (thermo_page.mjs): what it reads from a fake
-// `pu` and which marks an answer draws.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakePu } from '../penpa_bridge/fake_pu.mjs'

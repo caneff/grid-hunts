@@ -67,9 +67,8 @@ saying_for = {
 
 
 # The tie hunt (#601): on a run fixed to the witness grid the reported pair is
-# the oracle's, and it is flagged when a tied cell shares a window with a
-# clued cell (r2c4..r2c6 share one with r1c5). A grid without a tie has no
-# answer under the constraint.
+# the oracle's, and it is flagged when a tied cell shares a window with a clued
+# cell. A grid without a tie has no answer under the constraint.
 def pinned(g, cell_clues):
     digits = {(r, c): g[r][c] for r in range(9) for c in range(9)}
     return checker.Opener(9, {}, cell_clues, {}, digits)

@@ -1,11 +1,6 @@
-"""The candidate-line function: a path in, accepted or rejected under Chris's
-shape rules (spec #39, Q8), on his board's six lines. Then the enumeration
-the hunt draws from: every line it gives is a legal shape that holds in the
-target and fails in the second solution, and at three cells it gives exactly
-what a naive walk over every king path finds.
-
-    uv run pytest finders/halver_between/test_candidates.py
-"""
+"""The candidate-line function under Chris's shape rules (spec #39, Q8), and
+the enumeration the hunt draws from, against a naive walk over every king
+path."""
 
 import random
 import sys
@@ -39,10 +34,8 @@ def king_paths(prefix, length):
             yield from king_paths((*prefix, q), length)
 
 
-# A 6x6 board: stub solutions with doubled values 1..12 give exactly the
-# lines a naive walk finds. The walk's value range only prunes, so a looser
-# range (the old 9x9 constant, 18) finds the same lines; the range itself is
-# pinned below, from what the walk passes its `extend` rule.
+# A 6x6 board: stub solutions with doubled values 1..12 give exactly the lines
+# a naive walk finds.
 
 
 class Stub:

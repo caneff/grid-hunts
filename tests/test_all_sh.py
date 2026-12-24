@@ -1,7 +1,4 @@
-"""`tests/all.sh` on a throwaway tree of fake suites, so the real suites never run.
-
-uv run pytest tests/test_all_sh.py
-"""
+"""`tests/all.sh` on a throwaway tree of fake suites, so the real suites never run."""
 
 import contextlib
 import os
@@ -42,8 +39,7 @@ def test_log():
         f.write("end {name}\\n")
 """
 # A suite that kills `pants` for the runner, as the OOM killer might: the
-# nearest process above it whose command line names pants. Nothing at or above
-# the runner is touched.
+# outermost process above it, below the runner, whose command line names pants.
 KILLER = """\
 import os
 import signal
@@ -142,7 +138,6 @@ def run(script, *args, gate_jobs=None, rendezvous=False):
 
 
 def _wait_for_session_to_end(sid):
-    """Return once no live process is left in session `sid`; fail if one will not die."""
     deadline = time.time() + 10
     while True:
         ps = subprocess.run(
@@ -221,7 +216,6 @@ ANSWER = {
         "finders/fake/test_a.py:py",
     ],
     "finders/fake/donnée.json": ["finders/fake/donnée.json:data"],
-    # A research folder a suite reads is a target; one no suite reads is unowned.
     "docs/research/fake/kept-by-finder.jsonl": [
         "docs/research/fake/kept-by-finder.jsonl:research",
         "finders/fake/test_a.py:tests",
@@ -256,7 +250,6 @@ ALWAYS = [
     "uv run pytest tests/test_pants_edges.py -q",
     "uv run pytest tests/test_pants_lock.py -q",
 ]
-# Only a widened run holds the cache check.
 WIDE = ["uv run pytest tests/test_pants_cache.py -q"]
 ALL_TESTS = [
     "pants test finders/fake-two/test_f.py",

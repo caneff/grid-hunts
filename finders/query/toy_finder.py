@@ -1,24 +1,19 @@
 """Toy finder for the board-question driver's own suite (spec #65, #94): one
-row of distinct digits.
-
-Not a real finder rule: it exists so `test_query.py` can drive `query.py` end
-to end on a model small enough to reason about by hand. The board file is
+row of distinct digits, small enough to reason about by hand. The board file is
 JSON:
 
     {"width": 3, "clues": [[0, 1]], "hold_after_builds": 1, "mint_fails": true,
      "hard_without": [0, 1], "counts": true, "count_clash": true}
 
-A row of `width` cells, each 1..width, all different; each clue `[i, d]`
-pins cell i to digit d. `hold_after_builds` (optional) makes every `build`
-after that many sleep for a minute, so a test can kill a run between two
-questions. `hard_without` (optional) names a clue: a `build` that leaves it
-out also carries a market-split puzzle no short time limit solves, so a test
-can time out one solve while the others finish. `counts` (optional) gives the
-toy a `counts` hook: `evens`, the cells holding an even digit, and `weighted`,
-the sum of (i + 1) times cell i; `count_clash` also names a count `c0`, a
-variable's name. A marked clue's cell is shaded. The toy has no `link` hook
-unless `mint_fails` is set, when it has one that always raises, standing in
-for a mint that fails.
+A row of `width` cells, each 1..width, all different; each clue `[i, d]` pins
+cell i to digit d. The rest are optional. `hold_after_builds` makes every
+`build` after that many sleep for a minute, so a test can kill a run between
+two questions. `hard_without` names a clue: a `build` that leaves it out also
+carries a market-split puzzle no short time limit solves, so a test can time
+out one solve while the others finish. `counts` gives the toy a `counts` hook:
+`evens`, the cells holding an even digit, and `weighted`, the sum of (i + 1)
+times cell i; `count_clash` also names a count `c0`, a variable's name.
+`mint_fails` gives it a `link` hook that always raises.
 """
 
 import json
@@ -31,7 +26,6 @@ MARKED_TINT = (120, 200, 255)
 
 
 def add_market_split(m, rows=6, picks=50):
-    """0/1 picks that must hit half of every row's total: hard for CP-SAT."""
     rng = random.Random(0)
     chosen = [m.NewBoolVar(f"split{j}") for j in range(picks)]
     for _ in range(rows):

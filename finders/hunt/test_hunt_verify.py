@@ -1,12 +1,4 @@
-"""Deferred verification through the `hunt` CLI, black-box (#489).
-
-`--no-verify` skips `finder.verify` while searching, so a candidate the
-verifier would reject still reaches examples.jsonl. `hunt verify DIR` then
-runs `finder.verify` over every line in examples.jsonl afterwards and writes
-a stamp line and then one verdict per line to verified.jsonl (#517).
-
-    uv run pytest finders/hunt/test_hunt_verify.py
-"""
+"""Deferred verification through the `hunt` CLI, black-box (#489)."""
 
 import fcntl
 import json
@@ -52,8 +44,7 @@ def test_exit_code_0_stderr():
             if line
         ]
 
-        # toy_finder.py's verifier rejects an odd shading count; --no-verify
-        # skipped it, so over 200 seeds an odd-count candidate should be in.
+        # toy_finder.py's verifier rejects an odd shading count.
         any_odd = any(sum(ex["grid"]) % 2 != 0 for ex in examples)
         assert any_odd, (
             "with --no-verify, a candidate the verifier would reject reached "
@@ -92,9 +83,8 @@ def test_exit_code_0_stderr():
             "(#489 review S4/P1/C4)"
         )
 
-        # A dir already holding verified.jsonl refuses a fresh --out, as one
-        # holding examples.jsonl does; else a second hunt would leave these
-        # verdicts beside a different search's examples.jsonl.
+        # Refused like a dir holding examples.jsonl: else a second hunt would leave
+        # these verdicts beside a different search's examples.jsonl.
         (out / "does-not-exist").mkdir()
         (out / "does-not-exist" / "verified.jsonl").write_text('{"ok": true}\n')
         refused = subprocess.run(
@@ -115,8 +105,6 @@ def test_exit_code_0_stderr():
             "already has verified.jsonl",
         )
 
-        # A trailing half-written line in examples.jsonl (a kill mid-write) must
-        # not crash `hunt verify` or lose the verdicts for the good lines.
         with (out / "examples.jsonl").open("a") as f:
             f.write('{"grid": [0, 0')
         corrupted_verify = subprocess.run(
@@ -158,8 +146,6 @@ def test_a_verify_that_changes_nothing_saves_no_verified_record():
 
 def test_stateful_finder_no_verify_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # A finder whose record() differs from its candidate (a {"grid": [...]}
-        # wrapper) must still verify through an inherited candidate_from_record.
         out = Path(tmp) / "hunt-out"
         result = subprocess.run(
             [
@@ -203,9 +189,6 @@ def test_stateful_finder_no_verify_exits_0_stderr():
 
 def test_seeding_the_no_candidate_from_record_fixture_exits_0():
     with tempfile.TemporaryDirectory() as tmp:
-        # A finder with no candidate_from_record whose record() isn't itself
-        # verify-able must fail loud with a named cause, not a raw traceback
-        # into finder.verify's internals.
         out = Path(tmp) / "hunt-out"
         wrapped_finder_script = f"""
 import sys
@@ -263,8 +246,6 @@ sys.exit(run(WrappedRecordFinder(), sys.argv[1:]))
 
 def test_a_mid_file_verify_failure_still_refuses():
     with tempfile.TemporaryDirectory() as tmp:
-        # A record partway through examples.jsonl that fails to verify must not
-        # publish a partial verified.jsonl (#527).
         out = Path(tmp) / "hunt-out"
         out.mkdir()
         (out / "examples.jsonl").write_text(
@@ -305,8 +286,6 @@ def test_a_mid_file_verify_failure_still_refuses():
 
 def test_seeding_for_the_retry_after_success_test_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # #527: a failed re-verify must not destroy a previously complete,
-        # correct verified.jsonl.
         out = Path(tmp) / "hunt-out"
         result = subprocess.run(
             [
@@ -337,7 +316,6 @@ def test_seeding_for_the_retry_after_success_test_exits_0_stderr():
         complete_verified_bytes = (out / "verified.jsonl").read_bytes()
         complete_verified_inode = (out / "verified.jsonl").stat().st_ino
 
-        # The broken record is confirmed by a progress event, as a hunt writes one.
         with (out / "examples.jsonl").open("a") as f:
             f.write(json.dumps({"broken": True}) + "\n")
         with (out / "progress.jsonl").open("a") as f:
@@ -367,9 +345,9 @@ def test_seeding_for_the_retry_after_success_test_exits_0_stderr():
 
 def test_seeding_for_the_lock_test_exits_0_stderr():
     with tempfile.TemporaryDirectory() as tmp:
-        # hunt verify must not read examples.jsonl while a hunt holds out/.lock,
-        # or it can publish a verified.jsonl that omits what the hunt appends
-        # after the read. Holding the same lock file ourselves simulates a hunt.
+        # verify must not read examples.jsonl while a hunt holds out/.lock: it could
+        # publish a verified.jsonl missing what the hunt appends after the read.
+        # Holding the lock file ourselves simulates a hunt.
         out = Path(tmp) / "hunt-out"
         result = subprocess.run(
             [sys.executable, str(TOY_FINDER), "--out", str(out), "--seeds", "0:5"],
@@ -410,8 +388,6 @@ def test_seeding_for_the_lock_test_exits_0_stderr():
 
 
 def test_hunt_on_a_missing_dir_refuses():
-    # #169: a read subcommand on a DIR that does not exist refuses it and leaves
-    # no directory behind.
     for subcommand, finder_script in (
         ("verify", TOY_FINDER),
         ("render", HERE / "toy_render_finder.py"),

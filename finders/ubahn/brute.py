@@ -1,8 +1,8 @@
-"""Exhaustive enumeration of U-Bahn edge assignments, for the tests (#773).
+"""Exhaustive enumeration of U-Bahn edge assignments (#773): the tests' oracle,
+and the one `zero_all.py` checks a zero-given hunt against.
 
-Feasible only on a tiny board: every free edge doubles the space. It lists
-edge sets and filters them with `network.py`'s rule check, so no solver takes
-part.
+Feasible only on a tiny board: every free edge doubles the space. It lists edge
+sets and filters them with `network.py`'s rule check, so no solver takes part.
 
 The hybrid's answers (#782) come from the same pass, judged by `hybrid.py`:
 
@@ -12,12 +12,11 @@ The hybrid's answers (#782) come from the same pass, judged by `hybrid.py`:
 
 prints how many edge sets have no dead end, how many are valid hybrid grids,
 how many of those have each number of banana regions, and each `--circles`
-condition's classification. `--min-bananas N` (#792) classifies each with
-at least N banana regions asked for as well, and the condition alone.
-`--battenberg "CELLS"` (#21) classifies a set of Battenberg markings, each
-window named by its top-left cell. `--battenberg-only` asks every
-classification for the negative constraint as well, no checkerboard window
-but the marked ones, and classifies that alone.
+condition's classification. `--min-bananas N` (#792) also classifies each with
+at least N banana regions asked for. `--battenberg "CELLS"` (#21) classifies a
+set of Battenberg markings, each window named by its top-left cell;
+`--battenberg-only` also asks every classification with no checkerboard window
+but the marked ones.
 """
 
 import argparse
@@ -46,10 +45,9 @@ def assignments(rows, cols, forced):
 
 def no_dead_end(rows, cols):
     """Every set of edges of the board that leaves no cell with one arm, the
-    empty set among them. Cell by cell in reading order: a cell's north and
-    west edges are decided by then, so its east and south edges are chosen
-    together and a choice that leaves it one arm is dropped with everything
-    under it."""
+    empty set among them. Cells go in reading order, so a cell's north and west
+    edges are already decided: a choice of east and south that leaves it one
+    arm is dropped with everything under it."""
     on_board = set(network.all_edges(rows, cols))
     cells = [(r, c) for r in range(rows) for c in range(cols)]
     on = set()
@@ -166,11 +164,9 @@ def classify(
     battenberg=(),
     battenberg_only=False,
 ):
-    """(word, count): how many valid hybrid grids meet these circles and
-    these Battenberg markings with at least `min_bananas` banana regions,
-    under the negative constraint when `battenberg_only`, and the uniqueness
-    check's word for it: "infeasible" for none, "unique" for one,
-    "not_unique" for more. A condition only ever rules a grid out, so the
+    """(word, count): how many valid hybrid grids meet these conditions, and
+    the uniqueness check's word for it: "infeasible" for none, "unique" for
+    one, "not_unique" for more. A condition only ever rules a grid out, so the
     grids with no condition are the ones to ask."""
     asked = hybrid.Conditions(
         rows,

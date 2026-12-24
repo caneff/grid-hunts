@@ -1,16 +1,11 @@
 """Spec #118 at the `just check` seam: the dormant counting_shaded and qqrr finders
-run through the one home of each drifted copy. The retired sampler is archived and
-out of the gate, `connected.py` finds a connected shape on the shared flow encoding,
-both C helpers load through the one loader, and the qqrr tie finder's `verify` and
-`--warm-from` read the rule and the grid text from `hunt_common`.
+run through the one home of each drifted copy.
 
 WHAT A GREEN RUN DOES NOT COVER: the slow suites (`just test-slow`), any hunt long
 enough for its output to matter (connected.py runs one small size range, the tie
 finder verifies hand-written records and hunts nothing), two processes racing a
 rebuild of the real libraries (test_c_library.py races a toy one), and how a found
 grid reads once it is built into a puzzle link.
-
-    uv run pytest finders/hunt/test_spec_118_e2e.py
 """
 
 import json
@@ -32,15 +27,12 @@ GOOD = "436781529/978265134/125394876/217839465/354176982/689452713/763948251/59
 
 
 def python(code):
-    """Run `code` in a fresh interpreter, so each library loads as a hunt loads it."""
     return subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT
     )
 
 
 def test_gridfirst_py_is_archived_with_its_readme():
-    # The retired sampler is archived with its README, the uncited script is gone, and
-    # the gate lists nothing under archive/.
     assert (ROOT / "archive/finders/gridfirst.py").is_file() and (
         ROOT / "archive/finders/gridfirst.md"
     ).is_file(), "gridfirst.py is archived with its README"
@@ -63,8 +55,6 @@ def test_the_gate_lists_suites_and_none_under_archive_exit():
 
 
 def test_connected_py_min_4_max_8_prints_a_shape_exit():
-    # connected.py on the shared flow encoding: a small size range gives a shape, and the
-    # shape it prints is orthogonally connected.
     r = run_cli(
         CONNECTED, "--min", "4", "--max", "8", "--workers", "1", "--seconds", "60"
     )
@@ -87,7 +77,6 @@ def test_connected_py_min_4_max_8_prints_a_shape_exit():
 
 
 def test_fastclimb_and_halver_brute_c_load_through_finders_hunt():
-    # Both C helpers load through the one loader, each in a fresh process.
     loaded = python(
         "import sys; sys.path[:0] = ['finders/counting_shaded', 'finders/halver'];"
         "import fastclimb, halver_brute_c;"
@@ -102,8 +91,6 @@ def test_fastclimb_and_halver_brute_c_load_through_finders_hunt():
 
 
 def test_hunt_common_holds_the_tie_hunt_s_rule_corner_5_cage_33():
-    # The tie finder verifies against hunt_common's rule: the found grid holds, and the
-    # same grid filed under another corner is refused, naming the corner and its number.
     hc = python(
         "import sys; sys.path.insert(0, 'finders/qqrr/hunt'); import hunt_common as hc;"
         "print(hc.CORNER_RANK, hc.CAGE_QQRR, hc.WINDOW_RANK, hc.BOUND_MAX)"
@@ -147,8 +134,6 @@ def test_hunt_common_holds_the_tie_hunt_s_rule_corner_5_cage_33():
             and f"not {corner_rank}" in reason
         ), f"the grid under another corner is refused naming the corner ({reason})"
 
-        # --warm-from reads examples.jsonl through the hunt-files reader: a bad record
-        # that is not the last line is refused, named by its record number.
         src = Path(d) / "warm"
         src.mkdir()
         (src / "examples.jsonl").write_text(

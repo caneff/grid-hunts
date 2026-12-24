@@ -1,7 +1,4 @@
-"""The timing harness: what it records, and how it reads the records (#19).
-
-uv run pytest finders/engine_timing/test_time_uniqueness.py
-"""
+"""The timing harness: what it records, and how it reads the records (#19)."""
 
 import json
 import subprocess
@@ -26,7 +23,6 @@ def fixture_file(directory, name, doc):
 
 
 def fake(answers):
-    """An engine that says what `answers` maps each fixture's name to."""
 
     def call(fixture, limit):
         status, grid = answers[fixture.name]
@@ -94,7 +90,6 @@ def test_resume_reuses_only_a_row_for_the_same_problem():
         a = one_cell(d, "a")
         first = tu.run("x", fake({"a": ("unique", ((1,),))}), [a], LIMIT, source="s1")
         assert tu.run("x", fake({}), [a], LIMIT, source="s1", done=first) == first
-        # The fixture file was regenerated under the same name.
         changed = one_cell(d, "a", cap=3)
         again = tu.run(
             "x",
@@ -105,7 +100,6 @@ def test_resume_reuses_only_a_row_for_the_same_problem():
             done=first,
         )
         assert again[0]["status"] == "infeasible"
-        # A different limit, engine or model source is a different run.
         for kwargs in ({"limit": LIMIT * 2}, {"engine": "y"}, {"source": "s2"}):
             args = {"engine": "x", "limit": LIMIT, "source": "s1", **kwargs}
             redone = tu.run(
@@ -129,7 +123,7 @@ def test_report_factor_and_timeouts():
     text = tu.report(rows)
     assert "20.0x" in text, text
     assert "timeout" in text and "> 300x" in text, text
-    # A timed-out run's seconds never enter a median or a total.
+    # A timed-out run's seconds never enter the median.
     assert "median 20.0x over 1 fixture" in text, text
 
 
@@ -143,12 +137,10 @@ def test_report_refuses_a_disagreement():
             row("a", "cpsat", "unique", 1.0, ((1,),)),
             row("a", "pysat-lazy", "unique", 1.0, ((2,),)),
         ],
-        # Only the status differs: a not-unique board has no grid to compare.
         [
             row("a", "cpsat", "not_unique", 1.0),
             row("a", "pysat-lazy", "unique", 1.0, ((1,),)),
         ],
-        # Same fixture name, not the same problem.
         [
             row("a", "cpsat", "unique", 1.0, ((1,),), digest="x"),
             row("a", "pysat-lazy", "unique", 1.0, ((1,),), digest="y"),

@@ -1,14 +1,7 @@
 """The hybrid finder's `--number-circles K` and its `climb` (#794), black-box
-on the 4x4 board.
-
-`--number-circles K` asks for at least K valid circles on number cells;
-`climb` raises K until no grid reaches it or the time limit stops it. The
-brute force's 18 grids hold 2 such cells at most (`test_ubahn_number_circles.py`),
-so every example at K=2 is one of its 6, K=3 has no grid, and `climb` must
-report a maximum of 2, proven, on every engine. About twenty seconds.
-
-    uv run pytest finders/ubahn/test_ubahn_number_circles_hunt.py
-"""
+on the 4x4 board. The brute force's 18 grids hold 2 such cells at most
+(`test_ubahn_number_circles.py`), so every example at K=2 is one of its 6, K=3
+has no grid, and `climb` must report a maximum of 2, proven, on every engine."""
 
 import itertools
 import json
@@ -32,7 +25,6 @@ def logged(out):
 
 
 def write_log(out, steps, config):
-    """A climb log as a run leaves it: the heading, then `steps`."""
     (out / "climb.jsonl").write_text(
         "".join(
             json.dumps(line) + "\n"
@@ -138,7 +130,6 @@ def test_at_least_the_hunt_exits_0():
             and all(v["ok"] for v in old_verdicts)
         ), f"verify still reads a record with no number_circles ({r.stderr[-200:]})"
 
-        # The engines that take the condition the climb raises.
         for engine in hybrid_engines.taking("number_circles"):
             out = Path(d) / f"climb {engine}"
             r = run_cli(FINDER, "climb", *BOARD, "--engine", engine, "--out", out)
@@ -234,7 +225,7 @@ def test_at_least_the_hunt_exits_0():
             )
 
         # A climb killed mid-write leaves its last line cut short: the next run
-        # drops it and goes on, the step's hunt directory read back.
+        # drops it and goes on.
         torn = Path(d) / "climb torn"
         torn.mkdir()
         cut = json.dumps(steps[1])[:30]

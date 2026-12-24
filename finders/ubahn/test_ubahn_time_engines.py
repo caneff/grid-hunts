@@ -1,12 +1,9 @@
-"""The three-engine timing script (#786), black-box on a 4x4 board.
+"""The engine timing script (#786), black-box on a 4x4 board.
 
 `run` must account for every seed exactly once under the 4x4 answers of the
-decision log (§ Hybrid: the 4x4 answers), and `report` must put each solve in
-the right column. No time is asserted: where a time column is read, the
-seconds are written by hand in the test, so the number is arithmetic on a
-tally. One worker; a few seconds in all.
-
-    uv run pytest finders/ubahn/test_ubahn_time_engines.py
+decision log (§ Hybrid: the 4x4 answers). No time is asserted: where a time
+column is read, the seconds are written by hand in the test, so the number is
+arithmetic on a tally.
 """
 
 import contextlib
@@ -153,8 +150,6 @@ def test_the_engine_timing_tool():
             [s.seed for s in ran.solves] == [0, 1] and ran.capped and ran.asked == 5
         ), f"{engine}: the case stops when its first 2 seeds all time out"
 
-    # The cap reads the first seeds only: a timeout after a found grid stops
-    # nothing.
     first = time_engines.run("pysat-lazy", OPEN, range(1), timeout=60.0)
     progress = []
     ran = time_engines.run(
@@ -300,8 +295,7 @@ def test_the_engine_timing_tool():
     )
     assert "disagree" not in agree, "a timeout disagrees with nothing"
 
-    # Chris's cases (spec #781): no condition at four sizes, and the example's
-    # four circles at 7x7 for a grid and for classify.
+    # Chris's cases (spec #781).
     EXAMPLE = frozenset(
         map(hybrid.parse_cell, ("r6:straight", "r6:turn", "r7:straight", "r7:turn"))
     )
@@ -482,7 +476,6 @@ def test_the_engine_timing_tool():
             "report: a line of an unknown kind is refused, never read as a cap"
         )
 
-    # `--against` reads the bar against another engine (#223).
     against = time_engines.report(TALLY, "pysat-lazy")
     for name, row in {
         "the header names the engine read against": "| Case | Engine "

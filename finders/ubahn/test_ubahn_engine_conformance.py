@@ -1,19 +1,13 @@
 """One suite over every U-Bahn engine (spec #117, #138).
 
-Every entry of `hybrid_engines.ENGINES` answers the same 4x4 cases through
-both of its calls, a grid for a seed and a classification, and the answers
-are judged by the solver-free rules: `hybrid.failures` for a grid, and for a
-classification the decision log's word (§ Hybrid, the 4x4 answers) or, on a
-row the log has no answer for, the word its comment in `CASES` sources. A rule
-change that one engine misses fails here and names that engine. Each engine
-declares the conditions it takes (`TAKES`); a case that asks for a field an
-engine does not take is an expected refusal for it, not a skipped row. `brute.py` stays out of this: it
-is independent of `network` (`.audit-ignore.md`), and the oracle here is the
-rule reader.
-
-One CaDiCaL thread; a few seconds.
-
-    uv run pytest finders/ubahn/test_ubahn_engine_conformance.py
+Every entry of `hybrid_engines.ENGINES` answers the same 4x4 cases through both
+of its calls, a grid for a seed and a classification, and the answers are
+judged by the solver-free rules: `hybrid.failures` for a grid, and for a
+classification the decision log's word (§ Hybrid, the 4x4 answers) or, on a row
+the log has no answer for, the word its comment in `CASES` sources. A case that
+asks for a field an engine does not take (`TAKES`) is an expected refusal for
+it, not a skipped row. `brute.py` stays out of this: it is independent of
+`network` (`.audit-ignore.md`), and the oracle here is the rule reader.
 """
 
 import random
@@ -54,7 +48,6 @@ def cond(
 
 
 def refused(call):
-    """The refusal's text when the call raises `ValueError`, else None."""
     try:
         call()
     except ValueError as e:
@@ -63,13 +56,11 @@ def refused(call):
 
 
 def judged(name, label, conditions, found):
-    """Whether a grid the engine gave passes the rule reader."""
     why = hybrid.failures(found, conditions)
     assert not why, f"{name}, {label}: the grid passes the rule reader ({why})"
 
 
 def conform(name, engine, label, conditions, word):
-    """One case through one engine's two calls."""
 
     def classify():
         return engine.classify(conditions, time_limit=TIME_LIMIT, workers=1)
@@ -191,8 +182,6 @@ def test_engines_answer_the_4x4_table_alike():
     )
 
     def timed_out(name, engine):
-        """A classification past its time limit says "timeout", never a
-        verdict."""
         got = engine.classify(HARD, time_limit=1.0, workers=1)
         assert got.status == "timeout", (
             f"{name}: classify past its time limit says timeout (got {got.status})"

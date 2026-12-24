@@ -15,7 +15,7 @@ browser (`penpa-browser-check.mjs`, outside the gate). The picture is read
 here for existing and decoding only; `test_ubahn_hybrid_render.py` reads its
 pixels, and nothing but an open of the PNG says the symbols read as clues.
 
-One CaDiCaL thread; about ten seconds.
+About ten seconds.
 
     uv run pytest finders/ubahn/test_ubahn_battenberg_e2e.py
 """
