@@ -776,7 +776,8 @@ def _run_verify(finder, argv):
         lines = [json.dumps({"verified_examples": len(records)}) + "\n"]
         for record in records:
             try:
-                verdict = finder.verify(to_candidate(record))
+                candidate = to_candidate(record)
+                verdict = finder.verify(candidate)
             except Exception as e:
                 print(
                     "hunt verify: refusing -- turning a record from "
@@ -794,6 +795,18 @@ def _run_verify(finder, argv):
             entry = {"record": record, "ok": verdict.ok}
             if verdict.reason:
                 entry["reason"] = verdict.reason
+            if hasattr(finder, "candidate_from_record") and verdict.ok:
+                # What `verify` learned about the hit (#316): the record as
+                # the finder writes it after verifying, kept only when it
+                # differs from the example's own.
+                try:
+                    learned = finder.record(candidate)
+                except Exception:
+                    # A finder whose record() needs state a hunt sets up
+                    # keeps the example's own record.
+                    learned = record
+                if learned != record:
+                    entry["verified_record"] = learned
             lines.append(json.dumps(entry) + "\n")
         hunt_files.rewrite_log(out / "verified.jsonl", lines)
         return 0

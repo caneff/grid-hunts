@@ -12,7 +12,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hunt_files
 from sudoku_kit.link_codec import SHORT_LINK, SHORT_LINK_HOST
-from verified_io import example_verdicts
+from verified_io import example_records, example_verdicts
 
 
 class HuntRead(NamedTuple):
@@ -34,7 +34,8 @@ def read_hunt(out):
     events = [e for e in all_events if e.get("event") == "seed_done"]
     run = hunt_files.read_json(out / "run.json")
     found = example_verdicts(out, run["argv"], examples)
-    verdicts = list(zip(examples, found, strict=True))
+    shown = example_records(out, examples)
+    verdicts = list(zip(shown, found, strict=True))
     return HuntRead(
         run,
         events,
