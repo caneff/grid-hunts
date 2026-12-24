@@ -4,7 +4,6 @@
 // fork's desk variables, which turn dark with its theme; the fallbacks are the light
 // theme's.
 
-import { hasNativeTipDrag } from './tipdrag.mjs'
 import { ACTIONS } from './card.mjs'
 
 // The Windows link that starts the receiver's service
@@ -134,8 +133,7 @@ export function mountCard (document, { store, genres, picker, getPu, title, send
     settings: el('div', {},
       el('label', {}, 'Networks up to', number('cap', (v) => Number.isInteger(v) && v > 0)),
       el('label', {}, 'Seconds per run', number('seconds', (v) => v > 0)),
-      el('label', {}, 'Clear marks first', toggle('clearFirst')),
-      ...(hasNativeTipDrag(getPu()) ? [] : [el('label', {}, 'Thermometer tip-drag', toggle('tipDrag'))]))
+      el('label', {}, 'Clear marks first', toggle('clearFirst')))
   }
   const tabs = el('div')
   tabs.setAttribute('role', 'tablist')

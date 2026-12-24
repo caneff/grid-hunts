@@ -261,31 +261,6 @@ test('the card waits for a desk that comes after the loader', () => withPage(asy
   await page.reload()
 }))
 
-// On the page with no pick-up of its own (the floating pin: neither re_specialpickup nor a Set of checks).
-test('a press on a thermometer\'s tip reopens it, unless the setting is off', () => withPage(async (page) => {
-  const { card, tab } = cardOf(page)
-  await page.waitForFunction(() => pu.tipDragPatched)
-  const press = () => page.evaluate(() => {
-    pu.mode.qa = 'pu_q'
-    pu.pu_q.thermo = [[102, 103]]
-    pu.re_specialdown(103, 'thermo')
-    return pu.pu_q.thermo.length
-  })
-  assert.equal(await press(), 1)
-  await tab('Settings').click()
-  await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).uncheck()
-  assert.equal(await press(), 2)
-}, load, FLOATING_URL))
-
-test('a page with the fork\'s own tip pick-up is left alone', () => withPage(async (page) => {
-  const { card } = cardOf(page)
-  assert.equal(await page.evaluate(() => typeof pu.re_specialpickup), 'function')
-  await page.waitForTimeout(2500) // the card patches from an interval
-  assert.equal(await page.evaluate(() => Boolean(pu.tipDragPatched)), false)
-  await card.getByRole('tab', { name: 'Settings' }).click()
-  assert.equal(await card.getByRole('checkbox', { name: 'Thermometer tip-drag' }).count(), 0, 'its setting does nothing, so it is not offered')
-}))
-
 const styles = (page) => page.evaluate(() => Object.values(pu.pu_q.line).sort())
 
 async function press (page, name) {

@@ -3,7 +3,7 @@
 One uniqueness proof per fixture, timed on two engines: the CP-SAT flow models
 of `caneff/sudokumaker-custom-constraints` (`examples/fillomino/generate.py`,
 `examples/isofill/verify.py`) and PySAT with CaDiCaL and lazy connectivity cuts
-(`finders/engine_timing/`). Fixtures are in `fixtures/`, one JSON row per run
+(`archive/finders/engine_timing/`). Fixtures are in `fixtures/`, one JSON row per run
 in `timings/`, and `run.sh` is the run of record.
 
 ## Answer
@@ -17,7 +17,7 @@ in `timings/`, and `run.sh` is the run of record.
 - Both engines' verdicts agree on every fixture where both finished (`report`
   refuses otherwise). The PySAT engines' uniqueness calls are checked against
   brute force on small boards (fillomino 3x3: 38 grids) by the suites in
-  `finders/engine_timing/`; the CP-SAT models carry their own brute-force
+  `archive/finders/engine_timing/`; the CP-SAT models carry their own brute-force
   self-checks in the other repo (`generate.py`'s `self_check`).
 
 ## How it was run
@@ -61,8 +61,7 @@ in `timings/`, and `run.sh` is the run of record.
 ## Tables
 
 These are the output of
-`uv run finders/engine_timing/time_uniqueness.py report timings/*.jsonl`,
-checked by `test_readme_tables_are_the_report_of_the_committed_rows`.
+`uv run archive/finders/engine_timing/time_uniqueness.py report timings/*.jsonl`.
 
 ### fillomino
 

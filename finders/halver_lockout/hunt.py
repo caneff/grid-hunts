@@ -3,8 +3,8 @@ empty 9x9, no givens and no given halvers, until it has exactly one
 (digits, halvers) solution.
 
 The loop is the shared target-grid hunt (`finders/halver/halver_hunt.py`,
-whose docstring states it). `verify` re-reads a hit with `brute.py`.
-`links DIR` mints a record's link: an empty 9x9 with the hit's lines as lockout
+whose docstring states it). `verify` re-reads a candidate with `brute.py`.
+`links DIR` mints a record's link: an empty 9x9 with the record's lines as lockout
 lines (type 407) with `"solverIgnored": true`, so SudokuMaker, which knows
 nothing about halvers, does not mark the answer wrong.
 

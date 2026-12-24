@@ -17,8 +17,11 @@ checker. The collisions are already caught by the Pants edge check.
 
 ## Consequences
 
-- No type checker runs in the gate (`ruff.toml` says why). `ty` is a dev
-  dependency for a hand run only (#237). Tightening an `Any` to a named type,
+- No type checker runs in the gate, by choice and not because it cannot: `ty`
+  resolves the bare-name imports when given each finder folder as an extra
+  search path (`--extra-search-path`, one run per folder), and the gate still
+  leaves it out (`ruff.toml`). `ty` is a dev dependency for a hand run only
+  (#237). Tightening an `Any` to a named type,
   or writing a contract as a `typing.Protocol`, is documentation only and is
   not asked for by audits.
 - A new finder folder still needs its `BUILD` file and its edges by hand

@@ -4,7 +4,6 @@ import { clear, linkFor, send, stop, waitForServer } from './card.mjs'
 import { genrePicker } from './genre_pick.mjs'
 import { guardLinks } from './marks.mjs'
 import { openStore } from './settings.mjs'
-import { patchTipDrag } from './tipdrag.mjs'
 import { mountCard } from './view.mjs'
 
 const base = new URL('..', import.meta.url)
@@ -65,7 +64,6 @@ try {
   })
   // The title, and `pu` itself, change with no event to hear.
   setInterval(() => {
-    patchTipDrag(getPu(), () => store.get('tipDrag'))
     guardLinks(getPu())
     card.refresh()
   }, 500)

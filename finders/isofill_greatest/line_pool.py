@@ -1,9 +1,7 @@
-import functools
 import itertools
 import sys
 from pathlib import Path
 
-import numpy as np
 from pysat.card import CardEnc, EncType
 
 HERE = Path(__file__).resolve().parent
@@ -197,69 +195,8 @@ def legality_clauses(pool, diag, overlap, lit, vpool):
     return clauses
 
 
-@functools.cache
-def _arrangements(n, k):
-    return np.array(list(itertools.permutations(range(n), k)), dtype=np.int16)
-
-
-def relabelings_array(grid, lines):
-    """The relabelings of `grid` that `lines` allow, one per row: each
-    permutation p of the digits, applied to every cell, under which every line
-    still holds, the identity left out. It keeps the regions, so each is a
-    valid isofill grid."""
-    n = len(grid)
-    on = sorted({grid[r][c] for line in lines for r, c in line})
-    off = [d for d in range(n) if d not in on]
-    images = _arrangements(n, len(on))
-    where = {d: j for j, d in enumerate(on)}
-    keep = np.ones(len(images), dtype=bool)
-    for line in lines:
-        # A line holds when its largest value beats the next two, cells with
-        # equal digits counted as often as they appear.
-        cols = [where[grid[r][c]] for r, c in line]
-        values = np.sort(images[:, cols], axis=1)
-        keep &= values[:, -1] > values[:, -2] + values[:, -3]
-    images = images[keep]
-    free = np.ones((len(images), n), dtype=bool)
-    free[np.arange(len(images))[:, None], images] = False
-    rest = np.nonzero(free)[1].reshape(len(images), len(off))
-    tails = _arrangements(len(off), len(off))
-    out = np.empty((len(images), len(tails), n), dtype=np.int16)
-    out[:, :, on] = images[:, None, :]
-    out[:, :, off] = rest[:, tails]
-    out = out.reshape(-1, n)
-    return out[(out != np.arange(n)).any(axis=1)]
-
-
-def class_killers(pool, grid, base_lines, relabel=True):
-    """`(grids, killers)` for `grid` and, with `relabel`, every relabeling the
-    base lines allow: row r of `grids` is one of them flattened (uint8), and
-    `killers[r, i]` says pool line i fails on it.
-
-    A relabeling moves every line's digits the same way, so the pool lines
-    carrying one digit multiset on `grid` hold or fail together: each
-    multiset is tested once, for all relabelings at once."""
-    n = len(grid)
-    by_digits = {}
-    for i, line in enumerate(pool):
-        digits = tuple(sorted(grid[r][c] for r, c in line))
-        by_digits.setdefault(digits, []).append(i)
-    group_of = np.empty(len(pool), dtype=np.int64)
-    for j, members in enumerate(by_digits.values()):
-        group_of[members] = j
-    width = max((len(d) for d in by_digits), default=3)
-    # Index n is padding, valued below every digit so it never enters the top
-    # three.
-    digits = np.full((max(len(by_digits), 1), width), n, dtype=np.int16)
-    for j, d in enumerate(by_digits):
-        digits[j, : len(d)] = d
-    perms = np.arange(n, dtype=np.int16)[None]
-    if relabel:
-        perms = np.concatenate([perms, relabelings_array(grid, base_lines)])
-    padded = np.concatenate(
-        [perms, np.full((len(perms), 1), -4 * n, dtype=np.int16)], axis=1
-    )
-    values = np.sort(padded[:, digits], axis=2)
-    fails = values[..., -1] <= values[..., -2] + values[..., -3]
-    grids = perms[:, np.array(grid, dtype=np.int16).ravel()].astype(np.uint8)
-    return grids, fails[:, group_of] if len(pool) else fails[:, :0]
+def failing_lines(pool, grid):
+    """The indices of the pool lines that fail on `grid`: no greatest cell."""
+    return [
+        i for i, line in enumerate(pool) if not holds([grid[r][c] for r, c in line])
+    ]

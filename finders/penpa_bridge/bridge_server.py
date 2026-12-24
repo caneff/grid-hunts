@@ -78,7 +78,6 @@ MODULES = {
         "marks.mjs",
         "settings.mjs",
         "genre_pick.mjs",
-        "tipdrag.mjs",
     )
 }
 # Penpa+ on the fork and upstream (whose links Chris's browser forwards to the

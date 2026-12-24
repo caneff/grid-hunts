@@ -83,7 +83,6 @@ class Decoded:
         self.number = {int(k): v for k, v in self.layer["number"].items()}
         self.symbol = {int(k): v for k, v in self.layer["symbol"].items()}
         self.flags = json.loads(self.lines[7])
-        self.title = unescape(self.header[15]).removeprefix("Title: ")
         self.rules = unescape(self.header[18])
         deltas = json.loads(self.lines[5])
         self.centerlist = [deltas[0]]

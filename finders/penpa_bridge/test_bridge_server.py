@@ -91,7 +91,6 @@ def page_side(url):
         ("modules/view.mjs", HERE / "view.mjs"),
         ("modules/settings.mjs", HERE / "settings.mjs"),
         ("modules/genre_pick.mjs", HERE / "genre_pick.mjs"),
-        ("modules/tipdrag.mjs", HERE / "tipdrag.mjs"),
         (f"genres/{GENRE}.mjs", HERE.parent / "ubahn" / "thermo_page.mjs"),
     ):
         status, headers, body = fetch(f"{url}/{path}", headers={"Origin": FORK})
@@ -250,7 +249,9 @@ def copy_sources(root):
     for name in (
         "penpa_bridge/bridge_server.py",
         "ubahn/thermo_solve.py",
+        "ubahn/hybrid.py",
         "ubahn/network.py",
+        "ubahn/penpa.py",
         "ubahn/network.lp",
         "ubahn/thermo.lp",
     ):

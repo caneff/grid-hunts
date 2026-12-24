@@ -2,7 +2,7 @@
 board until it has exactly one (digits, halvers) solution.
 
 The loop is the shared target-grid hunt (`finders/halver/halver_hunt.py`,
-whose docstring states it). `verify` re-reads a hit with `brute.py`.
+whose docstring states it). `verify` re-reads a candidate with `brute.py`.
 `links DIR` mints a record's link: Chris's lines plus the added ones, in his
 line style, with every entered digit, colour and pencil mark cleared.
 

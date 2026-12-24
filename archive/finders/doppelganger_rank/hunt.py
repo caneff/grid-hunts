@@ -24,9 +24,8 @@ clues, the target and repeats left out. Each added clue drops the sampled
 grids it rules out, and when fewer than `--pool-floor` are left the next
 pick draws a fresh sample. `--pool 0`, the default, draws none, so every
 place ties and the pick is the seed's rng alone, a uniform pick. At
-`unique`, the hunt
-protocol's minimiser (`finders/hunt/minimizer.py`) drops each added clue the
-board stays unique without; the board's own clues are never dropped. The
+`unique`, the hunt protocol's minimiser (`minimizer.py`) drops each added
+clue the board stays unique without; the board's own clues are never dropped. The
 one grid left is the target.
 
 A seed that finds nothing ends `Empty(reason)`, the reason opening with its

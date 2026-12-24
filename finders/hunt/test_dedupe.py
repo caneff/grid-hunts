@@ -8,8 +8,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dedupe import D4, IDENTITY, canonical_key
 
-N = 4
-
 
 def flat(rows):
     return tuple(v for row in rows for v in row)

@@ -1,9 +1,9 @@
 """Time one uniqueness proof on two engines: CP-SAT flow and PySAT with lazy
 connectivity cuts (#19). Run by hand, one engine at a time; no gate runs it.
 
-    uv run finders/engine_timing/time_uniqueness.py run --puzzle fillomino \\
+    uv run archive/finders/engine_timing/time_uniqueness.py run --puzzle fillomino \\
         --engine pysat-lazy --progress OUT.jsonl [--limit 600] FIXTURE.json...
-    uv run finders/engine_timing/time_uniqueness.py report OUT.jsonl...
+    uv run archive/finders/engine_timing/time_uniqueness.py report OUT.jsonl...
 
 `run` appends one JSON line per proof to the progress file as it ends, so a
 kill loses nothing; run again with the same file, it skips the fixtures the

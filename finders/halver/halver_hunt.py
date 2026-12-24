@@ -1,6 +1,6 @@
 """The target-grid hunt every line type on halver cells shares (spec #39 #41,
 spec #52 #56): add lines to a board until it has exactly one (digits,
-halvers) solution, then re-read the hit with the backtracking check.
+halvers) solution, then re-read the candidate with the backtracking check.
 
 One seed is the target-grid loop (`finders/hunt/target_loop.py`, #130). It
 ends `Empty` when no line of at most `--max-cells` cells separates the target
@@ -16,10 +16,10 @@ log); a smaller pool ranks less well and is never wrong. On between lines
 cells were the scarce resource (halver_between truths note, section 6); the
 lockout hunt of record did not run out of them (its decision log).
 
-`verify` re-reads a hit with the line type's backtracking check, which
-shares no code with the CP-SAT model: exactly one solution, the hit's own,
+`verify` re-reads a candidate with the line type's backtracking check, which
+shares no code with the CP-SAT model: exactly one solution, the candidate's own,
 and every added line a legal shape. It stops at `--verify-seconds` and then
-refuses the hit with no verdict, never passes it. `record` writes the line
+refuses the candidate with no verdict, never passes it. `record` writes the line
 table and the solution, never the link: `links DIR` mints it, and `summary DIR`
 reads it. `summary DIR` prints the verified hits, or "none found" with the
 seeds, the wall clock ("not recorded" without `ended.json`) and each seed's
@@ -49,7 +49,7 @@ from driver import run
 from halver_rules import Line, Solution, cell_name, line_name, parse_cell
 from hunt_dir import Wording, read_hunt, saved_short_link, summary_layout
 from protocol import Empty, Verdict
-from target_loop import Budget, Hooks, target_loop
+from target_loop import Budget, target_loop
 
 N, BOX = 9, (3, 3)
 # The hunt's end, written when a hunt run returns 0; `summary_lines` reads its
@@ -67,7 +67,8 @@ KNOBS = (
 
 
 class Hit(NamedTuple):
-    """A hit: the added lines in loop order, and the board's one solution."""
+    """A candidate: the added lines in loop order, and the board's one solution.
+    It is a hit once `verify` passes it."""
 
     added: tuple
     solution: Solution
@@ -84,7 +85,7 @@ def best_line(paths, lines, target, second, pool, rng, line_holds, candidates):
     return min((*score(path), path) for path in paths)[-1]
 
 
-class _Seed(Hooks):
+class _Seed:
     def __init__(self, finder, rng):
         self.finder, self.rng = finder, rng
         self.added = list(finder.start)
@@ -179,7 +180,7 @@ class TargetLoopFinder:
     `end` (what a line's ends are called in a record) and `link_doc`.
 
     `start` is lines added before the loop runs, for tests: they are part of
-    every hit's added lines, but `--max-lines` counts only lines added after them."""
+    every candidate's added lines, but `--max-lines` counts only lines added after them."""
 
     symmetry = IDENTITY
     board = ()

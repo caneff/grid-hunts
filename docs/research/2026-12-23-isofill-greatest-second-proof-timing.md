@@ -24,7 +24,7 @@ not-unique verdict.
 Clingo missed the 600 s bar on the first board, so `fresh-1` and `fresh-2`
 were not run on it, and its code is not landed.
 
-## PySAT lazy cuts (`finders/engine_timing/isofill_sat.py` plus greatest lines)
+## PySAT lazy cuts (`archive/finders/engine_timing/isofill_sat.py` plus greatest lines)
 
 A literal per line cell, exactly one true, and a clause per (greatest cell,
 other pair, values) with the greatest cell not above the pair's sum. Flood-fill
@@ -82,7 +82,7 @@ redundant facts, so the ratio is rough.
 
 `second_proof.check` now answers from clingo, one thread, on
 `finders/isofill_greatest/second_proof.lp` (the tuned program above). It
-imports nothing from `sat_model.py` or `finders/engine_timing/`, takes no
+imports nothing from `sat_model.py` or `archive/finders/engine_timing/`, takes no
 domain map, and the greatest-line clauses and the `lazy_search.py` loader
 change #313 added to `engine_timing` are gone with it.
 

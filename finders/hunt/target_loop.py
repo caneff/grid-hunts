@@ -16,7 +16,7 @@ One seed: sample a target, then add one step per `not_unique` check until
 Every solve gets the smaller of `--time-limit` and the seconds the seed has
 left (`Budget`).
 
-The hooks, one object per seed (`Hooks` gives the optional ones' defaults):
+The hooks, one object per seed:
 
 - `sample(limit)`: the target; None when the solve reached `limit`; or an
   `Empty` of the hook's own.
@@ -61,16 +61,6 @@ class Budget:
         if limit < self.time_limit:
             return Empty(f"budget: {self.max_seconds:g} s ran out during {what}")
         return Empty(f"timeout: {what} ({self.time_limit:g} s)")
-
-
-class Hooks:
-    """The optional hooks' defaults: room for every step, no log."""
-
-    def no_space(self, target, second, steps):
-        return None
-
-    def log(self, fields):
-        pass
 
 
 def target_loop(hooks, budget, max_steps, unit):

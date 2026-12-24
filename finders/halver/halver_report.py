@@ -6,9 +6,6 @@ per mark: `held`, `NOT HELD` (with a solution that breaks it) or `TIMEOUT`
 (never read as held). It returns 0 when every mark held, 1 otherwise. A board
 with no solution, or no verdict on its own status, has no mark checked and
 returns 1 with the reason.
-
-`report_marks` is the marks half alone, for a finder whose board is not a
-`HalverModel` (the archived Doppelganger rank check, #128).
 """
 
 from halver_query import holds, uniqueness
@@ -31,30 +28,17 @@ def report(board, marks, time_limit):
         print(f"no mark checked: the board's status is {status}")
         return 1
 
-    return report_marks(
-        marks,
-        lambda mark: holds(board, mark, time_limit=time_limit),
-        mark_name,
-        describe,
-        time_limit,
-    )
-
-
-def report_marks(marks, holds_mark, name_of, describe_solution, time_limit):
-    """Print one line per mark. `holds_mark(mark)` returns a result with a
-    `status` (`held`, `not_held` or `timeout`) and a `counterexample`. Returns
-    0 when every mark held, 1 otherwise; a timeout is never read as held."""
     all_held = True
     for mark in marks:
-        result = holds_mark(mark)
-        name = name_of(mark)
+        result = holds(board, mark, time_limit=time_limit)
+        name = mark_name(mark)
         if result.status == "held":
             print(f"held      {name}")
             continue
         all_held = False
         if result.status == "not_held":
             print(f"NOT HELD  {name}")
-            print(f"  broken by: {describe_solution(result.counterexample)}")
+            print(f"  broken by: {describe(result.counterexample)}")
         else:
             print(f"TIMEOUT   {name} (no verdict in {time_limit:g}s)")
     return 0 if all_held else 1

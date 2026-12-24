@@ -1,7 +1,7 @@
 """Fillomino fixtures for the timing (#19): per seed, a minimal unique clue
 set, and the same set with one clue dropped.
 
-    uv run finders/engine_timing/make_fillomino_fixtures.py OUT_DIR \\
+    uv run archive/finders/engine_timing/make_fillomino_fixtures.py OUT_DIR \\
         [--seeds 3:14] [--side 9] [--limit 600] [--source CHECKOUT]
 
 A seed draws a grid the way `examples/fillomino/generate.py`'s `sample` does

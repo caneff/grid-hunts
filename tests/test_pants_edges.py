@@ -30,7 +30,7 @@ KNOWN_EDGES = [
             "finders/ubahn/test_ubahn_hunt.py",
             "finders/halver_lockout/test_spec_52_e2e.py",
         ],
-        ["finders/hunt/test_minimizer.py", "finders/qqrr/test_model.py"],
+        ["finders/hunt/test_cli_checks.py", "finders/qqrr/test_model.py"],
     ),
     (
         "finders/halver/halver_brute.c",
@@ -45,13 +45,13 @@ KNOWN_EDGES = [
         "finders/ubahn/fixtures/ubahn-8x8-null-bahn.txt",
         "a finder's fixture is data of every Python file in its folder",
         ["finders/ubahn/test_penpa.py"],
-        ["finders/hunt/test_minimizer.py"],
+        ["finders/hunt/test_cli_checks.py"],
     ),
     (
         "finders/hunt/toy_finder.py",
         "test_toy_hunt.py starts it as a subprocess, which no import shows",
         ["finders/hunt/test_toy_hunt.py"],
-        ["finders/hunt/test_minimizer.py"],
+        ["finders/hunt/test_cli_checks.py"],
     ),
     (
         "finders/hunt/render.py",
@@ -61,17 +61,17 @@ KNOWN_EDGES = [
         ["finders/counting_shaded/test_counting_shaded.py"],
     ),
     (
-        "docs/research/2026-10-13-uniqueness-engine-timing/README.md",
+        "docs/research/2026-10-11-u-bahn-hybrid-engine-timing/cpsat.jsonl",
         "a research folder a suite reads by path is a target in "
         "docs/research/BUILD, so a change to it reruns that suite and no other",
-        ["finders/engine_timing/test_time_uniqueness.py"],
         ["finders/ubahn/test_ubahn_time_engines.py"],
+        ["finders/ubahn/test_zero_all.py"],
     ),
     (
         "docs/research/2026-12-13-ubahn-zero-all-given/zero_all.lp",
         "test_zero_all.py starts the research script that reads it",
         ["finders/ubahn/test_zero_all.py"],
-        ["finders/engine_timing/test_time_uniqueness.py"],
+        ["finders/ubahn/test_ubahn_time_engines.py"],
     ),
     (
         "docs/research/counting_shaded/examples-verified.jsonl",
