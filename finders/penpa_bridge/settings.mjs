@@ -4,7 +4,6 @@ const DEFAULTS = {
   cap: 50,
   seconds: 20, // per solver run
   clearFirst: false,
-  tipDrag: true,
   tab: 'solve',
   folded: false,
   docked: false,

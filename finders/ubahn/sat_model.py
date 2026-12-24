@@ -36,7 +36,7 @@ CONFLICTS_PER_SLICE = 2000
 class LazyCuts(Propagator):
     """A lazy check of full assignments: `cuts_of` reads the set of true
     variables and gives back the clauses it breaks, none when it breaks
-    none. `finders/engine_timing/lazy_search.py` builds on it too."""
+    none. `archive/finders/engine_timing/lazy_search.py` builds on it too."""
 
     def __init__(self, cuts_of):
         super().__init__()

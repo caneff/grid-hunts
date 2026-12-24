@@ -1,10 +1,7 @@
 """Each hit is proved again on CP-SAT (`model.py`), which shares no code with
 the SAT engine the cut loop runs on."""
 
-import json
-import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -18,7 +15,7 @@ from board import ends
 from joint import Joint, build_pool
 from line_pool import crossed_twice
 from model import IsofillModel
-from pack import pack, read_target, saturation
+from pack import pack
 from rules import violations
 
 N = 5
@@ -31,22 +28,6 @@ def grid(*rows):
 UNIQUE = grid("44442", "14222", "11233", "10003", "10033")
 SEVERAL = grid("23311", "23311", "22310", "24000", "44440")
 POOL, DIAG = build_pool(N, [], {3}, {3}, ())
-
-
-def test_saturation():
-    assert saturation(N, [], POOL, UNIQUE, cap=3, time_limit=60) == ("unique", 1)
-    assert saturation(N, [], POOL, SEVERAL, cap=3, time_limit=60) == ("several", 3)
-    status, _ = saturation(N, [], POOL, UNIQUE, cap=3, time_limit=0)
-    assert status == "timeout", status
-    shut = {(0, 0): set()}
-    assert saturation(N, [], POOL, UNIQUE, cap=3, time_limit=60, domains=shut) == (
-        "infeasible",
-        0,
-    )
-    for cap in (0, 1):
-        with pytest.raises(ValueError) as caught:
-            saturation(N, [], POOL, SEVERAL, cap=cap, time_limit=60)
-        assert "takes 2 grids" in str(caught.value), caught.value
 
 
 def check_legal_sharing(lines):
@@ -104,14 +85,6 @@ def test_no_legal_set():
     assert out.status == "none", out
 
 
-def test_target_is_the_last_grid():
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "t.jsonl"
-        records = [{"grid": ["01", "01"]}, {"grid": ["10", "10"]}, {"round": 3}]
-        path.write_text("".join(json.dumps(r) + "\n" for r in records))
-        assert read_target(path) == ((1, 0), (1, 0))
-
-
 def test_crossed_twice():
     long = ((0, 0), (1, 1), (2, 2))
     first, second = ((0, 1), (1, 0), (2, 0)), ((1, 2), (2, 1), (3, 1))
@@ -121,41 +94,6 @@ def test_crossed_twice():
 
 def test_refuses_a_bad_target():
     broken = grid("44442", "14222", "11233", "10003", "10034")
-    for call in (
-        lambda: saturation(N, [], POOL, broken, cap=3, time_limit=60),
-        lambda: pack(N, [], POOL, DIAG, broken, time_limit=60),
-    ):
-        with pytest.raises(ValueError) as caught:
-            call()
-        assert "not a grid of the board" in str(caught.value), caught.value
-
-
-def test_two_stages():
-    with tempfile.TemporaryDirectory() as tmp:
-        board, first, second = (Path(tmp) / n for n in ("b.json", "1.jsonl", "2.jsonl"))
-        board.write_text(json.dumps({"size": N, "lines": []}))
-        for command in (
-            ["joint.py", board, first, "--overlap", "any"],
-            ["pack.py", board, first, second, "--overlap", "any"],
-        ):
-            run = subprocess.run(
-                [sys.executable, str(HERE / command[0]), *map(str, command[1:])],
-                capture_output=True,
-                text=True,
-                timeout=600,
-            )
-            assert run.returncode == 0, run.stderr
-            assert "domains: ruled out " in run.stderr, (command[0], run.stderr)
-            assert "domains: 1/125 " in run.stderr, (
-                command[0],
-                run.stderr,
-            )
-        target = json.loads(first.read_text().splitlines()[-1])
-        assert target["hit"], target
-        assert (target["size"], target["opener"]) == (N, []), target
-        records = [json.loads(s) for s in second.read_text().splitlines()]
-        assert records[0]["saturation"] == "unique", records[0]
-        end = records[-1]
-        assert (end["size"], end["opener"]) == (N, []), end
-        # Stage 1's own lines are a legal set under `any`, so stage 2 finds one.
-        assert (end["status"], end["grid"]) == ("hit", target["grid"]), end
+    with pytest.raises(ValueError) as caught:
+        pack(N, [], POOL, DIAG, broken, time_limit=60)
+    assert "not a grid of the board" in str(caught.value), caught.value

@@ -10,7 +10,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 fx=$here/fixtures
 t=$here/timings
-tool=finders/engine_timing/time_uniqueness.py
+tool=archive/finders/engine_timing/time_uniqueness.py
 for engine in pysat-lazy cpsat; do
   uv run $tool run --puzzle isofill --engine $engine --limit 600 \
     --progress "$t/isofill-$engine.jsonl" "$fx"/isofill-*.json

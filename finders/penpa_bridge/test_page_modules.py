@@ -13,7 +13,6 @@ SUITES = (
     HERE / "card.test.mjs",
     HERE / "settings.test.mjs",
     HERE / "genre_pick.test.mjs",
-    HERE / "tipdrag.test.mjs",
     HERE.parent / "ubahn" / "thermo_page.test.mjs",
 )
 
