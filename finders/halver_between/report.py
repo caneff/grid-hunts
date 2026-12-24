@@ -33,9 +33,11 @@ def main(argv):
     args = parser.parse_args(argv)
     try:
         try:
-            board = rules.RuleModel(rules.load_lines(HERE / "board.json"))
-        except (OSError, ValueError, KeyError) as error:
+            # load_lines names the path in its own ValueError.
+            lines = rules.load_lines(HERE / "board.json")
+        except (OSError, KeyError) as error:
             raise ValueError(f"{HERE / 'board.json'}: {error}") from error
+        board = rules.RuleModel(lines)
         marks = load_marks(args.marks, board.n)
     except ValueError as error:
         print(f"report.py: {error}", file=sys.stderr)

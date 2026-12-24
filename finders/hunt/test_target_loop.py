@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from protocol import Empty
-from target_loop import Budget, Found, Hooks, target_loop
+from target_loop import Budget, Found, target_loop
 
 
 class Clock:
@@ -28,7 +28,7 @@ class Check(NamedTuple):
 TARGET, OTHER = "target", "other"
 
 
-class Fake(Hooks):
+class Fake:
     def __init__(self, clock, finish_at=3, check_cost=0.0, statuses=None):
         self.clock, self.finish_at, self.check_cost = clock, finish_at, check_cost
         self.statuses = statuses or {}

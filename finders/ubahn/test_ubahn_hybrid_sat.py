@@ -212,7 +212,7 @@ def test_4x4_no_condition_the_brute_force_counts_18():
             cap=1,
             time_limit=TIME_LIMIT,
         )
-    assert "off the board" in str(caught.value), (
+    assert "is off the" in str(caught.value), (
         f"{engine}: a circle on an icon cell is refused"
     )
 

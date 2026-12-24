@@ -4,8 +4,9 @@
 # rather than catch a bug: ANN, E501, E701/E702 (the compact one-liner style),
 # S101.
 #
-# No `ty`: the scripts load their neighbours through a runtime sys.path.insert
-# ty cannot follow.
+# No `ty` in the gate by choice (ADR 0001): `ty` can resolve the scripts'
+# runtime sys.path.insert imports (`--extra-search-path`, one run per finder
+# folder), but one-off hunts gain little from a type checker.
 line-length = 88
 
 extend-exclude = ["archive"]
@@ -15,9 +16,9 @@ select = ["F", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "PTH", "RUF"]
 
 # finders/qqrr/hunt: the hunt drivers keep their run-time shape, so results
 # stay reproducible; only style rules that would rewrite them are waived, not
-# the pyflakes, import, B905 or RUF059 checks.
+# the pyflakes, import, B905, PERF401, RUF005 or RUF059 checks.
 [lint.per-file-ignores]
-"finders/qqrr/hunt/*.py" = ["SIM115", "PTH", "PERF401", "RUF001", "RUF005"]
+"finders/qqrr/hunt/*.py" = ["SIM115", "PTH", "RUF001"]
 "tests/pants_prelude.py" = ["F821"]
 
 # docs/research holds one-off hunt and setting scripts, kept as they ran beside

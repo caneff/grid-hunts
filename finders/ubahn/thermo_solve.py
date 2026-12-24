@@ -44,6 +44,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 # isort: split
 import network
+from hybrid import STRIP_ORDER
+from penpa import MARGIN
 
 GENRE = "ubahn-slow-thermo"
 PROGRAM = HERE / "thermo.lp"
@@ -51,9 +53,7 @@ NETWORK_PROGRAM = HERE / "network.lp"
 # Every program file the solver loads, watched by the bridge receiver.
 PROGRAMS = (NETWORK_PROGRAM, PROGRAM)
 PAGE_MODULE = HERE / "thermo_page.mjs"
-MARGIN = 2
-STRIP_KINDS = (network.CROSS, network.BRANCH, network.STRAIGHT, network.TURN)
-STRIPS = len(STRIP_KINDS)
+STRIPS = len(STRIP_ORDER)
 COUNT_CAP = 50
 TIME_LIMIT = 20.0
 STOP_POLL = 0.05
@@ -78,9 +78,9 @@ class Board:
         x, y = index % self.nx0, index // self.nx0
         g = self.g
         if MARGIN <= x < g and g <= y < g + self.rows:
-            return ("r", y - g, STRIP_KINDS[x - MARGIN])
+            return ("r", y - g, STRIP_ORDER[x - MARGIN])
         if g <= x < g + self.cols and MARGIN <= y < g:
-            return ("c", x - g, STRIP_KINDS[y - MARGIN])
+            return ("c", x - g, STRIP_ORDER[y - MARGIN])
         return None
 
     def grid_cell(self, index):
@@ -116,15 +116,13 @@ def _atom(board, i):
 
 def _facts(board, thermos, givens, marks=(), mark_lines=()):
     out = [f"grid({r},{c})." for r in range(board.rows) for c in range(board.cols)]
-    for r in range(board.rows):
-        for c in range(board.cols):
-            if c + 1 < board.cols:
-                out.append(f"edge({r},{c},{r},{c + 1}).")
-            if r + 1 < board.rows:
-                out.append(f"edge({r},{c},{r + 1},{c}).")
+    out += [
+        f"edge({r},{c},{r2},{c2})."
+        for (r, c), (r2, c2) in network.all_edges(board.rows, board.cols)
+    ]
     out += [f"line(r,{r})." for r in range(board.rows)]
     out += [f"line(c,{c})." for c in range(board.cols)]
-    out += [f"strip({k})." for k in STRIP_KINDS]
+    out += [f"strip({k})." for k in STRIP_ORDER]
     for t, cells in enumerate(thermos):
         out.append(f"switch(t({t})).")
         for a, b in pairwise(cells):

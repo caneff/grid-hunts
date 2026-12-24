@@ -12,6 +12,7 @@ A line is a `Line`: two ends and its body cells in path order. Cells are
 (row, column) from 0; reports use the rNcM form.
 """
 
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -73,8 +74,10 @@ def parse_cell(name, n=None):
     given, or anything else that is no rNcM name."""
     if not isinstance(name, str):
         raise ValueError(f"no cell {name!r}: a cell is named rNcM")
-    row, col = name.lower().removeprefix("r").split("c")
-    row, col = int(row), int(col)
+    named = re.fullmatch(r"r(\d+)c(\d+)", name.lower())
+    if named is None:
+        raise ValueError(f"no cell {name!r}: a cell is named rNcM")
+    row, col = int(named[1]), int(named[2])
     if row < 1 or col < 1 or (n is not None and max(row, col) > n):
         board = "" if n is None else f" on a {n}x{n} board"
         raise ValueError(f"no cell {name}{board}")

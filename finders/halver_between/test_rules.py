@@ -105,6 +105,13 @@ def test_parse_cell_refuses_row_0_on_the_default_board():
     assert "r0c1" in str(caught.value), caught.value
 
 
+def test_parse_cell_refuses_a_name_that_is_not_rNcM():
+    for bad in ("r5", "5c5", "c5", "r5c", "rc", "r5c5c5", ""):
+        with pytest.raises(ValueError) as caught:
+            parse_cell(bad, 9)
+        assert repr(bad) in str(caught.value), caught.value
+
+
 def test_parse_cell_refuses_a_cell_that_is_no_string():
     # A cell that is no string (a marks file's `"cell": 5`) is a ValueError too,
     # so a report refuses it with exit 2, never 1.

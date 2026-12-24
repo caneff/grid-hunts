@@ -1,14 +1,9 @@
 """The joint search: the target grid and its new lines drawn together, on one
 SAT model, so every second grid found constrains every later target.
 
-    uv run finders/isofill_greatest/joint.py BOARD OUT.jsonl [--size N]
-        [--sizes 3] [--diagonal 3] [--share-ends] [--overlap ends]
-        [--domains FILE] [--batch 10] [--rounds K] [--time-limit S]
-
-Each second grid G a check finds (and, under `--relabel`, each relabeling of
-G the base lines allow) adds one clause: some switched-on line fails on G.
-The clauses do not depend on the target, so nothing is thrown away between
-targets. A G no candidate line breaks forces the target to G. An
+Each second grid G a check finds adds one clause: some switched-on line fails
+on G. The clauses do not depend on the target, so nothing is thrown away
+between targets. A G no candidate line breaks forces the target to G. An
 unsatisfiable draw is a proof for the pool: no target and lines from it make
 the board unique.
 
@@ -26,9 +21,6 @@ The draw does not minimise the number of lines: more lines break more
 grids, and the hit is shrunk afterwards.
 """
 
-import argparse
-import json
-import random
 import sys
 import time
 from pathlib import Path
@@ -41,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 # isort: split
-from board import cell_name, drawn, ends, read_board
+from board import ends
 from domains import board_domains
 from line_pool import (
     class_killers,
@@ -85,11 +77,11 @@ class Joint:
         self.forced = None
         self.clauses = 0
 
-    def add(self, grid, relabel=True):
-        """`grid`, and with `relabel` its relabelings, as draw clauses.
-        False when an unbreakable grid forces a target that contradicts one
-        forced before (the draw is then unsatisfiable)."""
-        grids, fails = class_killers(self.pool, grid, self.lines, relabel)
+    def add(self, grid):
+        """`grid` as a draw clause. False when an unbreakable grid forces a
+        target that contradicts one forced before (the draw is then
+        unsatisfiable)."""
+        grids, fails = class_killers(self.pool, grid)
         for r in range(len(grids)):
             packed = grids[r].tobytes()
             if packed in self.seen:
@@ -271,7 +263,6 @@ def search(
     time_limit,
     batch=10,
     log=lambda record: None,
-    relabel=False,
     trade_cuts=False,
     shrink=True,
 ):
@@ -299,7 +290,7 @@ def search(
                 if all(holds([g[r][c] for r, c in pool[i]]) for i in chosen)
             ]
             for g in local:
-                joint.add(g, relabel=False)
+                joint.add(g)
             if live:
                 log(
                     {
@@ -331,7 +322,7 @@ def search(
             return Outcome("hit", rnd, target, tuple(kept), len(chosen))
         t0 = time.monotonic()
         for g in found:
-            joint.add(g, relabel)
+            joint.add(g)
         log(
             {
                 "round": rnd,
@@ -349,107 +340,3 @@ def search(
             }
         )
     return Outcome("rounds", rounds)
-
-
-def main(argv):
-    p = argparse.ArgumentParser()
-    p.add_argument("board", type=Path, nargs="?")
-    p.add_argument("out", type=Path)
-    p.add_argument("--size", type=int, help="an empty board of this size, no BOARD")
-    add_pool_args(p)
-    p.add_argument("--batch", type=int, default=10)
-    p.add_argument("--rounds", type=int, default=100000)
-    p.add_argument("--time-limit", type=float, default=600.0)
-    p.add_argument(
-        "--relabel",
-        action="store_true",
-        help="add each second grid's relabelings too (memory: on a 6x6 with"
-        " 2,087 lines, 515k clauses and 11 GB by round 78); without, a"
-        " relabeling that matters comes back from the check",
-    )
-    p.add_argument("--seed", type=int, default=0, help="random first phases")
-    p.add_argument(
-        "--trades",
-        action="store_true",
-        help="add each drawn target's valid two-cell trades as cuts",
-    )
-    p.add_argument(
-        "--min-lines",
-        type=int,
-        help="at least this many chosen lines (the draw alone takes few)",
-    )
-    p.add_argument(
-        "--max-short",
-        type=int,
-        help="at most this many chosen lines of three cells",
-    )
-    p.add_argument(
-        "--triangle",
-        type=int,
-        help="at least this many chosen lines wholly northwest of the"
-        " r1c7-r7c1 diagonal (row + column at most 7), each holding a 3",
-    )
-    a = p.parse_args(argv)
-    if a.size:
-        n, lines = a.size, []
-    else:
-        n, lines = read_board(a.board)
-    pool, diag, domains = pool_and_domains(a, n, lines)
-    out = a.out.open("a")
-
-    def log(rec):
-        out.write(json.dumps(rec) + "\n")
-        out.flush()
-        print(json.dumps(rec)[:300], flush=True)
-
-    t0 = time.monotonic()
-    joint = Joint(n, lines, pool, diag, a.overlap, domains)
-    steer(joint, a.min_lines, a.max_short, a.triangle)
-    if a.seed:
-        seed_phases(joint, random.Random(a.seed))
-    log(
-        {
-            "start": True,
-            "n": n,
-            "pool": len(pool),
-            "clauses": joint.clauses,
-            "build_s": round(time.monotonic() - t0, 1),
-        }
-    )
-    end = search(
-        joint,
-        lines,
-        rounds=a.rounds,
-        time_limit=a.time_limit,
-        batch=a.batch,
-        log=log,
-        relabel=a.relabel,
-        trade_cuts=a.trades,
-    )
-    if end.status == "hit":
-        log(
-            {
-                "hit": True,
-                "round": end.round,
-                "size": n,
-                "opener": [[cell_name(c) for c in line] for line in lines],
-                "lines": [[cell_name(c) for c in drawn(pool[i])] for i in end.chosen],
-                "drawn_lines": end.drawn,
-                "grid": ["".join(map(str, r)) for r in end.grid],
-            }
-        )
-    elif end.status == "none":
-        log(
-            {
-                "round": end.round,
-                "proof": "no target and lines from this pool are unique",
-                "forced": joint.forced is not None,
-            }
-        )
-    elif end.status == "timeout":
-        log({"round": end.round, "timeout": end.what, "lines": end.drawn})
-    out.close()
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

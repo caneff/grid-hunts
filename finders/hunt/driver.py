@@ -12,7 +12,7 @@ resume under a different `--out`, `--seeds`, `--no-verify` or
     uv run finders/hunt/toy_render_finder.py render DIR
 
 `--no-verify` defers `finder.verify` to `hunt verify DIR` (#489); a verdict
-line may carry `verified_record`, what `verify` changed in the hit (#316). A resume
+line may carry `verified_record`, what `verify` changed in the record (#316). A resume
 that may change examples.jsonl deletes verified.jsonl. `--workers` (default
 3) and the 1-minute load gate (refuses above 24 unless `--force-load`) are
 box knobs (#488).

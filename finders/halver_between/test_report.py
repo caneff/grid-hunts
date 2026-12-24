@@ -35,12 +35,12 @@ sys.path.insert(0, str(HERE.parent / "halver"))
 
 # isort: split
 import contextlib
+import importlib.util
 import io
+import types
 
-from halver_report import report_marks
-from halver_rules import MarkCheck, mark_name
-
-timed = [{"kind": "digit", "cell": "r1c1", "digit": 5}]
+import halver_report
+from halver_rules import MarkCheck
 
 
 def test_the_report_answers_each_question():
@@ -107,10 +107,35 @@ def test_bad_marks_files_are_refused():
     refused('[{"kind": "digit", "cell": 5, "digit": 5}]', "no cell 5")
     refused('[{"kind": "digit", "cell": null, "digit": 5}]', "no cell None")
 
+
+def test_a_mark_that_times_out_is_not_held(monkeypatch):
+    monkeypatch.setattr(
+        halver_report,
+        "uniqueness",
+        lambda board, time_limit: types.SimpleNamespace(status="unique"),
+    )
+    monkeypatch.setattr(
+        halver_report, "holds", lambda board, mark, time_limit: MarkCheck("timeout")
+    )
+    board = types.SimpleNamespace(lines=[None])
+    marks = [{"kind": "digit", "cell": "r1c1", "digit": 5}]
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
-        code = report_marks(timed, lambda m: MarkCheck("timeout"), mark_name, str, 5)
-    assert printed.getvalue() == "TIMEOUT   r1c1 = 5 (no verdict in 5s)\n", (
-        printed.getvalue()
-    )
+        code = halver_report.report(board, marks, 5)
+    assert printed.getvalue() == (
+        "L1-L1: unique\nTIMEOUT   r1c1 = 5 (no verdict in 5s)\n"
+    ), printed.getvalue()
     assert code == 1, code
+
+
+def test_a_refused_board_names_its_path_once(tmp_path, capsys):
+    spec = importlib.util.spec_from_file_location("between_report", REPORT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.HERE = tmp_path
+    (tmp_path / "board.json").write_text(
+        json.dumps({"puzzle": {"cells": [None] * 81, "constraints": []}})
+    )
+    assert module.main([]) == 2
+    err = capsys.readouterr().err
+    assert err.count("board.json") == 1, err

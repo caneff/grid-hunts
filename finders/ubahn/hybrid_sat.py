@@ -267,9 +267,8 @@ def rules(conditions):
     clauses += _chocolate(odd)
     clauses += _banana(odd)
     clauses += _battenberg(odd, conditions.battenberg, conditions.battenberg_only)
+    hybrid.check_circles(circles, rows, cols, conditions.blank_strip)
     for circle in sorted(circles):
-        if circle not in odd:
-            raise ValueError(f"circle off the board: {circle}")
         value = count.get(circle) or _kind_value(pool, clauses, kind, circle, true)
         _add_circle(pool, clauses, odd, value, circle, true)
     if exactly is not None:

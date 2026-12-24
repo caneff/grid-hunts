@@ -102,19 +102,15 @@ class IsofillModel:
             tuple(solution[cell_name((r, c))] for c in range(n)) for r in range(n)
         )
 
-    def _copy(self, hint):
+    def _copy(self):
         m = self.model.clone()
         m.ClearHints()
         x = {p: m.GetIntVarFromProtoIndex(v.Index()) for p, v in self.x.items()}
-        if hint is not None:
-            for (r, c), var in x.items():
-                m.AddHint(var, hint[r][c])
         return m, x
 
-    def check(self, time_limit=10.0, hint=None):
-        """The five-status uniqueness of the grid, on one CP-SAT worker.
-        `hint`, a grid, warm-starts both solves and changes no verdict."""
-        m, x = self._copy(hint)
+    def check(self, time_limit=10.0):
+        """The five-status uniqueness of the grid, on one CP-SAT worker."""
+        m, x = self._copy()
         status, solutions = query.unique_on(
             m, {cell_name(p): v for p, v in x.items()}, time_limit
         )
