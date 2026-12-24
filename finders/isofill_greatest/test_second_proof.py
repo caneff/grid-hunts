@@ -123,7 +123,6 @@ def test_a_cut_off_run_is_timeout():
     assert second_proof.check(10, [], time_limit=0.001).status == "timeout"
 
 
-
 def test_a_cut_off_run_holding_two_grids_is_not_unique(monkeypatch):
     two = (((0,),), ((1,),))
     monkeypatch.setattr(second_proof, "grids", lambda *a: (list(two), False))
