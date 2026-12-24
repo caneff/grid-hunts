@@ -103,8 +103,18 @@ the facts the board does not finish in 600 s, so they stay. The 2,808 grids at
 4x4 are still all found with them (`test_second_proof.py`, checked against
 a solver-free tiling of the board).
 
-### Boards not timed
+### The shipped check on all three boards
 
-`fresh-1` and `fresh-2` (two fresh hits on the same opener) were not made:
-`isofill_finder.py`'s driver refused to start both times, "1-minute load 32
-(34.9) is above 24", and `--force-load` was not used. They are not timed here.
+`second_proof.check`, one thread, 600 s limit; the fresh boards are two hits of
+`isofill_finder.py --no-verify` on the same opener (seeds 11 to 16, the first
+two records; their lines and grids are not published). "Witness" is whether
+the grid clingo returned is the hit's own grid.
+
+| board | status | seconds | witness | load at start |
+| --- | --- | --- | --- | --- |
+| hit-1800 | unique | 27.7 | not compared (the hit's grid was not kept) | about 30 |
+| fresh-1 | unique | 44.3 | the hit's | 9 |
+| fresh-2 | unique | 12.8 | the hit's | 9 |
+
+All three finish well inside 600 s. The two fresh boards were not timed
+without the redundant facts, since `hit-1800` already settles it.
