@@ -18,13 +18,15 @@ from verified_io import example_records, example_verdicts
 class HuntRead(NamedTuple):
     """A hunt's run.json, its `seed_done` events, and its examples split by
     verdict: `hits` passed `verify`, `unchecked` await it, `rejected` pairs
-    each refused record with the reason."""
+    each refused record with the reason. `seeds` maps each record, as
+    `json.dumps(record, sort_keys=True)`, to the seed that found it."""
 
     run: dict
     events: list
     hits: list
     unchecked: list
     rejected: list
+    seeds: dict = {}
 
 
 def read_hunt(out):
@@ -36,12 +38,18 @@ def read_hunt(out):
     found = example_verdicts(out, run["argv"], examples)
     shown = example_records(out, examples)
     verdicts = list(zip(shown, found, strict=True))
+    found_by = [e["seed"] for e in events if e["outcome"] == "example"]
+    seeds = {
+        json.dumps(record, sort_keys=True): seed
+        for record, seed in zip(shown, found_by, strict=True)
+    }
     return HuntRead(
         run,
         events,
         [r for r, v in verdicts if v == "hit"],
         [r for r, v in verdicts if v == "unchecked"],
         [(r, v) for r, v in verdicts if v not in ("hit", "unchecked")],
+        seeds,
     )
 
 
@@ -132,7 +140,7 @@ def summary_layout(hunt, wording):
     counts, each non-finding seed's reason, then the hit, unchecked and
     rejected records as `wording` words them. The verify hint is the driver's
     `verify DIR` whoever words the rest."""
-    run, events, hits, unchecked, rejected = hunt
+    run, events, hits, unchecked, rejected = hunt[:5]
     span = seed_span(events)
     tail = wording.tail(run)
     if hits:
