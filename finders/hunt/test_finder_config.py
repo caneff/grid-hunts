@@ -17,7 +17,7 @@ def config_hunt(out, seeds, *extra):
 from protocol import Empty
 
 
-def test_fresh_hunt_with_a_finder_config_exits_0():
+def test_a_finder_config_is_recorded_and_a_changed_one_refuses_the_resume():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = config_hunt(out, "0:40", "--parity", "odd")

@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import brute
 import network
 import sat_model
-from cli_checks import read_jsonl, run_cli
+from cli_checks import read_jsonl, run_cli, write_example_progress
 from dedupe import canonical_key
 from ortools.sat.python import cp_model
 from ubahn_finder import Candidate, UbahnFinder
@@ -213,13 +213,7 @@ def test_prove_a_unique_network_with_no_cp_sat():
         (out / "examples.jsonl").write_text(
             "".join(json.dumps(rec) + "\n" for _, rec, _, _ in cases)
         )
-        (out / "progress.jsonl").write_text(
-            "".join(
-                json.dumps({"event": "seed_done", "seed": k, "outcome": "example"})
-                + "\n"
-                for k in range(len(cases))
-            )
-        )
+        write_example_progress(out, len(cases))
         r = run_cli(FINDER, "verify", str(out))
         assert r.returncode == 0, f"hunt verify exits 0 (stderr: {r.stderr[-500:]})"
         _, verdicts = read_verified(out / "verified.jsonl")
@@ -252,10 +246,7 @@ def test_prove_a_unique_network_with_no_cp_sat():
             (out / "examples.jsonl").write_text(
                 json.dumps({**record(good), **damage}) + "\n"
             )
-            (out / "progress.jsonl").write_text(
-                json.dumps({"event": "seed_done", "seed": 0, "outcome": "example"})
-                + "\n"
-            )
+            write_example_progress(out)
             r = run_cli(FINDER, "verify", str(out))
             assert (
                 r.returncode == 2
@@ -286,7 +277,7 @@ def test_bad_flags_are_refused_exit_2():
             )
 
 
-def test_a_2x8_hunt_exits_0_stderr():
+def test_a_2x8_hunt_dedupes_on_a_non_square_board():
     with tempfile.TemporaryDirectory() as d:
         # 2x8 has 16 cells, a square's count: D4 would take it for a 4x4.
         out = Path(d) / "hunt"

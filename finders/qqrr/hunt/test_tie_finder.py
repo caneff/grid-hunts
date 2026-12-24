@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "finders" / "hunt"))
-from cli_checks import run_cli
+from cli_checks import check_refusal, read_jsonl, run_cli, write_example_progress
 from verified_io import read_verified
 
 HERE = Path(__file__).resolve().parent
@@ -36,7 +36,7 @@ def record(grid, **over):
     return rec
 
 
-def test_hunt_verify_exits_0():
+def test_verify_says_why_each_bad_record_fails():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d)
         cases = [
@@ -82,13 +82,7 @@ def test_hunt_verify_exits_0():
         (out / "examples.jsonl").write_text(
             "".join(json.dumps(rec) + "\n" for _, rec, _, _ in cases)
         )
-        (out / "progress.jsonl").write_text(
-            "".join(
-                json.dumps({"event": "seed_done", "seed": k, "outcome": "example"})
-                + "\n"
-                for k in range(len(cases))
-            )
-        )
+        write_example_progress(out, len(cases))
         # The tie finder is stateful: a real hunt saves state.json after each
         # seed, and a hunt directory without it reads as no seed done yet.
         (out / "state.json").write_text(
@@ -108,7 +102,7 @@ def test_hunt_verify_exits_0():
                 assert part in v.get("reason", ""), f"verify: {name} says why ({part})"
 
 
-def test_a_hunt_capped_at_5_s_exits_0():
+def test_a_timed_out_seed_is_empty_and_another_timeout_refuses_the_resume():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         args = ["--out", str(out), "--seeds=0:1", "--workers", "1"]
@@ -130,16 +124,17 @@ def test_a_hunt_capped_at_5_s_exits_0():
             "timeout": 5.0,
             "q34": True,
         }, "run.json records the finder's config"
-        events = [
-            json.loads(line)
-            for line in (out / "progress.jsonl").read_text().splitlines()
-        ]
+        events = read_jsonl(out / "progress.jsonl")
         assert [(e["outcome"], e.get("empty_reason")) for e in events] == [
             ("empty", "timeout")
         ], "the capped seed is empty with reason timeout"
 
         r = run_cli(FINDER, *args, *config, "--timeout", "9")
-        assert r.returncode == 2, "resuming under another timeout refuses"
+        check_refusal(
+            "resuming under another timeout",
+            r,
+            "finder config differs from the recorded run",
+        )
 
 
 def test_a_hunt_missing_hunt_corner_timeout_refuses_exit_2():
@@ -159,11 +154,11 @@ def test_a_hunt_with_a_window_off_the_board_refuses_exit_2():
         out = Path(d) / "hunt"
         flags = ["--hunt", "r1c5", "--corner", "bl", "--timeout", "1", "--ten", "r9c9"]
         r = run_cli(FINDER, "--out", str(out), "--seeds=0:1", *flags)
-        assert r.returncode == 2, "a hunt with a window off the board refuses (exit 2)"
+        check_refusal("a window off the board", r, "invalid choice: 'r9c9'")
         assert not (out / "run.json").exists(), "the refused hunt wrote no run.json"
 
 
-def test_the_first_run_over_the_source_with_the_lower_grid_exits():
+def test_warm_from_drops_a_cut_last_line_and_refuses_a_bad_source():
     with tempfile.TemporaryDirectory() as d:
         flags = ["--hunt", "r1c5", "--ten", "r7c7", "--corner", "bl", "--timeout", "1"]
         flags += ["--seeds=0:1", "--q34"]
@@ -202,8 +197,10 @@ def test_the_first_run_over_the_source_with_the_lower_grid_exits():
         )
         (src / "examples.jsonl").write_text(good)
         r = run_cli(FINDER, "--out", out, *flags, "--warm-from", str(src))
-        assert r.returncode == 2, (
-            "resuming after the warm source lost a lower grid refuses"
+        check_refusal(
+            "resuming after the warm source lost a lower grid",
+            r,
+            "finder config differs from the recorded run",
         )
         src = Path(d) / "torn"
         src.mkdir()

@@ -11,34 +11,16 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dedupe import D4
 from driver import run
-from protocol import Verdict
+from toy_finder import ToyFinder
 
-SIDE = 4
 SLEEP_SECONDS = 0.01
 
 
-class SlowToyFinder:
-    symmetry = D4
-
+class SlowToyFinder(ToyFinder):
     def propose(self, rng):
         time.sleep(SLEEP_SECONDS)
-        return tuple(rng.randint(0, 1) for _ in range(SIDE * SIDE))
-
-    def verify(self, candidate):
-        shaded = sum(candidate)
-        ok = shaded % 2 == 0
-        return Verdict(ok=ok, reason="" if ok else "odd shaded-cell count")
-
-    def record(self, candidate):
-        return {"grid": list(candidate)}
-
-    def key(self, candidate):
-        return candidate
-
-    def candidate_from_record(self, record):
-        return tuple(record["grid"])
+        return super().propose(rng)
 
 
 if __name__ == "__main__":

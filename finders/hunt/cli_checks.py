@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from subprocess_env import success_env
@@ -32,4 +33,43 @@ def run_cli(script, *args, env=None):
         capture_output=True,
         text=True,
         env=success_env(env),
+    )
+
+
+def seed_done(out):
+    """The seeds whose `seed_done` event `out`'s progress.jsonl holds so far."""
+    return [
+        e["seed"]
+        for e in read_jsonl(Path(out) / "progress.jsonl", missing_ok=True)
+        if e.get("event") == "seed_done"
+    ]
+
+
+def kill_partway(out, script, *args, min_done=3):
+    """Start `script args` (which names `--out out`), SIGKILL it once `min_done`
+    seeds are done, or after 20 s. The finder must sleep per seed
+    (toy_slow_finder.py) or the hunt can finish before the kill lands."""
+    proc = subprocess.Popen(
+        [sys.executable, str(script), *map(str, args)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=success_env(),
+    )
+    stop = time.time() + 20
+    while time.time() < stop and proc.poll() is None:
+        if len(seed_done(out)) >= min_done:
+            break
+        time.sleep(0.005)
+    proc.kill()
+    proc.wait(timeout=10)
+
+
+def write_example_progress(out, count=1):
+    """Write the progress.jsonl a hunt of `count` seeds that each found an
+    example leaves, for a test that types `examples.jsonl` out by hand."""
+    (Path(out) / "progress.jsonl").write_text(
+        "".join(
+            json.dumps({"event": "seed_done", "seed": k, "outcome": "example"}) + "\n"
+            for k in range(count)
+        )
     )

@@ -37,7 +37,7 @@ def test_mint_shortens_the_encoded_link():
     assert sent == [encode_link(DOC)], sent
 
 
-def test_fake_mint_never_reaches_the_network():
+def test_fake_mint_never_reaches_the_network_and_restores_the_environment():
     short_link.shorten_link = lambda link: (_ for _ in ()).throw(
         AssertionError("the network was reached")
     )
@@ -49,9 +49,6 @@ def test_fake_mint_never_reaches_the_network():
             assert short_link.mint(DOC) == link
             assert short_link.mint(OTHER) != link
             assert short_link.fake_doc(tmp, link) == DOC
+        assert short_link.FAKE_DIR_ENV not in os.environ
     finally:
         short_link.shorten_link = real
-
-
-def test_fake_mint_leaves_the_environment_clean():
-    assert short_link.FAKE_DIR_ENV not in os.environ

@@ -24,7 +24,7 @@ import hybrid_sat
 import network
 import pytest
 import time_bananas
-from cli_checks import run_cli
+from cli_checks import read_jsonl, run_cli
 
 pytestmark = pytest.mark.slow
 
@@ -210,10 +210,7 @@ def hunt(d, name, *flags, seeds=6):
     assert r.returncode == 0, f"{name}: the hunt exits 0 (stderr: {r.stderr[-500:]})"
     progress = (out / "progress.jsonl").read_text().splitlines()
     return (
-        [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-        ],
+        read_jsonl(out / "examples.jsonl"),
         [
             e.get("empty_reason")
             for e in map(json.loads, progress)

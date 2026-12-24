@@ -335,8 +335,10 @@ def test_the_engine_timing_tool():
             "| 6x6 | pysat-lazy | 3 | 3 | 0 | 0 | 3 |" in text
             and text.count("| 6x6 |") == 1
         ), "report: the rerun is one row of three seeds"
-        code, _, _ = cli(*run_lazy, "--case", "6x6", "--seeds", "0:3", "--timeout", "5")
-        assert code == 2 and solve_lines(lazy) == 3, (
+        code, _, err = cli(
+            *run_lazy, "--case", "6x6", "--seeds", "0:3", "--timeout", "5"
+        )
+        assert code == 2 and "at a limit of" in err and solve_lines(lazy) == 3, (
             "run: a file that holds the case at another limit is refused"
         )
 
@@ -471,10 +473,12 @@ def test_the_engine_timing_tool():
             asked("cpsat", 1),
             {"stopped": {"engine": "cpsat", "case": "8x8"}},
         )
-        code, text, _ = cli("report", odd)
-        assert code == 2 and "| 8x8 |" not in text, (
-            "report: a line of an unknown kind is refused, never read as a cap"
-        )
+        code, text, err = cli("report", odd)
+        assert (
+            code == 2
+            and "no progress line is a 'stopped'" in err
+            and "| 8x8 |" not in text
+        ), "report: a line of an unknown kind is refused, never read as a cap"
 
     against = time_engines.report(TALLY, "pysat-lazy")
     for name, row in {
@@ -520,8 +524,8 @@ def test_the_engine_timing_tool():
             "report: without --against the bar is read against the first base "
             "engine the files hold, here pysat-lazy"
         )
-        code, text, _ = cli("report", str(RECORD / "pysat-propagator.jsonl"))
-        assert code == 2, (
+        code, text, err = cli("report", str(RECORD / "pysat-propagator.jsonl"))
+        assert code == 2 and "name the engine to read against" in err, (
             "report: files holding no base engine and no --against are refused"
         )
         record_files = [*map(str, sorted(RECORD.glob("*.jsonl")))]

@@ -9,8 +9,6 @@ Its time on one core is in the decision log. The gate's
 recorded hit, without a hunt.
 """
 
-import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -25,18 +23,13 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import hunt
 import rules
 import short_link
-from subprocess_env import success_env
+from cli_checks import read_jsonl, run_cli
 
 SCRIPT = HERE / "hunt.py"
 
 
 def run(*argv):
-    return subprocess.run(
-        ["uv", "run", str(SCRIPT), *argv],
-        capture_output=True,
-        text=True,
-        env=success_env(),
-    )
+    return run_cli(SCRIPT, *argv)
 
 
 pytestmark = pytest.mark.slow
@@ -52,18 +45,11 @@ def test_the_hunt_records_unique_boards():
         assert result.returncode == 0, result.stderr
         for name in ("run.json", "summary.json", "progress.jsonl", "examples.jsonl"):
             assert (out / name).exists(), name
-        (event,) = [json.loads(line) for line in (out / "progress.jsonl").open()]
+        (event,) = read_jsonl(out / "progress.jsonl")
         assert event["outcome"] == "example", event
-        (record,) = [json.loads(line) for line in (out / "examples.jsonl").open()]
+        (record,) = read_jsonl(out / "examples.jsonl")
 
-        finder = hunt.HalverBetweenFinder(
-            max_cells=8,
-            pool=20,
-            time_limit=30.0,
-            max_lines=40,
-            max_seconds=120.0,
-            verify_seconds=600.0,
-        )
+        finder = hunt.HalverBetweenFinder(**hunt.DEFAULTS)
         hit = finder.candidate_from_record(record)
         assert hit.added, record
         assert "link" not in record, record
@@ -105,7 +91,7 @@ def test_the_hunt_records_unique_boards():
         none = Path(tmp) / "none"
         result = run("--out", str(none), "--seeds", "0:2", "--time-limit", "1e-6")
         assert result.returncode == 0, result.stderr
-        events = [json.loads(line) for line in (none / "progress.jsonl").open()]
+        events = read_jsonl(none / "progress.jsonl")
         assert [e["outcome"] for e in events] == ["empty", "empty"], events
         assert all(e["empty_reason"].startswith("timeout") for e in events), events
         summary = run("summary", str(none))

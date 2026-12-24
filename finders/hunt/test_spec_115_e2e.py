@@ -12,7 +12,6 @@ sudokumaker.app.
 import fcntl
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -20,13 +19,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from cli_checks import check_refusal, read_jsonl, run_cli
+from cli_checks import check_refusal, kill_partway, read_jsonl, run_cli, seed_done
 from dedupe import D4
 from driver import run
 from protocol import Verdict
 from render import GridCanvas
 from short_link import fake_mint
-from subprocess_env import success_env
 
 SIDE = 4
 SEEDS = 40
@@ -84,39 +82,6 @@ def cli(*args, env=None):
     return run_cli(__file__, AS_FINDER, *args, env=env)
 
 
-def seed_done(out):
-    return [
-        e["seed"]
-        for e in read_jsonl(out / "progress.jsonl", missing_ok=True)
-        if e.get("event") == "seed_done"
-    ]
-
-
-def kill_partway(out, min_done=5):
-    proc = subprocess.Popen(
-        [
-            sys.executable,
-            __file__,
-            AS_FINDER,
-            "--out",
-            str(out),
-            f"--seeds=0:{SEEDS}",
-            "--workers",
-            "1",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=success_env(),
-    )
-    deadline = time.time() + 20
-    while time.time() < deadline and proc.poll() is None:
-        if len(seed_done(out)) >= min_done:
-            break
-        time.sleep(0.005)
-    proc.kill()
-    proc.wait(timeout=10)
-
-
 def links(out):
     d = out / "links"
     return {p.name: p.read_text() for p in d.iterdir()} if d.is_dir() else None
@@ -125,7 +90,7 @@ def links(out):
 hunt_args = (f"--seeds=0:{SEEDS}", "--workers", "1")
 
 
-def test_reference_hunt_exits_0():
+def test_a_killed_and_resumed_hunt_matches_the_reference_hunt():
     with fake_mint(), tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         r = cli("--out", str(ref), *hunt_args)
@@ -137,7 +102,17 @@ def test_reference_hunt_exits_0():
         assert bool(ref_links), "the reference hunt has verified hits"
 
         out = Path(tmp) / "hunt"
-        kill_partway(out)
+        kill_partway(
+            out,
+            __file__,
+            AS_FINDER,
+            "--out",
+            out,
+            f"--seeds=0:{SEEDS}",
+            "--workers",
+            "1",
+            min_done=5,
+        )
         assert 0 < len(seed_done(out)) < SEEDS, "the kill left a partial hunt"
 
         torn = Path(tmp) / "torn"

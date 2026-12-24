@@ -33,7 +33,7 @@ def meeting(names, exactly=None):
     }
 
 
-def test_the_hunt_exits_0_stderr():
+def test_the_hunt_and_classify_run_on_this_engine():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     def hunt(d, engine, name, *flags, seeds=40):

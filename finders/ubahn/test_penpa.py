@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import network
 import penpa
-from cli_checks import run_cli
+from cli_checks import read_jsonl, run_cli
 from penpa_decode import Decoded, edges_of, numbers_of, unabbreviate
 from ubahn_finder import UbahnFinder
 
@@ -132,7 +132,7 @@ def test_the_hand_built_network_is_a_network():
     )
 
 
-def test_the_link_is_on_the_penpa_page_in_solve_mode():
+def test_a_link_holds_the_board_numbers_and_answer_and_links_writes_one_per_example():
     url = penpa.link(ROWS, COLS, BLOCK)
     d = Decoded(url)
     assert url.startswith(penpa.PAGE + "#m=solve&p="), (
@@ -297,18 +297,10 @@ def test_the_link_is_on_the_penpa_page_in_solve_mode():
             "1",
         )
         assert r.returncode == 0, f"a short hunt exits 0 ({r.stderr[-300:]})"
-        records = [
-            json.loads(line)
-            for line in (out / "examples.jsonl").read_text().splitlines()
-            if line
-        ]
+        records = read_jsonl(out / "examples.jsonl")
         seeds = [
             e["seed"]
-            for e in (
-                json.loads(line)
-                for line in (out / "progress.jsonl").read_text().splitlines()
-                if line
-            )
+            for e in read_jsonl(out / "progress.jsonl")
             if e.get("outcome") == "example"
         ]
         assert len(records) >= 2, f"the hunt found examples ({len(records)})"

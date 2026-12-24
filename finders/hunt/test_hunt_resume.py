@@ -9,16 +9,14 @@ import contextlib
 import io
 import json
 import os
-import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cli_checks import check_refusal, read_jsonl, run_cli
+from cli_checks import check_refusal, kill_partway, read_jsonl, run_cli, seed_done
 from dedupe import D4, canonical_key
-from subprocess_env import pin_idle_load, success_env
+from subprocess_env import pin_idle_load
 from toy_render_finder import ToyRenderFinder
 from toy_stateful_finder import StatefulToyFinder
 from toy_tiny_key_finder import TinyKeyFinder
@@ -43,40 +41,7 @@ def run_verify(finder, out):
     return run_cli(finder, "verify", out)
 
 
-def kill_partway(finder, out, seeds, min_seed_done_events=3, extra_args=()):
-    """SIGKILL `finder` on `seeds` once progress.jsonl has grown; returns when
-    it has exited. The finder must sleep per seed (toy_slow_finder.py) or the
-    hunt can finish before the kill lands."""
-    proc = subprocess.Popen(
-        [
-            sys.executable,
-            str(finder),
-            "--out",
-            str(out),
-            f"--seeds={seeds}",
-            *extra_args,
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=success_env(),
-    )
-    progress_path = out / "progress.jsonl"
-    deadline = time.time() + 10
-    while time.time() < deadline:
-        if (
-            progress_path.exists()
-            and len(read_jsonl(progress_path, missing_ok=True)) >= min_seed_done_events
-        ):
-            break
-        if proc.poll() is not None:
-            break
-        time.sleep(0.005)
-    proc.kill()
-    proc.wait(timeout=10)
-    return proc
-
-
-def test_reference_hunt_exits_0_stderr():
+def test_a_killed_hunt_resumes_to_the_uninterrupted_hunts_examples():
     with tempfile.TemporaryDirectory() as tmp:
         ref = Path(tmp) / "ref"
         ref_result = seeded_hunt(TOY_FINDER, ref, "0:60")
@@ -87,7 +52,7 @@ def test_reference_hunt_exits_0_stderr():
         ref_summary = json.loads((ref / "summary.json").read_text())
 
         out = Path(tmp) / "killed"
-        kill_partway(SLOW_FINDER, out, "0:60")
+        kill_partway(out, SLOW_FINDER, "--out", out, "--seeds=0:60")
         progress_before = read_jsonl(out / "progress.jsonl")
         assert 0 < len(progress_before) < 60, (
             "the kill left a genuine partial hunt (some seeds done, not all)"
@@ -98,10 +63,7 @@ def test_reference_hunt_exits_0_stderr():
             f"resume after a kill exits 0 (stderr: {resumed.stderr[-300:]})"
         )
 
-        progress_after = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in progress_after if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(60)), (
             "exactly one seed_done event per seed, no seed runs twice"
         )
@@ -122,12 +84,12 @@ def test_reference_hunt_exits_0_stderr():
         )
 
 
-def test_the_kill_left_a_genuine_partial_stateful_hunt():
+def test_a_killed_stateful_hunt_resumes_from_its_saved_state():
     with tempfile.TemporaryDirectory() as tmp:
         # seeds_seen is a counter this finder can only get right by continuing
         # from a saved value, not by restarting at zero.
         out = Path(tmp) / "stateful"
-        kill_partway(STATEFUL_FINDER, out, "0:40")
+        kill_partway(out, STATEFUL_FINDER, "--out", out, "--seeds=0:40")
         progress_before = read_jsonl(out / "progress.jsonl")
         assert 0 < len(progress_before) < 40, (
             "the kill left a genuine partial stateful hunt"
@@ -150,10 +112,7 @@ def test_the_kill_left_a_genuine_partial_stateful_hunt():
         assert state_after.get("seed") == 39, (
             "state.json records which seed it reflects, ending at the last one"
         )
-        progress_after = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in progress_after if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(40)), (
             "stateful resume: exactly one seed_done event per seed"
         )
@@ -242,7 +201,7 @@ def test_a_stateless_finders_leftover_state_json_trims_once_then_goes():
         )
 
 
-def test_base_stateful_hunt_exits_0_stderr():
+def test_a_resume_reconciles_state_json_with_progress_jsonl():
     with tempfile.TemporaryDirectory() as tmp:
         # A kill between a seed's progress.jsonl event and its state.json save leaves
         # the seed done with its state lost. Simulated by hand: progress.jsonl
@@ -275,9 +234,7 @@ def test_base_stateful_hunt_exits_0_stderr():
             f"resume after a state/progress gap exits 0 (stderr: {rerun.stderr[-300:]})"
         )
         final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(10)) and not any(
             e.get("stale_mark") for e in final_progress
         ), "the seed state.json hadn't caught up to reruns exactly once, not zero times"
@@ -288,7 +245,7 @@ def test_base_stateful_hunt_exits_0_stderr():
         ), "state.json ends caught up to the last seed again"
 
 
-def test_base_negative_seed_stateful_hunt_exits_0_stderr():
+def test_the_absent_state_sentinel_survives_negative_seeds():
     with tempfile.TemporaryDirectory() as tmp:
         # Putting back the state.json a fresh hunt starts with (no seed done)
         # simulates a kill between seed -3's progress event and its state save.
@@ -320,10 +277,7 @@ def test_base_negative_seed_stateful_hunt_exits_0_stderr():
                 final_state.get("seed") == -3
                 and final_state["state"].get("seeds_seen") == 1
             ), "state.json reflects the negative seed again"
-            final_progress = read_jsonl(out / "progress.jsonl")
-            seeds_seen = [
-                e["seed"] for e in final_progress if e.get("event") == "seed_done"
-            ]
+            seeds_seen = seed_done(out)
             assert seeds_seen == [-3], (
                 "exactly one seed_done event for the negative seed after resume"
             )
@@ -335,25 +289,19 @@ def test_seeds_and_a_negative_range_as_two_argv_tokens_exits_0():
         # a user types by hand; argparse alone takes it only on Python 3.14+,
         # so this needs `_merge_seeds_token`.
         out = Path(tmp) / "two-token-negative-seeds"
-        result = subprocess.run(
-            [sys.executable, str(TOY_FINDER), "--out", str(out), "--seeds", "-3:-1"],
-            capture_output=True,
-            text=True,
-            env=success_env(),
-        )
+        result = run_cli(TOY_FINDER, "--out", out, "--seeds", "-3:-1")
         assert result.returncode == 0, (
             f"--seeds and a negative range as two argv tokens exits 0 "
             f"(stderr: {result.stderr[-300:]})"
         )
-        progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [e["seed"] for e in progress if e.get("event") == "seed_done"]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == [-3, -2], "both negative seeds ran"
 
 
-def test_the_kill_left_a_genuine_partial_tiny_key_hunt():
+def test_a_resume_rebuilds_dedupe_from_the_examples_log():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "tiny-key"
-        kill_partway(TINY_KEY_FINDER, out, "0:50")
+        kill_partway(out, TINY_KEY_FINDER, "--out", out, "--seeds=0:50")
         progress_before = read_jsonl(out / "progress.jsonl")
         assert 0 < len(progress_before) < 50, (
             "the kill left a genuine partial tiny-key hunt"
@@ -372,16 +320,13 @@ def test_the_kill_left_a_genuine_partial_tiny_key_hunt():
         ) == 2, (
             "dedupe was really rebuilt from the durable log: exactly the 2 possible keys ever appear, not one per resume"
         )
-        progress_after = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in progress_after if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(50)), (
             "tiny-key resume: exactly one seed_done event per seed"
         )
 
 
-def test_base_hunt_for_the_bad_middle_test_exits_0():
+def test_a_corrupt_middle_line_refuses_the_resume():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "bad-middle"
         assert seeded_hunt(TOY_FINDER, out, "0:30").returncode == 0, (
@@ -402,7 +347,7 @@ def test_base_hunt_for_the_bad_middle_test_exits_0():
         }, "a refused resume changes no file"
 
 
-def test_base_hunt_for_corruption_test_exits_0_stderr():
+def test_a_torn_last_line_is_dropped_on_resume():
     with tempfile.TemporaryDirectory() as tmp:
         # A half-written trailing line in examples.jsonl, corrupted by hand, while
         # progress.jsonl still confirms the seed: the seed must rerun and rewrite the
@@ -423,10 +368,7 @@ def test_base_hunt_for_corruption_test_exits_0_stderr():
             f"resume after a half-written trailing example line exits 0 (stderr: {rerun.stderr[-300:]})"
         )
 
-        final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(100)), (
             "a half-written trailing line doesn't break resume: every seed still runs exactly once"
         )
@@ -441,7 +383,7 @@ def test_base_hunt_for_corruption_test_exits_0_stderr():
         )
 
 
-def test_base_hunt_for_orphan_example_test_exits_0_stderr():
+def test_an_orphaned_example_is_reconciled_on_resume():
     with tempfile.TemporaryDirectory() as tmp:
         # The other direction: an example fully written, the kill before its
         # progress.jsonl event -- simulated by dropping progress.jsonl's last event.
@@ -465,10 +407,7 @@ def test_base_hunt_for_orphan_example_test_exits_0_stderr():
             f"resume after an orphaned example line exits 0 (stderr: {rerun.stderr[-300:]})"
         )
 
-        final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert seeds_seen == [0], (
             "an orphaned example's seed reruns exactly once, not zero or twice"
         )
@@ -482,7 +421,7 @@ def test_base_hunt_for_orphan_example_test_exits_0_stderr():
         )
 
 
-def test_base_hunt_for_stray_renders_test_exits_0():
+def test_a_resume_leaves_stray_renders_alone():
     with tempfile.TemporaryDirectory() as tmp:
         import driver as driver_module
 
@@ -506,7 +445,7 @@ def test_base_hunt_for_stray_renders_test_exits_0():
         } == strays, "the resume leaves every stray picture untouched and adds none"
 
 
-def test_base_hunt_for_the_render_finder_resume_test_exits_0():
+def test_a_render_finder_resume_leaves_renders_alone():
     with tempfile.TemporaryDirectory() as tmp:
         import driver as driver_module
 
@@ -534,7 +473,7 @@ def test_base_hunt_for_the_render_finder_resume_test_exits_0():
         )
 
 
-def test_base_hunt_for_argv_mismatch_test_exits_0_stderr():
+def test_an_argv_mismatch_refuses_the_resume():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "mismatch"
         result = seeded_hunt(TOY_FINDER, out, "0:30")
@@ -555,7 +494,7 @@ def test_base_hunt_for_argv_mismatch_test_exits_0_stderr():
         )
 
 
-def test_no_lock_exists_before_the_refused_rerun():
+def test_a_differing_argv_refuses_and_writes_no_hunt_data():
     with tempfile.TemporaryDirectory() as tmp:
         # The fresh-or-resumed check runs inside the lock, so a refusal creates
         # .lock (harmless) but writes no hunt data.
@@ -582,7 +521,7 @@ def test_no_lock_exists_before_the_refused_rerun():
         )
 
 
-def test_thread_b_s_call_returned():
+def test_two_concurrent_launches_race_through_the_lock_check():
     with tempfile.TemporaryDirectory() as tmp:
         # The second hunt reads "no run.json" before the first starts but reaches
         # its lock only after the first has finished. A real race cannot land in
@@ -639,10 +578,7 @@ def test_thread_b_s_call_returned():
             hunt_files.fcntl.flock = real_flock
 
         assert "code" in b_result, "thread B's call returned"
-        final_progress = read_jsonl(out / "progress.jsonl")
-        seeds_seen = [
-            e["seed"] for e in final_progress if e.get("event") == "seed_done"
-        ]
+        seeds_seen = seed_done(out)
         assert sorted(seeds_seen) == list(range(30)), (
             "B's stale 'no run.json yet' belief doesn't overwrite A's completed hunt: "
             "still exactly one seed_done per seed"
@@ -653,7 +589,7 @@ def test_thread_b_s_call_returned():
         )
 
 
-def test_base_hunt_for_sha_mismatch_test_exits_0_stderr():
+def test_a_git_sha_mismatch_warns_and_resumes():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "sha-mismatch"
         result = seeded_hunt(TOY_FINDER, out, "0:30")
@@ -674,7 +610,7 @@ def test_base_hunt_for_sha_mismatch_test_exits_0_stderr():
         )
 
 
-def test_the_kill_left_a_genuine_partial_hunt():
+def test_a_mode_change_refuses_the_resume():
     for base_no_verify, resume_no_verify, label in (
         (True, False, "no-verify-then-verify"),
         (False, True, "verify-then-no-verify"),
@@ -685,7 +621,7 @@ def test_the_kill_left_a_genuine_partial_hunt():
             # un-done seed for a wrong resume to touch.
             out = Path(tmp) / label
             base_extra = ("--no-verify",) if base_no_verify else ()
-            kill_partway(SLOW_FINDER, out, "0:60", extra_args=base_extra)
+            kill_partway(out, SLOW_FINDER, "--out", out, "--seeds=0:60", *base_extra)
             progress_before = read_jsonl(out / "progress.jsonl")
             assert 0 < len(progress_before) < 60, (
                 f"the kill left a genuine partial {label} hunt"
@@ -695,19 +631,7 @@ def test_the_kill_left_a_genuine_partial_hunt():
             before_contents = {name: (out / name).read_bytes() for name in before}
 
             resume_extra = ["--no-verify"] if resume_no_verify else []
-            resumed = subprocess.run(
-                [
-                    sys.executable,
-                    str(SLOW_FINDER),
-                    "--out",
-                    str(out),
-                    "--seeds=0:60",
-                    *resume_extra,
-                ],
-                capture_output=True,
-                text=True,
-                env=success_env(),
-            )
+            resumed = run_cli(SLOW_FINDER, "--out", out, "--seeds=0:60", *resume_extra)
             check_refusal(
                 f"resuming a mode-changing {label} hunt refuses",
                 resumed,
@@ -720,7 +644,7 @@ def test_the_kill_left_a_genuine_partial_hunt():
             )
 
 
-def test_hunt_verify_before_the_resume_exits_0_stderr():
+def test_a_resume_drops_a_stale_verified_jsonl():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "verify-then-resume"
         seeded_hunt(TINY_KEY_FINDER, out, "0:1")
@@ -738,7 +662,7 @@ def test_hunt_verify_before_the_resume_exits_0_stderr():
         )
 
 
-def test_hunt_verify_of_a_finished_hunt_exits_0_stderr():
+def test_a_resume_of_a_finished_hunt_keeps_a_current_verified_jsonl():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "verify-then-noop-resume"
         seeded_hunt(TINY_KEY_FINDER, out, "0:5")
@@ -758,12 +682,12 @@ def test_hunt_verify_of_a_finished_hunt_exits_0_stderr():
         )
 
 
-def test_hunt_verify_of_a_killed_hunt_exits_0_stderr():
+def test_a_resume_of_a_killed_hunt_drops_a_stale_verified_jsonl():
     with tempfile.TemporaryDirectory() as tmp:
         # #517: a resume that appends a new example (the kill landed before the
         # range finished) deletes verified.jsonl even with no reconciliation.
         out = Path(tmp) / "verify-then-append"
-        kill_partway(SLOW_FINDER, out, "0:200")
+        kill_partway(out, SLOW_FINDER, "--out", out, "--seeds=0:200")
         verified = run_verify(SLOW_FINDER, out)
         assert verified.returncode == 0, (
             f"hunt verify of a killed hunt exits 0 (stderr: {verified.stderr[-300:]})"
@@ -780,7 +704,7 @@ def test_hunt_verify_of_a_killed_hunt_exits_0_stderr():
         )
 
 
-def test_a_finder_with_is_refused_at_launch_exit_2_stderr():
+def test_a_finder_with_only_one_of_save_state_and_load_state_is_refused_at_launch():
     with tempfile.TemporaryDirectory() as tmp:
         import driver as driver_module
 

@@ -134,7 +134,7 @@ def test_4x4_no_condition_the_brute_force_counts_18():
 
     # The pinned circle conditions (decision log, § Hybrid): the engine's
     # grids are the brute force's, and its classification is the table's word.
-    for names, _word, count in (
+    for names, word, count in (
         ((), "not_unique", 18),
         (("r2c2",), "not_unique", 4),
         (("c1:turn", "r2c4"), "unique", 1),
@@ -156,6 +156,7 @@ def test_4x4_no_condition_the_brute_force_counts_18():
         agrees(engine, label, conditions, want)
         classify = hybrid_sat.Engine().classify
         got = classify(conditions, time_limit=TIME_LIMIT, workers=1)
+        assert got.status == word, f"{engine}, {label}: classified {word}"
         assert got.network in want if want else got.network is None, (
             f"{engine}, {label}: the classification's grid is one of them, or "
             f"None for none"

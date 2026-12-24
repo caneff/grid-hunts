@@ -8,6 +8,8 @@ import random
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
@@ -123,18 +125,14 @@ def test_an_unexpected_proof_status_stops_the_run():
         UbahnFinder.prove, UbahnFinder.sample = real_prove, real_sample
 
 
-def test_seeds_is_refused():
-    for seeds in ("5:5", "7:3", "x:3", "3"):
-        assert raises(
-            lambda seeds=seeds: measure_baseline.main(
-                [
-                    "--rows",
-                    "4",
-                    "--cols",
-                    "4",
-                    "--seeds",
-                    seeds,
-                ]
-            ),
-            SystemExit,
-        ), f"--seeds {seeds} is refused"
+def test_seeds_is_refused_naming_the_reason(capsys):
+    for seeds, reason in (
+        ("5:5", "names no seed"),
+        ("7:3", "names no seed"),
+        ("x:3", "is not A:B"),
+        ("3", "is not A:B"),
+    ):
+        with pytest.raises(SystemExit) as refused:
+            measure_baseline.main(["--rows", "4", "--cols", "4", "--seeds", seeds])
+        assert refused.value.code == 2
+        assert reason in capsys.readouterr().err, f"--seeds {seeds}: {reason}"

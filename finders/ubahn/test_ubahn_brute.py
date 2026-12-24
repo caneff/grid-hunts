@@ -62,7 +62,7 @@ def refusal(script, *argv):
 pytestmark = pytest.mark.slow
 
 
-def test_two_crosses_in_r2_leave_17_free_edges():
+def test_the_cp_sat_models_find_exactly_the_brute_force_networks():
     EXACTLY = network.Exactly(2, network.CROSS, "r", 1)
 
     space = brute.two_crosses_in_r2()
