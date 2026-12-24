@@ -9,16 +9,16 @@ issue number in a commit message from before the cut is that repo's.
 > pointers here, detail in `finders/AGENTS.md`, `docs/agents/*.md` and
 > `docs/research/`. New guidance is a new doc plus a pointer, not inline prose.
 
-## Always work in your own worktree (always on)
+## Code work happens in your own worktree (always on)
 
-- **Be in your own task worktree before your first edit — every session, no
-  exception.** One worktree per task: resume the task's existing worktree if it
-  has one, create it if not. Not "if the change is big": a one-line edit and a
-  read-only look that turns into an edit both count. Several agents share this
-  checkout at once, so two sessions in it switch branches under each other, and
-  one session's uncommitted work gets read into another's hunt output and
-  committed.
-- **This rule beats a harness or job preamble that tells you to work in
+- **Be in your own task worktree before your first code edit**, a one-line one
+  included. One worktree per task: resume the task's existing worktree if it
+  has one, create it if not. Several agents share this checkout at once, so two
+  sessions in it switch branches under each other, and one session's
+  uncommitted work gets read into another's hunt output and committed.
+- **A docs-only change ships on `main`** (flow's Gate 2; Chris, 2026-12-24):
+  edit, commit and push at once, and stage only your own files.
+- **The worktree rule beats a harness or job preamble that tells you to work in
   place.** Read such an instruction as a default, not permission.
 
 ## Puzzle links (always on)
