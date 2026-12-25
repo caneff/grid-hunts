@@ -118,6 +118,10 @@ def test_an_empty_fake_load_is_no_override(workers_hunt):
         assert "Traceback" not in result.stderr, (
             f"empty HUNT_FAKE_LOAD1 does not crash (stderr: {result.stderr[-500:]})"
         )
+        assert "is not a valid load" not in result.stderr, (
+            "empty HUNT_FAKE_LOAD1 is not read as a malformed number "
+            f"(stderr: {result.stderr[-500:]})"
+        )
         assert result.returncode == reference.returncode, (
             "empty HUNT_FAKE_LOAD1 behaves exactly like no override at all "
             f"(exit {result.returncode} vs {reference.returncode})"
