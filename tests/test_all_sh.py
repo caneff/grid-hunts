@@ -366,7 +366,7 @@ def test_no_suite_selected_nothing_runs_0_of_0():
             ), f"--jobs {value} is refused, exit 2, naming the value"
 
 
-def test_changed_selects_suites_by_what_changed():
+def test_changed_narrows_or_widens_the_run_by_the_diff_and_refuses_a_bad_base():
 
     BASE_ENV = {
         k: v

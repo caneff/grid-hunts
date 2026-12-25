@@ -86,7 +86,7 @@ def subdirectories(out):
 pytestmark = pytest.mark.slow
 
 
-def test_the_fewest_markings_search():
+def test_the_fewest_markings_command_proves_resumes_refuses_and_limits():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     HELD = by_brute()

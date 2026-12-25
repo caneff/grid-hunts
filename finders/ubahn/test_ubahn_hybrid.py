@@ -38,8 +38,19 @@ def value_rows(net, rows, cols, blank_strip=False):
     ]
 
 
+LOOP3 = ring(0, 0, 2, 2)
+LOOP2 = ring(0, 0, 1, 1)
+FOUR_LOOPS = from_drawing(["┌┐┌┐", "└┼┼┘", "┌┼┼┐", "└┘└┘"])
+U_SHAPE = from_drawing(["┌┐┌┐", "├┼┼┤", "└┴┴┘"])
+ROUND_THE_ICON = from_drawing([" ┌┐ ", "┌┤├┐", "└┴┴┘"])
+C_SHAPE = from_drawing(["┌┐┌┐", "└┼┤│", "┌┼┤│", "└┘└┘"])
+# Checked by hand, this grid has three checkerboard windows: r1:turn is 2 1
+# over 1 2, across the turn strip and the grid; r2:turn is 1 2 over 0 3,
+# across them too; r1c3 is 1 0 over 4 1, on the grid.
+CHECKERED = from_drawing(["┌┬┐ ", "│├┼┐", "├┴┴┤", "└──┘"])
+
+
 def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
-    LOOP3 = ring(0, 0, 2, 2)
     values = hybrid.values(LOOP3, 3, 3)
     assert [[values[r, c] for c in range(3)] for r in range(3)] == [
         [1, 2, 1],
@@ -65,7 +76,8 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "blank strip on: row 2's blank number cell reads 1, row 1's reads 0"
     )
 
-    LOOP2 = ring(0, 0, 1, 1)
+
+def test_failures_name_the_broken_rule():
     assert hybrid.failures(LOOP2, hybrid.Conditions(2, 2)) == [
         "banana at r1c1 is a 2x2 rectangle"
     ], "2x2 loop: the only failure is its odd 2x2 block"
@@ -77,18 +89,6 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "a set of edges that is no network fails as the plain reader says"
     )
 
-    assert all(
-        hybrid.parse_cell(hybrid.cell_name(cell)) == cell
-        for cell in [(0, 0), (3, 2), (1, -1), (0, -4), (-2, 3), (-5, 0)]
-    ), "a cell's name reads back as the cell"
-    assert cells("r2c3", "r2:turn", "c3:cross") == [(1, 2), (1, -1), (-4, 2)], (
-        "r2c3, r2:turn and c3:cross name a grid cell and two number cells"
-    )
-    for bad in ("r2", "x1:turn", "r0c1", "r1:loop", "r1c1:turn"):
-        with pytest.raises(ValueError):
-            hybrid.parse_cell(bad)
-
-    FOUR_LOOPS = from_drawing(["┌┐┌┐", "└┼┼┘", "┌┼┼┐", "└┘└┘"])
     assert value_rows(FOUR_LOOPS, 4, 4) == [
         "    0220",
         "    0000",
@@ -106,6 +106,47 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "four loops: why_not_hybrid is empty"
     )
 
+    assert value_rows(U_SHAPE, 3, 4) == [
+        "    0110",
+        "    1111",
+        "    0000",
+        "    2112",
+        "00041111",
+        "22003443",
+        "02021331",
+    ], "U shape: the board's values as worked by hand"
+    assert hybrid.failures(U_SHAPE, hybrid.Conditions(3, 4)) == [
+        "chocolate at c1:straight is not a rectangle: 6 cells in a 2x4 box"
+    ], "U shape: the only failure is the chocolate that is no rectangle"
+
+    assert value_rows(ROUND_THE_ICON, 3, 4) == [
+        "    0000",
+        "    0220",
+        "    0000",
+        "    2112",
+        "00020110",
+        "02021331",
+        "02021331",
+    ], "round the icon: the board's values as worked by hand"
+    assert hybrid.failures(ROUND_THE_ICON, hybrid.Conditions(3, 4)) == [
+        "chocolate at c1:cross would need an icon cell"
+    ], "round the icon: the only failure names the icon cell"
+
+
+def test_cell_names_round_trip_and_bad_names_refuse():
+    assert all(
+        hybrid.parse_cell(hybrid.cell_name(cell)) == cell
+        for cell in [(0, 0), (3, 2), (1, -1), (0, -4), (-2, 3), (-5, 0)]
+    ), "a cell's name reads back as the cell"
+    assert cells("r2c3", "r2:turn", "c3:cross") == [(1, 2), (1, -1), (-4, 2)], (
+        "r2c3, r2:turn and c3:cross name a grid cell and two number cells"
+    )
+    for bad in ("r2", "x1:turn", "r0c1", "r1:loop", "r1c1:turn"):
+        with pytest.raises(ValueError):
+            hybrid.parse_cell(bad)
+
+
+def test_circles_hold_only_on_valid_cells():
     assert (
         hybrid.failures(
             FOUR_LOOPS,
@@ -131,35 +172,8 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "a circle on an icon cell or off the board is refused"
     )
 
-    U_SHAPE = from_drawing(["┌┐┌┐", "├┼┼┤", "└┴┴┘"])
-    assert value_rows(U_SHAPE, 3, 4) == [
-        "    0110",
-        "    1111",
-        "    0000",
-        "    2112",
-        "00041111",
-        "22003443",
-        "02021331",
-    ], "U shape: the board's values as worked by hand"
-    assert hybrid.failures(U_SHAPE, hybrid.Conditions(3, 4)) == [
-        "chocolate at c1:straight is not a rectangle: 6 cells in a 2x4 box"
-    ], "U shape: the only failure is the chocolate that is no rectangle"
 
-    ROUND_THE_ICON = from_drawing([" ┌┐ ", "┌┤├┐", "└┴┴┘"])
-    assert value_rows(ROUND_THE_ICON, 3, 4) == [
-        "    0000",
-        "    0220",
-        "    0000",
-        "    2112",
-        "00020110",
-        "02021331",
-        "02021331",
-    ], "round the icon: the board's values as worked by hand"
-    assert hybrid.failures(ROUND_THE_ICON, hybrid.Conditions(3, 4)) == [
-        "chocolate at c1:cross would need an icon cell"
-    ], "round the icon: the only failure names the icon cell"
-
-    C_SHAPE = from_drawing(["┌┐┌┐", "└┼┤│", "┌┼┤│", "└┘└┘"])
+def test_the_blank_strip_changes_the_board():
     assert [row[:4] for row in value_rows(C_SHAPE, 4, 4)[4:]] == [
         "0004",
         "1111",
@@ -184,10 +198,8 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         "a blank number cell can be circled only with the blank strip on"
     )
 
-    # Checked by hand, this grid has three checkerboard windows: r1:turn is 2 1
-    # over 1 2, across the turn strip and the grid; r2:turn is 1 2 over 0 3,
-    # across them too; r1c3 is 1 0 over 4 1, on the grid.
-    CHECKERED = from_drawing(["┌┬┐ ", "│├┼┐", "├┴┴┤", "└──┘"])
+
+def test_checkerboard_windows_and_battenberg_markings():
     assert value_rows(CHECKERED, 4, 4) == [
         "    0010",
         "    1311",
@@ -277,6 +289,9 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
             ),
         )
     ), "blank strip on: a window in the blank strip is a window like any other"
+
+
+def test_parse_windows_refuses_by_name():
     assert hybrid.parse_windows("r1c3 r1:turn", 4, 4) == frozenset(
         cells("r1c3", "r1:turn")
     ), "parse_windows reads window names on the board"
@@ -294,6 +309,8 @@ def test_3x3_loop_grid_cells_are_worth_turn_1_straight_2_blank_0():
         [(0, -5)]
     ), "parse_windows takes r1:blank with the blank strip on"
 
+
+def test_drawing_shows_circles_and_strips():
     assert hybrid.drawing(FOUR_LOOPS, 4, 4, cells("r2c2", "c1:turn")) == [
         "          ┼  0  2  2  0",
         "          ┬  0  0  0  0",

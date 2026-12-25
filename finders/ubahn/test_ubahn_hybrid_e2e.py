@@ -72,7 +72,7 @@ def test_the_enumeration_18_valid_4x4_grids_one_with_c1_turn_and():
     )
 
 
-def test_hunt_r2c2_circled_no_engine_examples_on_clingo():
+def test_the_hybrid_chain_hunts_verifies_renders_classifies_and_times():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "hunt"
         r = run_cli(HERE / "hybrid_finder.py", *BOARD, "--circles", "r2c2",

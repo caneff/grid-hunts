@@ -24,7 +24,7 @@ PLAIN = HERE / "toy_finder.py"
 EMPTY = {"TOY_EMPTY": "timeout:2,infeasible:4"}
 
 
-def test_the_hunt_completes_stderr():
+def test_summary_and_links_read_a_completed_hunt_and_refuse_a_locked_or_unverified_one():
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         out = Path(tmp) / "hunt"
         hunt = run_cli(TOY, "--out", out, "--seeds", "0:12", env=EMPTY)

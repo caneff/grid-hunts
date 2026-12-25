@@ -16,7 +16,7 @@ import hybrid_clingo
 import hybrid_engines
 import hybrid_sat
 import network
-from pysat.solvers import Cadical195
+from hunt_test_helpers import takes
 
 ROWS = COLS = 4
 # The most valid circles on number cells any of the 18 grids holds.
@@ -30,18 +30,14 @@ def split(net):
     return on_numbers, len(cells) - on_numbers
 
 
+def number_circles(side, k):
+    return hybrid.Conditions(side, side, number_circles=k)
+
+
 def candidate(net, k):
     return hybrid_engines.Candidate(
         hybrid.Conditions(ROWS, COLS, number_circles=k), net
     )
-
-
-def takes(net, side, k):
-    clauses, edge, _ = hybrid_sat.rules(hybrid.Conditions(side, side, number_circles=k))
-    with Cadical195(bootstrap_with=clauses) as solver:
-        return solver.solve(
-            assumptions=[var if e in net else -var for e, var in edge.items()]
-        )
 
 
 # Two of the grids hold no number-cell circle: for them only the refusal at 1
@@ -143,7 +139,9 @@ def test_the_18_grids_have_6_with_2_valid_circles_on_number_cells():
         board = hybrid.values(net, side, side)
         values = sorted(board[cell] for cell in hybrid.number_cell_circles(board))
         held_values.append(values)
-        if not takes(net, side, len(values)) or takes(net, side, len(values) + 1):
+        if not takes(number_circles(side, len(values)), net) or takes(
+            number_circles(side, len(values) + 1), net
+        ):
             wrong.append((side, len(values)))
     assert not wrong and [len(v) for v in held_values] == [14, 14, 18, 0, 0], (
         f"five grids pinned, holding 14, 14, 18, 0 and 0: taken at the reader's "

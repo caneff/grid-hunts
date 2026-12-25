@@ -19,7 +19,7 @@ TOY_FINDER = HERE / "toy_finder.py"
 TOY_STATEFUL_FINDER = HERE / "toy_stateful_finder.py"
 
 
-def test_exit_code_0_stderr():
+def test_verify_records_a_verdict_for_each_no_verify_example():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         result = run_cli(TOY_FINDER, "--out", out, "--seeds", "0:200", "--no-verify")

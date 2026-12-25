@@ -450,7 +450,7 @@ def install_files():
     ), "the registry file maps penpa-bridge:// to the unit's start"
 
 
-def test_the_receiver_answers_over_http():
+def test_the_receiver_solves_stops_and_refuses_bad_requests_over_http():
     # Every number of a 2x2 loop in the top-left corner: rows and columns 1 and 2
     # hold 2 turns each, every other number is 0.
     LOOP_GIVENS = {

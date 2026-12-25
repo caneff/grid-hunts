@@ -8,6 +8,7 @@ The hunt's classes are compared with the research script's
 it was.
 """
 
+import argparse
 import json
 import sys
 import tempfile
@@ -196,3 +197,49 @@ def test_the_hunt_states_its_rounds_and_stops_past_twice_the_estimate():
         rounds = [x for x in read_jsonl(Path(d) / "cegar.jsonl") if "round" in x]
         assert rounds and all(x["cuts"] > 0 and x["seconds"] > 0 for x in rounds)
         assert "round 1:" in r.stdout and "cuts" in r.stdout
+
+
+class ListLog:
+    """What `zero_all.search` reads of a run's log: its records and path."""
+
+    path = "run.jsonl"
+
+    def __init__(self):
+        self.lines = []
+
+    def append(self, record):
+        self.lines.append(record)
+
+
+def search_args(max_found):
+    return argparse.Namespace(
+        n=4,
+        lo=0,
+        to=32,
+        minutes=5,
+        nearest_seconds=zero_all.NEAREST_SECONDS,
+        max_found=max_found,
+    )
+
+
+def test_a_resumed_search_replays_its_finds_and_a_finished_run_does_nothing(capsys):
+    log = ListLog()
+    zero_all.search(log, None, search_args(1), SMALL, {})
+    first = [r for r in log.lines if r.get("verdict") == "found"]
+    assert len(first) == 1 and log.lines[-1]["verdict"] == "max-found"
+    # The same cap again: the find is already listed, so nothing is searched.
+    zero_all.search(log, None, search_args(1), SMALL, {})
+    assert [r["verdict"] for r in log.lines].count("found") == 1
+    assert log.lines[-1]["verdict"] == "max-found"
+    # A higher cap resumes: the first find is cut again, so it is not found twice.
+    zero_all.search(log, None, search_args(2), SMALL, {})
+    found = [r for r in log.lines if r.get("verdict") == "found"]
+    assert len(found) == 2
+    assert len(classes_of(found, 4)) == 2
+    # A log that ends done is a finished run.
+    done = ListLog()
+    done.lines = [*log.lines, {"verdict": "done"}]
+    capsys.readouterr()
+    zero_all.search(done, None, search_args(5), SMALL, {})
+    assert "this run is done" in capsys.readouterr().out
+    assert done.lines[-1] == {"verdict": "done"}

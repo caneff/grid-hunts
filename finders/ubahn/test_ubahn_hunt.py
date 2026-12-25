@@ -13,9 +13,12 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
 import brute
 import network
+import pytest
 import sat_model
 from cli_checks import read_jsonl, run_cli, write_example_progress
 from dedupe import canonical_key
+from hunt_test_helpers import assert_seeds_accounted, mirrored
+from hunt_test_helpers import hunt as run_hunt
 from ortools.sat.python import cp_model
 from ubahn_finder import Candidate, UbahnFinder
 from verified_io import read_verified
@@ -39,13 +42,6 @@ def canonical(net, rows=ROWS, cols=COLS):
     return canonical_key(finder.key(Candidate(rows, cols, net, None)), finder.symmetry)
 
 
-def mirrored(net, cols):
-    return frozenset(
-        tuple(sorted(((r, cols - 1 - c), (r2, cols - 1 - c2))))
-        for (r, c), (r2, c2) in net
-    )
-
-
 def upturned(net, rows):
     return frozenset(
         tuple(sorted(((rows - 1 - r, c), (rows - 1 - r2, c2))))
@@ -59,12 +55,36 @@ def banned(module, solver):
     )
 
 
-def test_prove_a_unique_network_with_no_cp_sat():
-    unique = brute.two_crosses_in_r2().unique
-    shared = sorted(brute.two_crosses_in_r2().valid - unique, key=sorted)
+@pytest.fixture(scope="module")
+def two_crosses():
+    return brute.two_crosses_in_r2()
 
+
+@pytest.fixture(scope="module")
+def unique(two_crosses):
+    return two_crosses.unique
+
+
+@pytest.fixture(scope="module")
+def good(unique):
+    return min(unique, key=sorted)
+
+
+@pytest.fixture(scope="module")
+def shared(two_crosses, unique):
+    return sorted(two_crosses.valid - unique, key=sorted)
+
+
+@pytest.fixture(scope="module")
+def forty_seed_hunt(tmp_path_factory):
+    config = ["--rows", "4", "--cols", "4", "--exactly", EXACTLY, "--timeout", "10"]
+    return run_hunt(
+        FINDER, tmp_path_factory.mktemp("hunt"), "a 40-seed hunt", *config, seeds=40
+    )
+
+
+def test_prove_and_verify_use_independent_engines(good, shared):
     finder = UbahnFinder(ROWS, COLS, timeout=10.0)
-    good = min(unique, key=sorted)
     with banned(cp_model, "CpSolver"):
         assert finder.prove(good) == "unique", "prove: a unique network, with no CP-SAT"
         assert finder.prove(shared[0]) == "not_unique", (
@@ -78,181 +98,175 @@ def test_prove_a_unique_network_with_no_cp_sat():
             "verify: re-proves a unique network with no PySAT"
         )
 
-    with tempfile.TemporaryDirectory() as d:
-        out = Path(d) / "hunt"
-        config = ["--rows", "4", "--cols", "4", "--exactly", EXACTLY, "--timeout", "10"]
-        r = run_cli(
-            FINDER, *config, "--out", str(out), "--seeds=0:40", "--workers", "1"
-        )
-        assert r.returncode == 0, f"a 40-seed hunt exits 0 (stderr: {r.stderr[-500:]})"
 
-        examples = read_jsonl(out / "examples.jsonl")
-        summary = json.loads((out / "summary.json").read_text())
-        assert len(examples) >= 10, f"the hunt wrote examples ({len(examples)})"
-        assert all(network_of(ex) in unique for ex in examples), (
-            "every example is a network the brute force finds unique"
+def test_a_hunt_writes_only_networks_the_brute_force_finds_unique(
+    forty_seed_hunt, unique
+):
+    examples = forty_seed_hunt.examples
+    assert len(examples) >= 10, f"the hunt wrote examples ({len(examples)})"
+    assert all(network_of(ex) in unique for ex in examples), (
+        "every example is a network the brute force finds unique"
+    )
+    assert all(
+        (
+            tuple(map(tuple, ex["numbers"]["rows"])),
+            tuple(map(tuple, ex["numbers"]["cols"])),
         )
-        assert all(
-            (
-                tuple(map(tuple, ex["numbers"]["rows"])),
-                tuple(map(tuple, ex["numbers"]["cols"])),
-            )
-            == network.outside_numbers(network_of(ex), ROWS, COLS)
-            for ex in examples
-        ), "every example records its own full set of outside numbers"
-        assert all(
-            len(counts) == 5
-            and sum(counts) == 4
-            and counts[network.BLANK]
-            == sum(1 for cell in cells if not any(network.arms(network_of(ex), cell)))
-            for ex in examples
-            for axis, groups in (
-                ("rows", [[(i, j) for j in range(4)] for i in range(4)]),
-                ("cols", [[(j, i) for j in range(4)] for i in range(4)]),
-            )
-            for counts, cells in zip(ex["numbers"][axis], groups, strict=True)
-        ), (
-            "every row and column has five outside numbers, blank last, that "
-            "add up to its length"
+        == network.outside_numbers(network_of(ex), ROWS, COLS)
+        for ex in examples
+    ), "every example records its own full set of outside numbers"
+    assert all(
+        len(counts) == 5
+        and sum(counts) == 4
+        and counts[network.BLANK]
+        == sum(1 for cell in cells if not any(network.arms(network_of(ex), cell)))
+        for ex in examples
+        for axis, groups in (
+            ("rows", [[(i, j) for j in range(4)] for i in range(4)]),
+            ("cols", [[(j, i) for j in range(4)] for i in range(4)]),
         )
-        keys = [canonical(network_of(ex)) for ex in examples]
-        assert all(
-            tuple(ex["__dedupe_key__"]) == key
-            for ex, key in zip(examples, keys, strict=True)
-        ), "every example's dedupe key is the one the finder files its network under"
-        assert len(set(keys)) == len(keys), (
-            "no two examples share a grid of kinds under D4"
-        )
-        assert summary.get("duplicates", 0) > 0, (
-            f"the hunt met and dropped duplicates ({summary.get('duplicates')})"
-        )
-        assert (
-            summary.get("seeds_done") == 40
-            and summary["examples"] + summary["duplicates"] + summary["empty"] == 40
-            and summary["rejected"] == 0
-        ), "every seed is accounted for"
-        config = json.loads((out / "run.json").read_text()).get("config")
-        assert (
-            config["rows"],
-            config["cols"],
-            config["exactly"],
-            config["timeout"],
-        ) == (4, 4, EXACTLY, 10.0), (
-            "run.json records the board, the condition and the timeout"
-        )
+        for counts, cells in zip(ex["numbers"][axis], groups, strict=True)
+    ), (
+        "every row and column has five outside numbers, blank last, that "
+        "add up to its length"
+    )
 
-    with tempfile.TemporaryDirectory() as d:
-        out = Path(d)
-        good = min(unique, key=sorted)
-        # The first edge of `good` switched off in its record: the finder cannot
-        # draw a network with a dead end, so the record is damaged after it.
-        (r0, c0), (r1, _) = min(good)
-        side, row, col = ("h", r0, c0) if r0 == r1 else ("v", r0, c0)
-        dead_end = record(good)
-        bits = dead_end[side][row]
-        dead_end[side][row] = bits[:col] + "0" + bits[col + 1 :]
-        good_blanks = sum(1 for c in range(COLS) if not any(network.arms(good, (0, c))))
-        cases = [
-            ("a unique network", record(good), True, ""),
-            (
-                "a network that shares its outside numbers",
-                record(shared[0]),
-                False,
-                "not unique",
-            ),
-            (
-                "a unique network filed under another condition",
-                record(good, exactly="1:cross:r2"),
-                False,
-                "1:cross:r2",
-            ),
-            ("a network with a dead end", dead_end, False, "dead end"),
-            (
-                "a unique network filed under a row off its board",
-                record(good, exactly="0:cross:r9"),
-                False,
-                "r9",
-            ),
-            (
-                "a unique network filed under a column off its board",
-                record(good, exactly="4:blank:c7"),
-                False,
-                "c7",
-            ),
-            (
-                "a unique network filed under its own blank count in r1",
-                record(good, exactly=f"{good_blanks}:blank:r1"),
-                True,
-                "",
-            ),
-            (
-                "a unique network filed under another blank count in r1",
-                record(good, exactly=f"{good_blanks + 1}:blank:r1"),
-                False,
-                ":blank:r1",
-            ),
-            (
-                "two separate networks",
-                record(
-                    frozenset(
-                        e
-                        for top in (0, 2)
-                        for e in (
-                            ((top, 0), (top, 1)),
-                            ((top + 1, 0), (top + 1, 1)),
-                            ((top, 0), (top + 1, 0)),
-                            ((top, 1), (top + 1, 1)),
-                        )
-                    ),
-                    exactly=None,
+
+def test_no_two_examples_share_kinds_under_d4(forty_seed_hunt):
+    examples, summary = forty_seed_hunt.examples, forty_seed_hunt.summary
+    keys = [canonical(network_of(ex)) for ex in examples]
+    assert all(
+        tuple(ex["__dedupe_key__"]) == key
+        for ex, key in zip(examples, keys, strict=True)
+    ), "every example's dedupe key is the one the finder files its network under"
+    assert len(set(keys)) == len(keys), "no two examples share a grid of kinds under D4"
+    assert summary.get("duplicates", 0) > 0, (
+        f"the hunt met and dropped duplicates ({summary.get('duplicates')})"
+    )
+
+
+def test_the_hunt_accounts_for_every_seed_and_records_its_config(forty_seed_hunt):
+    assert_seeds_accounted("a 40-seed hunt", forty_seed_hunt.summary, 40)
+    config = forty_seed_hunt.config
+    assert (
+        config["rows"],
+        config["cols"],
+        config["exactly"],
+        config["timeout"],
+    ) == (4, 4, EXACTLY, 10.0), (
+        "run.json records the board, the condition and the timeout"
+    )
+
+
+def test_verify_names_what_is_wrong_with_each_record(good, shared, tmp_path):
+    out = tmp_path
+    # The first edge of `good` switched off in its record: the finder cannot
+    # draw a network with a dead end, so the record is damaged after it.
+    (r0, c0), (r1, _) = min(good)
+    side, row, col = ("h", r0, c0) if r0 == r1 else ("v", r0, c0)
+    dead_end = record(good)
+    bits = dead_end[side][row]
+    dead_end[side][row] = bits[:col] + "0" + bits[col + 1 :]
+    good_blanks = sum(1 for c in range(COLS) if not any(network.arms(good, (0, c))))
+    cases = [
+        ("a unique network", record(good), True, ""),
+        (
+            "a network that shares its outside numbers",
+            record(shared[0]),
+            False,
+            "not unique",
+        ),
+        (
+            "a unique network filed under another condition",
+            record(good, exactly="1:cross:r2"),
+            False,
+            "1:cross:r2",
+        ),
+        ("a network with a dead end", dead_end, False, "dead end"),
+        (
+            "a unique network filed under a row off its board",
+            record(good, exactly="0:cross:r9"),
+            False,
+            "r9",
+        ),
+        (
+            "a unique network filed under a column off its board",
+            record(good, exactly="4:blank:c7"),
+            False,
+            "c7",
+        ),
+        (
+            "a unique network filed under its own blank count in r1",
+            record(good, exactly=f"{good_blanks}:blank:r1"),
+            True,
+            "",
+        ),
+        (
+            "a unique network filed under another blank count in r1",
+            record(good, exactly=f"{good_blanks + 1}:blank:r1"),
+            False,
+            ":blank:r1",
+        ),
+        (
+            "two separate networks",
+            record(
+                frozenset(
+                    e
+                    for top in (0, 2)
+                    for e in (
+                        ((top, 0), (top, 1)),
+                        ((top + 1, 0), (top + 1, 1)),
+                        ((top, 0), (top + 1, 0)),
+                        ((top, 1), (top + 1, 1)),
+                    )
                 ),
-                False,
-                "not connected",
+                exactly=None,
             ),
-        ]
+            False,
+            "not connected",
+        ),
+    ]
+    (out / "examples.jsonl").write_text(
+        "".join(json.dumps(rec) + "\n" for _, rec, _, _ in cases)
+    )
+    write_example_progress(out, len(cases))
+    r = run_cli(FINDER, "verify", str(out))
+    assert r.returncode == 0, f"hunt verify exits 0 (stderr: {r.stderr[-500:]})"
+    _, verdicts = read_verified(out / "verified.jsonl")
+    for (name, _, want, reason), v in zip(cases, verdicts, strict=True):
+        assert v["ok"] is want, f"verify: {name} -> {want}"
+        if reason:
+            assert reason in v.get("reason", ""), f"verify: {name} says why ({reason})"
+
+
+def test_verify_refuses_a_malformed_record_exit_2(good, tmp_path):
+    for i, (name, damage, reason) in enumerate(
+        (
+            (
+                "an edge row that is not 0s and 1s",
+                {"h": ["x1x", *record(good)["h"][1:]]},
+                "'x1x' of h",
+            ),
+            (
+                "an edge row of the wrong length",
+                {"v": ["1", *record(good)["v"][1:]]},
+                "'1' of v",
+            ),
+            ("an empty condition", {"exactly": ""}, "N:KIND:rK"),
+        )
+    ):
+        out = tmp_path / str(i)
+        out.mkdir()
         (out / "examples.jsonl").write_text(
-            "".join(json.dumps(rec) + "\n" for _, rec, _, _ in cases)
+            json.dumps({**record(good), **damage}) + "\n"
         )
-        write_example_progress(out, len(cases))
+        write_example_progress(out)
         r = run_cli(FINDER, "verify", str(out))
-        assert r.returncode == 0, f"hunt verify exits 0 (stderr: {r.stderr[-500:]})"
-        _, verdicts = read_verified(out / "verified.jsonl")
-        for (name, _, want, reason), v in zip(cases, verdicts, strict=True):
-            assert v["ok"] is want, f"verify: {name} -> {want}"
-            if reason:
-                assert reason in v.get("reason", ""), (
-                    f"verify: {name} says why ({reason})"
-                )
-
-    with tempfile.TemporaryDirectory() as d:
-        good = min(unique, key=sorted)
-        for i, (name, damage, reason) in enumerate(
-            (
-                (
-                    "an edge row that is not 0s and 1s",
-                    {"h": ["x1x", *record(good)["h"][1:]]},
-                    "'x1x' of h",
-                ),
-                (
-                    "an edge row of the wrong length",
-                    {"v": ["1", *record(good)["v"][1:]]},
-                    "'1' of v",
-                ),
-                ("an empty condition", {"exactly": ""}, "N:KIND:rK"),
-            )
-        ):
-            out = Path(d) / str(i)
-            out.mkdir()
-            (out / "examples.jsonl").write_text(
-                json.dumps({**record(good), **damage}) + "\n"
-            )
-            write_example_progress(out)
-            r = run_cli(FINDER, "verify", str(out))
-            assert (
-                r.returncode == 2
-                and reason in r.stderr
-                and not (out / "verified.jsonl").exists()
-            ), f"verify refuses {name}, exit 2, naming {reason!r}"
+        assert (
+            r.returncode == 2
+            and reason in r.stderr
+            and not (out / "verified.jsonl").exists()
+        ), f"verify refuses {name}, exit 2, naming {reason!r}"
 
 
 def test_bad_flags_are_refused_exit_2():
