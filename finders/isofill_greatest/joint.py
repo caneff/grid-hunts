@@ -62,6 +62,11 @@ class Outcome(NamedTuple):
 
 
 class Joint:
+    """One draw/check pair of SAT models over the board's `lines`. `pool` is
+    the candidate lines the draw chooses from, `diag` maps each diagonal line of
+    `pool` to its diagonal segments (empty when there are none), and `overlap`
+    is `none`, `ends` or `any`: how far chosen lines may share cells."""
+
     def __init__(self, n, lines, pool, diag, overlap="ends", domains=None):
         self.n, self.lines, self.pool = n, lines, pool
         self.draw = d = SatIsofill(n, lines, domains)
@@ -200,6 +205,9 @@ def trades(grid, lines):
 
 
 def build_pool(n, lines, sizes, diag_sizes, shared):
+    """`(pool, diag)`; `pool` already includes the paths of `diag`. `sizes` are
+    the cell counts of the orthogonally connected lines, `diag_sizes` those of
+    the diagonal ones, and `shared` the cells a new line may start from."""
     taken = {c for line in lines for c in line}
     diag = diagonal_paths(n, taken, diag_sizes, shared) if diag_sizes else {}
     pool = connected_sets(n, taken, sizes, shared) + list(diag)

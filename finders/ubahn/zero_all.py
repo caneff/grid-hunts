@@ -112,6 +112,9 @@ def swap_keeps_connected(net, other, n):
 
 
 class Clingo:
+    """`nearest_seconds` is not only a time limit: a value (even 0) adds the
+    program's `check` part and turns on optimising mode; None leaves both off."""
+
     def __init__(self, n, master_facts=None, nearest_seconds=None):
         self.n = n
         self.ctl = clingo.Control(["--warn=none"])

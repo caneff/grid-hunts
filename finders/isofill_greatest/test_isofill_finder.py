@@ -225,7 +225,7 @@ def check_map_by_default(tmp):
 def check_hunt_reuses_its_map(board, record):
     args = _parser().parse_args([])
     with domain_runs(lambda n, lines: {}) as asked:
-        finder = IsofillFinder(board, args)
+        finder = IsofillFinder(board, args=args)
         verdict = finder.verify(finder.candidate_from_record(record))
     assert verdict.ok and len(asked) == 1, (verdict, asked)
 
@@ -264,8 +264,17 @@ def check_witness_must_be_the_hit(record):
     assert not verdict.ok and "not the hit's" in verdict.reason, verdict
 
 
+def check_args_are_required():
+    try:
+        IsofillFinder()
+    except TypeError:
+        return
+    raise AssertionError("IsofillFinder() without args built a finder")
+
+
 def test_isofill_finder():
     check_branch_is_drawn()
+    check_args_are_required()
     with tempfile.TemporaryDirectory() as tmp, short_link.fake_mint() as fake:
         board = Path(tmp) / "board.json"
         board.write_text(json.dumps({"size": N, "lines": OPENER}))
