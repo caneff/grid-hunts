@@ -267,7 +267,8 @@ def check_witness_must_be_the_hit(record):
 def check_args_are_required():
     try:
         IsofillFinder()
-    except TypeError:
+    except TypeError as e:
+        assert "args" in str(e), e
         return
     raise AssertionError("IsofillFinder() without args built a finder")
 
