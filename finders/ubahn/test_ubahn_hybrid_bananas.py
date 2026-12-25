@@ -14,7 +14,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
-import json
 import random
 
 import brute
@@ -24,13 +23,17 @@ import hybrid_sat
 import network
 import pytest
 import time_bananas
-from cli_checks import read_jsonl, run_cli
+from cli_checks import run_cli
+from hunt_test_helpers import hunt as run_hunt
 
 pytestmark = pytest.mark.slow
 
 FINDER = HERE / "hybrid_finder.py"
 BOARD = ["--rows", "4", "--cols", "4", "--timeout", "20"]
 TIME_LIMIT = 20.0
+# Eight 6x6 grids with the blank strip took 12.7 to 40.0 s of CPU each on a
+# loaded desktop (18.9 to 48.9 s of wall time); 20 s timed two of four seeds out.
+BLANK_STRIP_LIMIT = 120.0
 BANANA_ENGINES = hybrid_engines.taking("min_bananas")
 R2C4 = frozenset({(1, 3)})
 WORDS = ("infeasible", "unique", "not_unique")
@@ -181,12 +184,24 @@ def test_blank_strip(name):
     plain = hybrid.Conditions(6, 6, blank_strip=True)
     fewer, passed = 0, 0
     for seed in range(4):
-        _, net = engine.grid(plain, random.Random(seed), time_limit=TIME_LIMIT)
+        status, net = engine.grid(
+            plain, random.Random(seed), time_limit=BLANK_STRIP_LIMIT
+        )
+        assert status == "found", (
+            f"{name}, 6x6 with the blank strip, seed {seed}: no grid in "
+            f"{BLANK_STRIP_LIMIT:g} s ({status})"
+        )
         fewer += len(hybrid.bananas(hybrid.values(net, 6, 6, True))) < 3
         status, net = engine.grid(
-            asked(6, 3, blank_strip=True), random.Random(seed), time_limit=TIME_LIMIT
+            asked(6, 3, blank_strip=True),
+            random.Random(seed),
+            time_limit=BLANK_STRIP_LIMIT,
         )
-        passed += status == "found" and not hybrid.failures(
+        assert status == "found", (
+            f"{name}, 6x6 with the blank strip, at least 3, seed {seed}: no grid "
+            f"in {BLANK_STRIP_LIMIT:g} s ({status})"
+        )
+        passed += not hybrid.failures(
             net, hybrid.Conditions(6, 6, blank_strip=True, min_bananas=3)
         )
     assert passed == 4 and fewer >= 1, (
@@ -196,29 +211,8 @@ def test_blank_strip(name):
 
 
 def hunt(d, name, *flags, seeds=6):
-    out = Path(d) / name
-    r = run_cli(
-        FINDER,
-        *BOARD,
-        *flags,
-        "--out",
-        str(out),
-        f"--seeds=0:{seeds}",
-        "--workers",
-        "1",
-    )
-    assert r.returncode == 0, f"{name}: the hunt exits 0 (stderr: {r.stderr[-500:]})"
-    progress = (out / "progress.jsonl").read_text().splitlines()
-    return (
-        read_jsonl(out / "examples.jsonl"),
-        [
-            e.get("empty_reason")
-            for e in map(json.loads, progress)
-            if e.get("outcome") == "empty"
-        ],
-        json.loads((out / "summary.json").read_text()),
-        json.loads((out / "run.json").read_text()).get("config"),
-    )
+    found = run_hunt(FINDER, Path(d) / name, name, *BOARD, *flags, seeds=seeds)
+    return found.examples, found.empty_reasons, found.summary, found.config
 
 
 def test_verify_holds_the_banana_minimum():

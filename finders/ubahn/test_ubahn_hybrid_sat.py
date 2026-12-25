@@ -27,7 +27,7 @@ import brute
 import hybrid
 import hybrid_sat
 import network
-from pysat.solvers import Cadical195
+from hunt_test_helpers import takes
 
 TIME_LIMIT = 10.0
 
@@ -67,14 +67,6 @@ def cells(*names):
     return frozenset(hybrid.parse_cell(name) for name in names)
 
 
-def takes(conditions, net):
-    clauses, edge, _ = hybrid_sat.rules(conditions)
-    with Cadical195(bootstrap_with=clauses) as solver:
-        return solver.solve(
-            assumptions=[var if e in net else -var for e, var in edge.items()]
-        )
-
-
 BRANCH_OF_3 = [
     "┌┬┬┬─┐ ",
     "├┘├┼┐├┐",
@@ -110,7 +102,7 @@ CROSS_AT_AN_END = [
 ]
 
 
-def test_4x4_no_condition_the_brute_force_counts_18():
+def test_the_pysat_engine_answers_4x4_as_the_brute_force_does():
     TWO_CROSSES = network.Exactly.parse("2:cross:r2")
 
     grids = brute.hybrid_grids(4, 4)

@@ -21,8 +21,15 @@ import brute
 import hybrid
 import hybrid_engines
 import network
-from cli_checks import read_jsonl, run_cli
+from cli_checks import run_cli, write_example_progress
 from dedupe import canonical_key
+from hunt_test_helpers import (
+    assert_seeds_accounted,
+    meeting,
+    mirrored,
+    transposed,
+)
+from hunt_test_helpers import hunt as run_hunt
 from verified_io import read_verified
 
 FINDER = HERE / "hybrid_finder.py"
@@ -53,17 +60,6 @@ def network_of(rec):
     return finder_for().candidate_from_record(rec).network
 
 
-def transposed(net):
-    return frozenset(hybrid_engines.mirror(edge) for edge in net)
-
-
-def mirrored(net, cols=4):
-    return frozenset(
-        tuple(sorted(((r, cols - 1 - c), (r2, cols - 1 - c2))))
-        for (r, c), (r2, c2) in net
-    )
-
-
 def kinds(net, rows=4, cols=4):
     return network.kind_grid(net, rows, cols)
 
@@ -74,38 +70,8 @@ def canonical_of(net, finder):
     )
 
 
-def meeting(names, exactly=None):
-    circles = [hybrid.parse_cell(name) for name in names]
-    return {
-        net
-        for net in brute.hybrid_grids(4, 4)
-        if not hybrid.why_not_hybrid(
-            net, hybrid.Conditions(4, 4, circles=frozenset(circles))
-        )
-        and (exactly is None or network.Exactly.parse(exactly).holds(net, 4, 4))
-    }
-
-
-def hunt(d, name, *flags, seeds="0:40"):
-    out = Path(d) / name
-    r = run_cli(
-        FINDER, *BOARD, *flags, "--out", str(out), f"--seeds={seeds}", "--workers", "1"
-    )
-    assert r.returncode == 0, f"{name}: the hunt exits 0 (stderr: {r.stderr[-500:]})"
-    return (
-        read_jsonl(out / "examples.jsonl"),
-        json.loads((out / "summary.json").read_text()),
-        read_jsonl(out / "progress.jsonl"),
-        json.loads((out / "run.json").read_text()).get("config"),
-    )
-
-
-def accounted(name, summary, seeds=40):
-    assert (
-        summary.get("seeds_done") == seeds
-        and summary["examples"] + summary["duplicates"] + summary["empty"] == seeds
-        and summary["rejected"] == 0
-    ), f"{name}: every seed is accounted for, none rejected by verify"
+def hunt(d, name, *flags, seeds=40):
+    return run_hunt(FINDER, Path(d) / name, name, *BOARD, *flags, seeds=seeds)
 
 
 pytestmark = pytest.mark.slow
@@ -174,7 +140,7 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
         assert summary.get("duplicates", 0) > 0, (
             f"no condition: the hunt met and dropped repeats ({summary.get('duplicates')})"
         )
-        accounted("no condition", summary)
+        assert_seeds_accounted("no condition", summary)
         assert all(
             (ex["rows"], ex["cols"], ex["circles"], ex["exactly"]) == (4, 4, [], None)
             and ex["blank_strip"] is False
@@ -214,7 +180,7 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
             and ex["drawing"] == hybrid.drawing(net, 4, 4, [(1, 1)])
             for ex, net in zip(examples, nets, strict=True)
         ), "r2c2 circled: the record draws the circle"
-        accounted("r2c2 circled", summary)
+        assert_seeds_accounted("r2c2 circled", summary)
 
         examples, summary, _, _ = hunt(d, "r2c4", "--circles", "r2c4")
         nets = [network_of(ex) for ex in examples]
@@ -229,7 +195,7 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
             != canonical_of(transposed(net), finder_for(["r2c4"]))
             for ex, net in zip(examples, nets, strict=True)
         ), "r2c4 circled: a dedupe key is the network as it stands"
-        accounted("r2c4 circled", summary)
+        assert_seeds_accounted("r2c4 circled", summary)
 
         # A kind-count condition names a row or a column, which the transpose
         # swaps: it leaves no symmetry either. No cross sits on the border, so
@@ -244,7 +210,7 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
         assert any(transposed(a) == b for a in nets for b in nets if a != b), (
             f"no cross in r1: a grid and its transpose are two examples ({len(nets)})"
         )
-        accounted("no cross in r1", summary)
+        assert_seeds_accounted("no cross in r1", summary)
 
         examples, summary, _, _ = hunt(
             d, "two crosses", "--circles", "c1:turn c4:turn", "--exactly", "2:cross:r2"
@@ -259,7 +225,7 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
             ex["circles"] == ["c1:turn", "c4:turn"] and ex["exactly"] == "2:cross:r2"
             for ex in examples
         ), "2 crosses in r2 with circles: the record carries both conditions"
-        accounted("2 crosses in r2 with circles", summary)
+        assert_seeds_accounted("2 crosses in r2 with circles", summary)
 
         examples, summary, _, _ = hunt(d, "blank strip", "--blank-strip")
         nets = [network_of(ex) for ex in examples]
@@ -275,7 +241,7 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
         ), "blank strip on: the record says so and draws the fifth strip"
 
         examples, summary, progress, _ = hunt(
-            d, "no grid", "--circles", "r2c2 r2c4", seeds="0:3"
+            d, "no grid", "--circles", "r2c2 r2c4", seeds=3
         )
         reasons = [
             e.get("empty_reason") for e in progress if e.get("outcome") == "empty"
@@ -296,7 +262,7 @@ def test_verify_writes_a_verdict_table_and_refuses_bad_input():
     LOOP2 = network.from_drawing(["┌┐", "└┘"])
     U_SHAPE = network.from_drawing(["┌┐┌┐", "├┼┼┤", "└┴┴┘"])
     with tempfile.TemporaryDirectory() as d:
-        hunt(d, "base", seeds="0:1")
+        hunt(d, "base", seeds=1)
         base = Path(d) / "base"
 
         def hunt_dir_of(path, records):
@@ -304,15 +270,7 @@ def test_verify_writes_a_verdict_table_and_refuses_bad_input():
             (path / "examples.jsonl").write_text(
                 "".join(json.dumps(rec) + "\n" for rec in records)
             )
-            (path / "progress.jsonl").write_text(
-                "".join(
-                    json.dumps(
-                        {"event": "seed_done", "seed": seed, "outcome": "example"}
-                    )
-                    + "\n"
-                    for seed in range(len(records))
-                )
-            )
+            write_example_progress(path, len(records))
 
         out = Path(d) / "cases"
         cases = [

@@ -18,17 +18,13 @@ sys.path.insert(0, str(HERE.parent / "hunt"))
 import brute
 import hybrid
 import hybrid_engines
-from cli_checks import read_jsonl, run_cli, write_example_progress
+from cli_checks import run_cli, write_example_progress
 from dedupe import IDENTITY
+from hunt_test_helpers import assert_seeds_accounted, transposed
+from hunt_test_helpers import hunt as run_hunt
 from verified_io import read_verified
 
 FINDER = HERE / "hybrid_finder.py"
-
-
-def transposed(net):
-    return frozenset(
-        tuple(sorted(((r1, c1)[::-1], (r2, c2)[::-1]))) for (r1, c1), (r2, c2) in net
-    )
 
 
 def meeting(names, only=False):
@@ -61,47 +57,34 @@ def test_hunt_verify_and_classify_apply_the_battenberg_condition():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     def hunt(d, engine, name, *flags, side=4, seeds=20):
-        out = Path(d) / f"{engine} {name}"
+        label = f"{engine}, {name}"
         board = ["--rows", str(side), "--cols", str(side), "--timeout", "10"]
-        r = run_cli(
+        found = run_hunt(
             FINDER,
+            Path(d) / f"{engine} {name}",
+            label,
             *board,
             "--engine",
             engine,
             *flags,
-            "--out",
-            str(out),
-            f"--seeds=0:{seeds}",
-            "--workers",
-            "1",
+            seeds=seeds,
         )
-        label = f"{engine}, {name}"
-        assert r.returncode == 0, (
-            f"{label}: the hunt exits 0 (stderr: {r.stderr[-500:]})"
-        )
-        examples = read_jsonl(out / "examples.jsonl")
-        summary = json.loads((out / "summary.json").read_text())
-        assert (
-            summary.get("seeds_done") == seeds
-            and summary["examples"] + summary["duplicates"] + summary["empty"] == seeds
-            and summary["rejected"] == 0
-        ), f"{label}: every seed is accounted for, none rejected by verify"
+        assert_seeds_accounted(label, found.summary, seeds)
+        out = Path(d) / f"{engine} {name}"
         r = run_cli(FINDER, "verify", str(out))
-        _, verdicts = read_verified(out / "verified.jsonl") if examples else (None, [])
+        _, verdicts = (
+            read_verified(out / "verified.jsonl") if found.examples else (None, [])
+        )
         assert (
             r.returncode == 0
-            and len(verdicts) == len(examples)
+            and len(verdicts) == len(found.examples)
             and all(v["ok"] for v in verdicts)
         ), f"{label}: `verify` passes every example ({len(verdicts)})"
         return (
-            examples,
-            [READER.candidate_from_record(ex).network for ex in examples],
-            [
-                e.get("empty_reason")
-                for e in read_jsonl(out / "progress.jsonl")
-                if e.get("outcome") == "empty"
-            ],
-            json.loads((out / "run.json").read_text()).get("config"),
+            found.examples,
+            [READER.candidate_from_record(ex).network for ex in found.examples],
+            found.empty_reasons,
+            found.config,
         )
 
     for engine in hybrid_engines.MARKING_ENGINES:

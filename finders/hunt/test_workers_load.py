@@ -4,6 +4,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cli_checks import check_refusal, read_jsonl, run_cli
 
@@ -32,16 +34,18 @@ sys.exit(run(WorkersFinder(), sys.argv[1:]))
 """
 
 
-def test_no_workers_exits_0_stderr():
-    _script_dir = tempfile.TemporaryDirectory()
-    WORKERS_SCRIPT = Path(_script_dir.name) / "workers_finder.py"
-    WORKERS_SCRIPT.write_text(WORKERS_FINDER)
+@pytest.fixture(scope="module")
+def workers_hunt(tmp_path_factory):
+    script = tmp_path_factory.mktemp("workers") / "workers_finder.py"
+    script.write_text(WORKERS_FINDER)
 
-    def workers_hunt(out, extra_args, env=None):
-        return run_cli(
-            WORKERS_SCRIPT, "--out", out, "--seeds", "0:1", *extra_args, env=env
-        )
+    def hunt(out, extra_args, env=None):
+        return run_cli(script, "--out", out, "--seeds", "0:1", *extra_args, env=env)
 
+    return hunt
+
+
+def test_the_finder_receives_the_workers_asked_for(workers_hunt):
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [])
@@ -60,6 +64,8 @@ def test_no_workers_exits_0_stderr():
         examples = read_jsonl(out / "examples.jsonl")
         assert examples[0]["workers"] == 8, "--workers 8 passes 8 to the finder"
 
+
+def test_load_above_24_refuses_unless_forced(workers_hunt):
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "25"})
@@ -80,6 +86,15 @@ def test_no_workers_exits_0_stderr():
 
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
+        result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "24"})
+        assert result.returncode == 0, (
+            f"load exactly 24 runs (stderr: {result.stderr[-500:]})"
+        )
+
+
+def test_force_load_is_no_argv_mismatch_on_resume(workers_hunt):
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "hunt-out"
         first = workers_hunt(out, [])
         assert first.returncode == 0, (
             f"base hunt exits 0 (stderr: {first.stderr[-500:]})"
@@ -90,6 +105,8 @@ def test_no_workers_exits_0_stderr():
             f"(stderr: {resumed.stderr[-500:]})"
         )
 
+
+def test_an_empty_fake_load_is_no_override(workers_hunt):
     with tempfile.TemporaryDirectory() as tmp:
         # An exported-but-empty HUNT_FAKE_LOAD1 (`export HUNT_FAKE_LOAD1=$X`, X unset)
         # is no override. It falls through to the real box load, so compare against a
@@ -106,6 +123,8 @@ def test_no_workers_exits_0_stderr():
             f"(exit {result.returncode} vs {reference.returncode})"
         )
 
+
+def test_a_bad_fake_load_is_refused(workers_hunt):
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "not-a-number"})
@@ -113,29 +132,6 @@ def test_no_workers_exits_0_stderr():
             "non-numeric HUNT_FAKE_LOAD1 refuses cleanly", result, "is not a valid load"
         )
         assert "Traceback" not in result.stderr, "and prints no traceback"
-
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "hunt-out"
-        result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "24"})
-        assert result.returncode == 0, (
-            f"load exactly 24 runs (stderr: {result.stderr[-500:]})"
-        )
-
-    with tempfile.TemporaryDirectory() as tmp:
-        # --workers 0 would hand a CP-SAT finder "pick automatically": the
-        # whole box.
-        out = Path(tmp) / "hunt-out"
-        result = workers_hunt(out, ["--workers", "0"])
-        check_refusal(
-            "--workers 0 refuses", result, "--workers must be at least 1, got 0"
-        )
-
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "hunt-out"
-        result = workers_hunt(out, ["--workers", "-1"])
-        check_refusal(
-            "--workers -1 refuses", result, "--workers must be at least 1, got -1"
-        )
 
     with tempfile.TemporaryDirectory() as tmp:
         # `nan` parses as a float and `nan > LOAD_LIMIT` is False, so a naive
@@ -153,3 +149,21 @@ def test_no_workers_exits_0_stderr():
         out = Path(tmp) / "hunt-out"
         result = workers_hunt(out, [], env={"HUNT_FAKE_LOAD1": "-1"})
         check_refusal("HUNT_FAKE_LOAD1=-1 refuses", result, "'-1' is not a valid load")
+
+
+def test_fewer_than_one_worker_is_refused(workers_hunt):
+    with tempfile.TemporaryDirectory() as tmp:
+        # --workers 0 would hand a CP-SAT finder "pick automatically": the
+        # whole box.
+        out = Path(tmp) / "hunt-out"
+        result = workers_hunt(out, ["--workers", "0"])
+        check_refusal(
+            "--workers 0 refuses", result, "--workers must be at least 1, got 0"
+        )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "hunt-out"
+        result = workers_hunt(out, ["--workers", "-1"])
+        check_refusal(
+            "--workers -1 refuses", result, "--workers must be at least 1, got -1"
+        )

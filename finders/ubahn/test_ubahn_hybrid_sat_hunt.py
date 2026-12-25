@@ -2,7 +2,6 @@
 hunt and `classify` with `--engine pysat-lazy`, on five conditions of the
 decision log's table, § Hybrid (`test_ubahn_hybrid_sat.py` holds the rest)."""
 
-import json
 import sys
 import tempfile
 from pathlib import Path
@@ -10,69 +9,41 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "hunt"))
-import brute
 import hybrid
 import hybrid_engines
 import hybrid_sat
-import network
-from cli_checks import read_jsonl, run_cli
+from cli_checks import run_cli
+from hunt_test_helpers import assert_seeds_accounted, meeting
+from hunt_test_helpers import hunt as run_hunt
 
 FINDER = HERE / "hybrid_finder.py"
 BOARD = ["--rows", "4", "--cols", "4", "--timeout", "10"]
-
-
-def meeting(names, exactly=None):
-    circles = [hybrid.parse_cell(name) for name in names]
-    return {
-        net
-        for net in brute.hybrid_grids(4, 4)
-        if not hybrid.why_not_hybrid(
-            net, hybrid.Conditions(4, 4, circles=frozenset(circles))
-        )
-        and (exactly is None or network.Exactly.parse(exactly).holds(net, 4, 4))
-    }
 
 
 def test_the_hunt_and_classify_run_on_this_engine():
     READER = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
 
     def hunt(d, engine, name, *flags, seeds=40):
-        out = Path(d) / f"{engine} {name}"
-        r = run_cli(
+        label = f"{engine}, {name}"
+        found = run_hunt(
             FINDER,
+            Path(d) / f"{engine} {name}",
+            label,
             *BOARD,
             "--engine",
             engine,
             *flags,
-            "--out",
-            str(out),
-            f"--seeds=0:{seeds}",
-            "--workers",
-            "1",
+            seeds=seeds,
         )
-        label = f"{engine}, {name}"
-        assert r.returncode == 0, (
-            f"{label}: the hunt exits 0 (stderr: {r.stderr[-500:]})"
-        )
-        examples = read_jsonl(out / "examples.jsonl")
-        summary = json.loads((out / "summary.json").read_text())
-        assert (
-            summary.get("seeds_done") == seeds
-            and summary["examples"] + summary["duplicates"] + summary["empty"] == seeds
-            and summary["rejected"] == 0
-        ), f"{label}: every seed is accounted for, none rejected by verify"
-        assert all(ex["engine"] == engine for ex in examples), (
+        assert_seeds_accounted(label, found.summary, seeds)
+        assert all(ex["engine"] == engine for ex in found.examples), (
             f"{label}: every record names its engine"
         )
         return (
-            examples,
-            [READER.candidate_from_record(ex).network for ex in examples],
-            [
-                e.get("empty_reason")
-                for e in read_jsonl(out / "progress.jsonl")
-                if e.get("outcome") == "empty"
-            ],
-            json.loads((out / "run.json").read_text()).get("config"),
+            found.examples,
+            [READER.candidate_from_record(ex).network for ex in found.examples],
+            found.empty_reasons,
+            found.config,
         )
 
     engine = "pysat-lazy"

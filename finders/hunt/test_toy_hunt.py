@@ -194,13 +194,7 @@ sys.exit(run(TypoSymmetryFinder(), sys.argv[1:]))
         assert not out.exists(), "a typo'd string symmetry writes nothing"
 
 
-def test_a_symmetry_group_whose_map_length_doesn_t_match_key():
-    with tempfile.TemporaryDirectory() as tmp:
-        # A valid, closed custom group whose maps are the wrong length for the
-        # finder's real key() (#509). validate_group derives n from the maps (4) and
-        # never sees the 9-cell key, so only canonical_key catches it.
-        out = Path(tmp) / "hunt-out"
-        mismatched_length_script = f"""
+MISMATCHED_LENGTH_SCRIPT = f"""
 import sys
 sys.path.insert(0, {str(HERE)!r})
 from driver import run
@@ -223,7 +217,15 @@ class MismatchedLengthFinder:
 
 sys.exit(run(MismatchedLengthFinder(), sys.argv[1:]))
 """
-        result = run_cli("-c", mismatched_length_script, "--out", out, "--seeds", "0:5")
+
+
+def test_a_symmetry_map_of_the_wrong_length_refuses():
+    with tempfile.TemporaryDirectory() as tmp:
+        # A valid, closed custom group whose maps are the wrong length for the
+        # finder's real key() (#509). validate_group derives n from the maps (4) and
+        # never sees the 9-cell key, so only canonical_key catches it.
+        out = Path(tmp) / "hunt-out"
+        result = run_cli("-c", MISMATCHED_LENGTH_SCRIPT, "--out", out, "--seeds", "0:5")
         check_refusal(
             "a symmetry group whose map length doesn't match key() refuses",
             result,
@@ -238,6 +240,8 @@ sys.exit(run(MismatchedLengthFinder(), sys.argv[1:]))
             "see driver.py's _cleanup_partial_output)"
         )
 
+
+def test_a_generator_typed_symmetry_refuses_and_leaves_only_the_lock():
     with tempfile.TemporaryDirectory() as tmp:
         # A generator-typed `symmetry` is a second shape of the same bug: the
         # pre-flight's list() drains it, so canonical_key later sees it empty
@@ -280,6 +284,8 @@ sys.exit(run(GeneratorSymmetryFinder(), sys.argv[1:]))
             "see driver.py's _cleanup_partial_output)"
         )
 
+
+def test_a_finders_own_valueerror_is_not_relabelled():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         finder_bug_script = f"""
@@ -319,6 +325,8 @@ sys.exit(run(FinderOwnBugFinder(), sys.argv[1:]))
             f"{result.stderr[-300:]})"
         )
 
+
+def test_d4_on_a_non_square_grid_refuses_in_its_own_words():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         d4_mismatch_script = f"""
@@ -351,12 +359,14 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
             "D4 needs a square grid still surfaces its own message"
         )
 
+
+def test_a_refusal_leaves_unrelated_content_in_out():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "hunt-out"
         out.mkdir()
         sentinel = out / "notes.txt"
         sentinel.write_text("unrelated content the driver never wrote\n")
-        result = run_cli("-c", mismatched_length_script, "--out", out, "--seeds", "0:5")
+        result = run_cli("-c", MISMATCHED_LENGTH_SCRIPT, "--out", out, "--seeds", "0:5")
         check_refusal(
             "a mismatched-length refusal into a --out holding unrelated content still refuses",
             result,
@@ -376,6 +386,8 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
             "while this process is still inside its own now-meaningless unlock"
         )
 
+
+def test_a_resume_mismatch_keeps_earlier_results():
     with tempfile.TemporaryDirectory() as tmp:
         # A symmetry mismatch on a resume must not delete the earlier run's results.
         # Seed 0 is done and seed 1 is not, so the resume probes only seed 1, with
@@ -409,7 +421,7 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
             )
         )
 
-        resumed = run_cli("-c", mismatched_length_script, *argv)
+        resumed = run_cli("-c", MISMATCHED_LENGTH_SCRIPT, *argv)
         check_refusal(
             "resuming into a symmetry mismatch still refuses",
             resumed,
@@ -422,6 +434,8 @@ sys.exit(run(NonSquareD4Finder(), sys.argv[1:]))
             "run.json from the base hunt is left in place, not deleted"
         )
 
+
+def test_a_refused_resume_changes_no_byte():
     with tempfile.TemporaryDirectory() as tmp:
         # The symmetry check runs before reconciliation and any write (#525).
         # progress.jsonl is truncated to orphan the one example, so reconciliation
@@ -465,7 +479,7 @@ sys.exit(run(ValidGroupFinder(), sys.argv[1:]))
         }
 
         resumed = run_cli(
-            "-c", mismatched_length_script, "--out", out, "--seeds", "0:1"
+            "-c", MISMATCHED_LENGTH_SCRIPT, "--out", out, "--seeds", "0:1"
         )
         check_refusal(
             "resuming an orphan-example hunt into a symmetry mismatch still refuses",

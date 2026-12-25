@@ -145,7 +145,7 @@ def names(directory):
     return sorted(p.name for p in directory.iterdir())
 
 
-def test_a_chocolate_cell_is_filled_with_the_chocolate_colour():
+def test_render_draws_fills_rings_symbols_and_network_and_writes_its_files():
     # The board, number cells and all (cross, branch, straight, turn from the
     # outside in):
     #
