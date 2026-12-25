@@ -170,6 +170,10 @@ class _Connectivity(Propagator):
 
 
 class SatIsofill:
+    """The isofill rules on an n x n board as one SAT solver. `domains` is
+    `{(r, c): set of possible digits}` (empty or None for no limits); a board
+    above `MAX_N` raises ValueError."""
+
     def __init__(self, n, lines=(), domains=None):
         if n > MAX_N:
             raise ValueError(f"boards up to {MAX_N}x{MAX_N}, not {n}x{n}")

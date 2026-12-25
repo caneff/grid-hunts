@@ -390,6 +390,11 @@ def show_one(board_json, *, cap=None, time_limit=TIME_LIMIT, stop=None):
 
 
 def solve(board_json, *, cap=COUNT_CAP, time_limit=TIME_LIMIT, stop=None):
+    """The count verdict (`engine`, `status`, `seconds` and the board's `about` keys), and
+    when `status` is `found`, also `forced_numbers`, `forced_edges`, `possible`,
+    `forced_complete` and `possible_complete`: False when that run was cut short
+    (time or `stop`), so the figures may over- or under-claim. Any other
+    status returns early, with none of those."""
     start = time.monotonic()
     stop = stop or threading.Event()
     board, facts, switches, labels, about = _read(board_json)

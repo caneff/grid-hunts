@@ -105,7 +105,9 @@ class IsofillFinder:
     # The opener breaks the board's symmetries.
     symmetry = IDENTITY
 
-    def __init__(self, board=None, args=None):
+    def __init__(self, board=None, *, args):
+        """`board=None` builds a finder with no board: it serves the commands that
+        read the board off a record (`verify`, `summary`, `links`) but cannot hunt."""
         self.args = args
         self.check_time_limit = args.check_time_limit
         self.time_limit = args.time_limit
@@ -291,7 +293,7 @@ def main(argv):
     if own.board is None:
         print("isofill_finder: a hunt needs --board", file=sys.stderr)
         return 2
-    return run(IsofillFinder(own.board, own), rest)
+    return run(IsofillFinder(own.board, args=own), rest)
 
 
 def _parser():

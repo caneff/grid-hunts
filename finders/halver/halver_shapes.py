@@ -34,12 +34,16 @@ def line_of(path):
 
 
 def crossing(p, q):
+    """The other diagonal of the 2x2 that the diagonal step p-q is one
+    diagonal of, as a frozenset of its two cells; None for an orthogonal step."""
     if p[0] == q[0] or p[1] == q[1]:
         return None
     return frozenset(((p[0], q[1]), (q[0], p[1])))
 
 
 def occupied(lines):
+    """`(on_line, bodies, diagonals)`: the cells on any line, the cells of the
+    lines' bodies only, and `{frozenset((p, q)): the line}` for each diagonal step."""
     on_line, bodies, diagonals = set(), set(), {}
     for line in lines:
         cells = path_of(line)
