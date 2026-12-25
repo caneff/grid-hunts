@@ -106,8 +106,8 @@ class IsofillFinder:
     symmetry = IDENTITY
 
     def __init__(self, board=None, *, args):
-        """`board=None` builds a finder with no board: it can verify a record
-        (`verify` reads the board off the record) but not hunt."""
+        """`board=None` builds a finder with no board: it serves the commands that
+        read the board off a record (`verify`, `summary`, `links`) but cannot hunt."""
         self.args = args
         self.check_time_limit = args.check_time_limit
         self.time_limit = args.time_limit
