@@ -211,8 +211,7 @@ def test_blank_strip(name):
 
 
 def hunt(d, name, *flags, seeds=6):
-    found = run_hunt(FINDER, Path(d) / name, name, *BOARD, *flags, seeds=seeds)
-    return found.examples, found.empty_reasons, found.summary, found.config
+    return run_hunt(FINDER, Path(d) / name, name, *BOARD, *flags, seeds=seeds)
 
 
 def test_verify_holds_the_banana_minimum():
@@ -251,7 +250,7 @@ def test_verify_holds_the_banana_minimum():
 def test_the_command_line_takes_min_bananas(engine, tmp_path):
     d = tmp_path
     flags = ("--engine", engine)
-    examples, _, summary, config = hunt(
+    examples, summary, _, config = hunt(
         d, f"{engine} two", *flags, "--min-bananas", "2"
     )
     reader = hybrid_engines.HybridFinder(hybrid.Conditions(4, 4))
@@ -270,9 +269,9 @@ def test_the_command_line_takes_min_bananas(engine, tmp_path):
     assert config.get("min_bananas") == 2 and all(
         ex.get("min_bananas") == 2 for ex in examples
     ), f"{engine}, --min-bananas 2: run.json and every record carry it"
-    examples, _, _, _ = hunt(
+    examples = hunt(
         d, f"{engine} two, r2c4", *flags, "--min-bananas", "2", "--circles", "r2c4"
-    )
+    ).examples
     assert (
         len(examples) == 1
         and reader.candidate_from_record(examples[0]).network in TWO
@@ -284,9 +283,8 @@ def test_the_command_line_takes_min_bananas(engine, tmp_path):
         f"{engine}, --min-bananas 2 with r2c4 circled: one example, a grid "
         "with two banana regions and r2c4 a valid circle"
     )
-    examples, empty, _, _ = hunt(
-        d, f"{engine} three", *flags, "--min-bananas", "3", seeds=2
-    )
+    found = hunt(d, f"{engine} three", *flags, "--min-bananas", "3", seeds=2)
+    examples, empty = found.examples, found.empty_reasons
     assert not examples and empty == ["infeasible: no grid meets the conditions"] * 2, (
         f"{engine}, --min-bananas 3: every seed says no grid meets the conditions"
     )

@@ -58,10 +58,11 @@ def test_hunt_verify_and_classify_apply_the_battenberg_condition():
 
     def hunt(d, engine, name, *flags, side=4, seeds=20):
         label = f"{engine}, {name}"
+        out = Path(d) / f"{engine} {name}"
         board = ["--rows", str(side), "--cols", str(side), "--timeout", "10"]
         found = run_hunt(
             FINDER,
-            Path(d) / f"{engine} {name}",
+            out,
             label,
             *board,
             "--engine",
@@ -70,7 +71,6 @@ def test_hunt_verify_and_classify_apply_the_battenberg_condition():
             seeds=seeds,
         )
         assert_seeds_accounted(label, found.summary, seeds)
-        out = Path(d) / f"{engine} {name}"
         r = run_cli(FINDER, "verify", str(out))
         _, verdicts = (
             read_verified(out / "verified.jsonl") if found.examples else (None, [])

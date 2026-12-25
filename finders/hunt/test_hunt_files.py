@@ -33,8 +33,7 @@ def test_a_second_holder_is_refused_the_lock(tmp_path):
 
 
 def test_a_log_read_drops_only_a_torn_last_line(tmp_path):
-    root = tmp_path
-    log = root / "log.jsonl"
+    log = tmp_path / "log.jsonl"
     with hunt_files.open_log(log) as append:
         append({"a": 1})
         append({"a": 2})
@@ -59,10 +58,10 @@ def test_a_log_read_drops_only_a_torn_last_line(tmp_path):
     assert refused(lambda: hunt_files.read_log(log), "log.jsonl", "line 2"), (
         "an unreadable line that is not the last is refused by file and line"
     )
-    assert refused(lambda: hunt_files.read_log(root / "no.jsonl"), "no.jsonl"), (
+    assert refused(lambda: hunt_files.read_log(tmp_path / "no.jsonl"), "no.jsonl"), (
         "a missing log is refused by name"
     )
-    assert hunt_files.read_log(root / "no.jsonl", missing_ok=True) == ([], []), (
+    assert hunt_files.read_log(tmp_path / "no.jsonl", missing_ok=True) == ([], []), (
         "a missing log can read empty"
     )
     log.write_text('{"a": 1}\n\n{"a": 2}')
@@ -72,8 +71,7 @@ def test_a_log_read_drops_only_a_torn_last_line(tmp_path):
 
 
 def test_a_failed_atomic_write_leaves_the_old_file(tmp_path):
-    root = tmp_path
-    target = root / "out.json"
+    target = tmp_path / "out.json"
     hunt_files.write_json_atomic(target, {"x": 1})
     assert json.loads(target.read_text()) == {"x": 1}, "write_json_atomic writes"
 
@@ -85,7 +83,7 @@ def test_a_failed_atomic_write_leaves_the_old_file(tmp_path):
     assert json.loads(target.read_text()) == {"x": 1}, (
         "a failed JSON write leaves the old file"
     )
-    assert sorted(p.name for p in root.glob("out.json*")) == ["out.json"], (
+    assert sorted(p.name for p in tmp_path.glob("out.json*")) == ["out.json"], (
         "a failed JSON write leaves no temp file"
     )
 
@@ -94,12 +92,12 @@ def test_a_failed_atomic_write_leaves_the_old_file(tmp_path):
             Path(path).write_bytes(b"half")
             raise OSError("disk full")
 
-    png = root / "pic.png"
+    png = tmp_path / "pic.png"
     png.write_bytes(b"old")
     with contextlib.suppress(OSError):
         hunt_files.write_image_atomic(png, BadImage())
     assert png.read_bytes() == b"old", "a failed image save leaves the old file"
-    assert sorted(p.name for p in root.glob("pic*")) == ["pic.png"], (
+    assert sorted(p.name for p in tmp_path.glob("pic*")) == ["pic.png"], (
         "a failed image save leaves no temp file"
     )
 
@@ -107,19 +105,18 @@ def test_a_failed_atomic_write_leaves_the_old_file(tmp_path):
 
     hunt_files.write_image_atomic(png, Image.new("RGB", (2, 2)))
     assert png.read_bytes()[:4] == b"\x89PNG", "write_image_atomic writes a PNG"
-    hunt_files.write_text_atomic(root / "t.txt", "hi\n")
-    assert (root / "t.txt").read_text() == "hi\n", "write_text_atomic writes"
+    hunt_files.write_text_atomic(tmp_path / "t.txt", "hi\n")
+    assert (tmp_path / "t.txt").read_text() == "hi\n", "write_text_atomic writes"
 
     for name in ("pic", "pic.jpg"):
-        hunt_files.write_image_atomic(root / name, Image.new("RGB", (2, 2)))
-        assert (root / name).read_bytes()[:4] == b"\x89PNG", (
+        hunt_files.write_image_atomic(tmp_path / name, Image.new("RGB", (2, 2)))
+        assert (tmp_path / name).read_bytes()[:4] == b"\x89PNG", (
             f"write_image_atomic writes a PNG to {name}"
         )
 
 
 def test_swap_dir_replaces_all_or_nothing(tmp_path):
-    root = tmp_path
-    swapped = root / "set"
+    swapped = tmp_path / "set"
     hunt_files.swap_dir(swapped, lambda d: (d / "1.txt").write_text("one"))
     hunt_files.swap_dir(swapped, lambda d: (d / "2.txt").write_text("two"))
     assert sorted(p.name for p in swapped.iterdir()) == ["2.txt"], (
@@ -135,20 +132,19 @@ def test_swap_dir_replaces_all_or_nothing(tmp_path):
     assert sorted(p.name for p in swapped.iterdir()) == ["2.txt"], (
         "a failed swap leaves the old set"
     )
-    assert sorted(p.name for p in root.glob("set*")) == ["set"], (
+    assert sorted(p.name for p in tmp_path.glob("set*")) == ["set"], (
         "a failed swap leaves no scratch directory"
     )
-    (root / "set.tmp").mkdir()
-    (root / "set.old").mkdir()
+    (tmp_path / "set.tmp").mkdir()
+    (tmp_path / "set.old").mkdir()
     hunt_files.swap_dir(swapped, lambda d: None)
-    assert sorted(p.name for p in root.glob("set*")) == ["set"], (
+    assert sorted(p.name for p in tmp_path.glob("set*")) == ["set"], (
         "a swap sweeps the scratch a kill left"
     )
 
 
 def test_examples_pair_with_their_events(tmp_path):
-    root = tmp_path
-    hunt = root / "hunt"
+    hunt = tmp_path / "hunt"
     hunt.mkdir()
     with (
         hunt_files.open_log(hunt / "examples.jsonl") as ex,
@@ -178,7 +174,7 @@ def test_examples_pair_with_their_events(tmp_path):
         "read_logs trims the same way"
     )
     assert refused(
-        lambda: hunt_files.read_examples(root),
+        lambda: hunt_files.read_examples(tmp_path),
         "examples.jsonl",
         "not a hunt directory",
     ), "a directory with no examples.jsonl is refused"
@@ -223,8 +219,7 @@ def test_events_past_the_saved_state_are_dropped(tmp_path):
 
 
 def test_run_log_resumes_and_refuses_another_config(tmp_path):
-    root = tmp_path
-    path = root / "runs" / "sets.jsonl"
+    path = tmp_path / "runs" / "sets.jsonl"
     config = {"side": 9, "limit": 5}
     with hunt_files.run_log(path, config) as run:
         assert run.lines == [], "a new run log holds no lines"
@@ -263,7 +258,7 @@ def test_run_log_resumes_and_refuses_another_config(tmp_path):
     assert len(hunt_files.read_log(path)[1]) == 5, (
         "a refused open leaves the log as it was"
     )
-    other = root / "other.jsonl"
+    other = tmp_path / "other.jsonl"
     other.write_text('{"set": 1}\n')
     assert refused(
         lambda: hunt_files.run_log(other, config).__enter__(),

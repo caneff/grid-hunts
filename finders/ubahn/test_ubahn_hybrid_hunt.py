@@ -240,12 +240,8 @@ def test_hunt_examples_match_the_brute_force_and_fold_onto_their_transpose():
             for ex, net in zip(examples, nets, strict=True)
         ), "blank strip on: the record says so and draws the fifth strip"
 
-        examples, summary, progress, _ = hunt(
-            d, "no grid", "--circles", "r2c2 r2c4", seeds=3
-        )
-        reasons = [
-            e.get("empty_reason") for e in progress if e.get("outcome") == "empty"
-        ]
+        found = hunt(d, "no grid", "--circles", "r2c2 r2c4", seeds=3)
+        examples, reasons = found.examples, found.empty_reasons
         assert (
             not examples
             and len(reasons) == 3

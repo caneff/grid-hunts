@@ -59,7 +59,7 @@ def assert_seeds_accounted(label, summary, seeds=40):
 
 
 def transposed(net):
-    """The grid reflected in the main diagonal, the board's one symmetry."""
+    """The grid reflected in the main diagonal."""
     return frozenset(hybrid_engines.mirror(edge) for edge in net)
 
 

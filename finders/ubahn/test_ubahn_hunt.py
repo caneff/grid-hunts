@@ -56,8 +56,13 @@ def banned(module, solver):
 
 
 @pytest.fixture(scope="module")
-def unique():
-    return brute.two_crosses_in_r2().unique
+def two_crosses():
+    return brute.two_crosses_in_r2()
+
+
+@pytest.fixture(scope="module")
+def unique(two_crosses):
+    return two_crosses.unique
 
 
 @pytest.fixture(scope="module")
@@ -66,8 +71,8 @@ def good(unique):
 
 
 @pytest.fixture(scope="module")
-def shared(unique):
-    return sorted(brute.two_crosses_in_r2().valid - unique, key=sorted)
+def shared(two_crosses, unique):
+    return sorted(two_crosses.valid - unique, key=sorted)
 
 
 @pytest.fixture(scope="module")
